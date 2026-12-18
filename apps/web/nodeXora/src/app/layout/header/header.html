@@ -14,7 +14,8 @@
   </label>
   <div class="row toolbar">
     <b class="host">
-      <i></i>
+      <i role="img" [class.amber]="health() === 'checking'" [class.green]="health() === 'ok'"
+        [class.red]="health() === 'error'" [title]="'API: ' + health()" [attr.aria-label]="'API: ' + health()"></i>
       debian-home
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#chevron-down"></use>
