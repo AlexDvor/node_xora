@@ -1,25 +1,13 @@
 import { Component, inject } from '@angular/core';
-import { catchError, map, of } from 'rxjs';
-import { ApiService } from '../../core/api/api-service/api-service';
-import { toSignal } from '@angular/core/rxjs-interop';
-
-type HealthState = 'checking' | 'ok' | 'error';
-
+import { RouterLink } from '@angular/router';
+import { ServerState } from '../../core/api/server-state';
 @Component({
   selector: 'app-header',
-  standalone: true,
+  imports: [RouterLink],
   templateUrl: './header.html',
   styleUrl: './header.scss',
 })
 export class Header {
-  private readonly api = inject(ApiService);
-
-  private readonly health$ = this.api.getHealth().pipe(
-    map((response): HealthState => (response?.data?.status === 'ok' ? 'ok' : 'error')),
-    catchError(() => of<HealthState>('error')),
-  );
-
-  protected readonly health = toSignal(this.health$, {
-    initialValue: 'checking',
-  });
+  protected readonly server = inject(ServerState);
+  protected readonly health = this.server.health;
 }

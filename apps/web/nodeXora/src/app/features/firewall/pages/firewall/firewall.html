@@ -1,0 +1,62 @@
+<div class="page">
+  <app-resource-header
+    titleText="Firewall"
+    description="Review local TCP listeners before investigating access rules."
+    [sample]="state.sample()"
+    [failed]="state.failed()"
+    [seconds]="state.seconds()"
+    [status]="state.status()"
+    (refresh)="state.refresh()"
+  />
+  <div class="inset">
+    <h2 class="amber">Firewall policy unknown</h2>
+    <p>
+      The API does not expose firewall rules. A listening socket alone cannot confirm external
+      access. No rule changes are available.
+    </p>
+  </div>
+  @if (state.sample()?.data; as data) {
+    <section class="panel">
+      <div class="row panel-title">
+        <h2>TCP listeners</h2>
+        <span class="purple">{{ rows().length }}</span
+        ><input
+          class="monitor-search end"
+          type="search"
+          placeholder="Address or port…"
+          aria-label="Filter listeners"
+          (input)="query.set($any($event.target).value)"
+        />
+      </div>
+      @if (data.truncated) {
+        <p class="amber">Partial socket list. Some listeners may be missing.</p>
+      }
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Protocol</th>
+              <th>Local address</th>
+              <th>Port</th>
+              <th>UID</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of rows(); track $index) {
+              <tr>
+                <td>{{ c.protocol }}</td>
+                <td>{{ c.localAddress }}</td>
+                <td class="purple">{{ c.localPort }}</td>
+                <td>{{ c.uid }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4">No matching TCP listeners in this sample.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>

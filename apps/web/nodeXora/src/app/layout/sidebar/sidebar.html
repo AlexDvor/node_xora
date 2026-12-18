@@ -12,23 +12,24 @@
       </svg>
       <span>Dashboard</span>
     </a>
-    <a
-      routerLink="/network"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      title="Network"
-    >
+    <a routerLink="/network" routerLinkActive="active" ariaCurrentWhenActive="page" title="Network">
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#radio"></use>
       </svg>
       <span>Network</span>
     </a>
-    <button disabled title="Routes">
+    <a
+      routerLink="/routes"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      aria-label="Routes"
+      title="Routes"
+    >
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#git-branch"></use>
       </svg>
       <span>Routes</span>
-    </button>
+    </a>
     <a
       routerLink="/services"
       routerLinkActive="active"
@@ -40,59 +41,58 @@
       </svg>
       <span>Services</span>
     </a>
-    <button disabled title="Firewall">
+    <a
+      routerLink="/firewall"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      aria-label="Firewall"
+      title="Firewall"
+    >
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#shield"></use>
       </svg>
       <span>Firewall</span>
-    </button>
+    </a>
     <a routerLink="/logs" routerLinkActive="active" ariaCurrentWhenActive="page" title="Logs">
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#file-text"></use>
       </svg>
       <span>Logs</span>
     </a>
-    <button disabled>
+    <a
+      routerLink="/storage"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      aria-label="Storage"
+      title="Storage"
+    >
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#database"></use>
       </svg>
       <span>Storage</span>
-    </button>
-    <button disabled>
+    </a>
+    <a
+      routerLink="/settings"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      aria-label="Settings"
+      title="Settings"
+    >
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#settings"></use>
       </svg>
       <span>Settings</span>
-    </button>
+    </a>
   </nav>
-  <footer>
-    <div class="row">
-      <i></i>
-      <b>debian-home</b>
-    </div>
-    <p>Uptime: 14d 6h 32m</p>
-    <hr />
-    <div class="row">
-      <svg aria-hidden="true" class="icon brand debian">
-        <use href="ui/icons.svg#debian"></use>
-      </svg>
-      Debian 12 (bookworm)
-    </div>
-    <div class="row">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#cpu"></use>
-      </svg>
-      Intel N100 (4C/4T)
-    </div>
-    <div class="row">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#memory-stick"></use>
-      </svg>
-      8 GB RAM
-    </div>
-    <svg viewBox="0 0 240 80" aria-hidden="true">
-      <path fill="url(#violet)" d="M0 26 Q35 5 78 30 T165 25 T240 8 V55 Q200 6 140 42 T0 26" />
-      <path stroke="#9464ef" fill="none" d="M0 48 C80 -10 110 86 180 33 Q210 10 240 19" />
-    </svg>
-  </footer>
+  @if (server.host(); as host) {
+    <footer>
+      <div class="row">
+        <b>{{ host.hostname }}</b>
+      </div>
+      <p>{{ host.os.name }} · {{ host.architecture }}</p>
+      <hr />
+      <p>{{ host.cpuModel }}</p>
+      <p>{{ host.logicalCpuCount }} logical CPUs</p>
+    </footer>
+  }
 </aside>

@@ -25,4 +25,24 @@ export const routes: Routes = [
     path: 'logs',
     loadComponent: () => import('./features/logs/pages/logs/logs').then((module) => module.Logs),
   },
+  {
+    path: 'routes',
+    loadComponent: () => import('./features/routes/pages/routes/routes').then((m) => m.RoutesPage),
+  },
+  {
+    path: 'firewall',
+    loadComponent: () =>
+      import('./features/firewall/pages/firewall/firewall').then((m) => m.FirewallPage),
+  },
+  {
+    path: 'storage',
+    loadComponent: () =>
+      import('./features/storage/pages/storage/storage').then((m) => m.StoragePage),
+  },
+  {
+    path: 'settings',
+    loadComponent: () =>
+      import('./features/settings/pages/settings/settings').then((m) => m.SettingsPage),
+  },
+  { path: '**', redirectTo: 'dashboard' },
 ];

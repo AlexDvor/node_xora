@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { ServerState } from '../../core/api/server-state';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 @Component({
@@ -8,4 +9,6 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',
 })
-export class Sidebar {}
+export class Sidebar {
+  protected readonly server = inject(ServerState);
+}

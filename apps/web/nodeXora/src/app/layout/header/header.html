@@ -14,24 +14,21 @@
   </label>
   <div class="row toolbar">
     <b class="host">
-      <i role="img" [class.amber]="health() === 'checking'" [class.green]="health() === 'ok'"
-        [class.red]="health() === 'error'" [title]="'API: ' + health()" [attr.aria-label]="'API: ' + health()"></i>
-      debian-home
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#chevron-down"></use>
-      </svg>
+      <i
+        role="img"
+        [class.amber]="health() === 'checking'"
+        [class.green]="health() === 'ok'"
+        [class.red]="health() === 'error'"
+        [title]="'Last API check: ' + health()"
+        [attr.aria-label]="'Last API check: ' + health()"
+      ></i>
+      {{ server.host()?.hostname ?? 'Server' }}
     </b>
-    <span class="os">Debian 12 (bookworm) ・ x86_64</span>
-    <span class="search">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#search"></use>
-      </svg>
-      Search (⌘K)
-    </span>
-    <svg aria-hidden="true" class="icon">
-      <use href="ui/icons.svg#bell"></use>
-    </svg>
-    <b class="avatar">A</b>
-    <span class="os">admin ⌄</span>
+    @if (server.host(); as host) {
+      <span class="os">{{ host.os.name }} · {{ host.architecture }} · {{ host.source }}</span>
+    }
+    <a class="end" routerLink="/settings" aria-label="Settings"
+      ><svg class="icon" aria-hidden="true"><use href="ui/icons.svg#settings" /></svg
+    ></a>
   </div>
 </header>

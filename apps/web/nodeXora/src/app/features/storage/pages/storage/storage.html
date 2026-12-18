@@ -1,0 +1,47 @@
+<div class="page">
+  <app-resource-header
+    titleText="Storage"
+    description="Capacity and allocation on the root filesystem."
+    [sample]="state.sample()"
+    [failed]="state.failed()"
+    [seconds]="state.seconds()"
+    [status]="state.status()"
+    (refresh)="state.refresh()"
+  />
+
+  @if (state.sample()?.data; as data) {
+    <section class="panel">
+      <div class="row panel-title">
+        <h2>Root volume · {{ data.mountPoint }}</h2>
+        <span class="end purple">{{ data.readOnly ? 'Read only' : 'Read / write' }}</span>
+      </div>
+      <p>{{ data.device }} · {{ data.filesystem }}</p>
+      @if (data.usedPercent !== null) {
+        <strong>{{ data.usedPercent.toFixed(1) }}% used</strong
+        ><progress
+          class="capacity"
+          aria-label="Used capacity"
+          max="100"
+          [value]="data.usedPercent"
+        ></progress>
+      }
+      <div class="monitor-cards">
+        @for (
+          item of [
+            ['Total', size(data.totalBytes)],
+            ['Used', size(data.usedBytes)],
+            ['Available', size(data.availableBytes)],
+            ['Free', size(data.freeBytes)],
+          ];
+          track item[0]
+        ) {
+          <div class="inset">
+            <small>{{ item[0] }}</small
+            ><strong>{{ item[1] }}</strong>
+          </div>
+        }
+      </div>
+      <p>Available space excludes reserved blocks. Free space includes them.</p>
+    </section>
+  }
+</div>

@@ -6,7 +6,13 @@
 **Frontend:** Angular + TypeScript  
 **Backend:** Node.js + Fastify + TypeScript  
 **Target OS:** Debian Linux  
-**Status:** Backend foundation implemented; monitoring development in progress
+**Status:** Monitoring API implemented. Angular integration in progress.
+
+The current release targets a maintained, agent-built LAN monitoring panel.
+The temporary [delivery plan](../NODEXORA_PLAN.md) tracks frontend work.
+Routes, Storage and the Firewall socket view use REST and WebSocket. Settings
+controls their refresh interval. Dashboard, Network, Services and Logs still
+contain sample data. Earlier backend-only task scopes are historical.
 
 **Current owner decision:** The backend remains a standalone npm project inside
 `apps/api`, including its package manifest, lockfile, installed dependencies, tests,
@@ -250,8 +256,8 @@ pages, logind sessions, loaded service state, IPv4/IPv6 routes, the NodeXora use
 journal, shared snapshots, 15-minute in-memory history and WebSocket subscriptions.
 The runtime is deployed on Debian. Current contracts, source choices, limits and
 Angular handoff are in [MONITORING_CONTRACTS.md](api/MONITORING_CONTRACTS.md).
-Authentication, public IP lookup, persistent history, administration and Angular
-implementation remain out of scope. `MONITORING_PLAN.md` records actual checks and
+Authentication, public IP lookup, persistent history and administration remain
+out of scope. `MONITORING_PLAN.md` records actual checks and
 remaining verification/owner decisions; implemented is not a production guarantee.
 
 The current runtime build, including the file-layout refactor and public monitoring
@@ -1226,9 +1232,7 @@ Codex acts as:
 2. Senior Node.js / Fastify Engineer.
 3. Software Architect.
 4. Linux Integration Engineer.
-5. Technical Mentor.
-
-The project owner is learning Angular and already understands React, TypeScript, Node.js, and basic Linux concepts.
+5. Test and release engineer.
 
 ## Working Rules
 
@@ -1241,7 +1245,7 @@ The skill is instruction-only and is not a process installed on Debian.
 - Communicate with the project owner in Ukrainian.
 - Use English for source code and identifiers.
 - Explain important architectural choices.
-- Compare Angular concepts with React when educationally useful.
+- Deliver working changes with verification evidence and explicit limitations.
 - Keep implementations small and focused.
 - Follow the agreed module structure.
 - Do not mix controllers, routes, services, and infrastructure logic.
@@ -1265,7 +1269,7 @@ For each task:
 5. Update types and schemas.
 6. Run relevant checks.
 7. Report results and limitations.
-8. Explain important concepts learned.
+8. Record remaining follow-up work and deployment requirements.
 
 Do not create a large amount of documentation or architectural boilerplate unrelated to the current task.
 

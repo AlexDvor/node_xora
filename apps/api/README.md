@@ -1,6 +1,6 @@
 # NodeXora API
 
-Навчальний backend для моніторингу Debian-сервера: Node.js, TypeScript і Fastify.
+Backend для моніторингу Debian-сервера на Node.js, TypeScript і Fastify.
 API читає показники Linux, повертає їх через HTTP та надсилає оновлення через WebSocket.
 Цей README — основний путівник по коду, запуску й щоденній роботі із сервером.
 

@@ -1,0 +1,53 @@
+<div class="page">
+  <div>
+    <h1>Settings</h1>
+    <p>Monitoring preferences for this browser.</p>
+  </div>
+  <section class="panel">
+    <div class="row panel-title">
+      <h2>Live updates</h2>
+      <span class="purple end">{{ preferences.seconds() ? 'Automatic' : 'Paused' }}</span>
+    </div>
+    <div class="inset">
+      <b>Refresh interval</b>
+      <p>Applies to Routes, Firewall and Storage. Each sensor keeps its own sampling rate.</p>
+      <div class="row monitor-line" role="group" aria-label="Refresh interval">
+        @for (option of options; track option) {
+          <button
+            [attr.aria-pressed]="preferences.seconds() === option"
+            (click)="preferences.set(option)"
+          >
+            {{ option ? option + ' seconds' : 'Pause' }}
+          </button>
+        }
+      </div>
+    </div>
+    @if (!preferences.persistent()) {
+      <p class="amber">Browser storage unavailable. Changes last until reload.</p>
+    }
+  </section>
+  <section class="panel">
+    <div class="row panel-title">
+      <h2>Server</h2>
+      <button (click)="server.check()">Check again</button>
+    </div>
+    <div class="row list-item">
+      Last API check
+      <b class="end" [class.green]="server.health() === 'ok'">{{ server.health() }}</b>
+    </div>
+    @if (server.host(); as host) {
+      <div class="row list-item">
+        Host <b class="end">{{ host.hostname }} · {{ host.source }}</b>
+      </div>
+      <div class="row list-item">
+        Kernel <b class="end">{{ host.kernel }} · {{ host.architecture }}</b>
+      </div>
+      <div class="row list-item">
+        Processor
+        <b class="end">{{ host.cpuModel ?? 'Unknown' }} · {{ host.logicalCpuCount }} threads</b>
+      </div>
+    } @else {
+      <p>Host details unavailable.</p>
+    }
+  </section>
+</div>
