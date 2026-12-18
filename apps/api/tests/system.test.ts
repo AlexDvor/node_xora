@@ -139,7 +139,12 @@ test('unknown routes use the standard error envelope', async (t) => {
 });
 
 test('config needs no credentials and rejects invalid ports and providers', () => {
-  assert.deepEqual(readConfig({}), { port: 3000, provider: 'linux', host: '127.0.0.1' });
+  assert.deepEqual(readConfig({}), {
+    port: 3000,
+    provider: 'linux',
+    host: '127.0.0.1',
+    corsOrigins: ['http://localhost:4200'],
+  });
   for (const PORT of ['0', '65536', '3.5', 'invalid']) {
     assert.throws(() => readConfig({ PORT }));
   }

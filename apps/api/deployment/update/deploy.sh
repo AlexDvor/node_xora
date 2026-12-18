@@ -145,22 +145,23 @@ if [[ ${1:-} == --activate ]]; then
     activate_release "${2:-}" "${3:-}"
     exit
 fi
+api_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
+deploy_host=$(node "$api_dir/deployment/target.mjs")
 if [[ ${1:-} == --help ]]; then
     printf '%s\n' \
         'Usage: bash deployment/update/deploy.sh' \
         'Run locally using Git Bash on Windows, or Bash on Linux.' \
         'Optional: DEPLOY_HOST=user@host SSH_KEY=/path/to/key bash deployment/update/deploy.sh' \
-        'Defaults: dvor@192.168.1.33 and ~/.ssh/id_ed25519_hermes_server.' \
+        "Target: $deploy_host (DEPLOY_HOST > deployment/.env > deployment/.env.example)." \
+        'Default SSH key: ~/.ssh/id_ed25519_hermes_server.' \
         'Builds/tests locally, ships dist, installs Linux production dependencies, restarts and checks API.' \
         'Requires ~/nodexora/api, enabled nodexora-api user service with linger, and Nginx /api/ route.'
     exit
 fi
 [[ $# == 0 ]] || die 'Unknown argument; use --help.'
 
-api_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
-deploy_host=${DEPLOY_HOST:-dvor@192.168.1.33}
 ssh_key=${SSH_KEY:-$HOME/.ssh/id_ed25519_hermes_server}
-[[ $deploy_host =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]] || die 'Expected DEPLOY_HOST=user@hostname (or IPv4).'
+[[ -n $deploy_host ]] || die 'Missing deployment target.'
 [[ -f $ssh_key ]] || die "SSH key not found: $ssh_key"
 for tool in node npm ssh scp tar; do command -v "$tool" >/dev/null || die "Missing local tool: $tool"; done
 

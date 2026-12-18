@@ -44,7 +44,7 @@ Frontend-only перевірка зеленої індикації та відс
 - Старий `/home/dvor/nodexora-dev` видалено; SSH port forwarding більше не використовуємо.
 - Swagger-версія без shared package розгорнута в `/home/dvor/nodexora/api`; install/build/check і всі 10 тестів пройшли на Debian. Це підтверджує поточний базовий API, а не реалізацію всього плану моніторингу.
 
-Цільовий доступ: `http://192.168.1.33/api/v1/...` через Nginx у LAN. Це локальний development API без автентифікації та route guards. Захист доступу й HTTPS відкладено на окремий майбутній запит; вони не блокують поточні етапи моніторингу. Поточну версію вже розгорнуто; майбутні локальні зміни потребують окремого deploy.
+Цільовий доступ: `http://192.168.1.53/api/v1/...` через Nginx у LAN. Це локальний development API без автентифікації та route guards. Захист доступу й HTTPS відкладено на окремий майбутній запит; вони не блокують поточні етапи моніторингу. Поточну версію вже розгорнуто; майбутні локальні зміни потребують окремого deploy.
 
 ## 2. Межі поточного напряму
 
@@ -112,7 +112,7 @@ REST залишається способом запитати стан. Післ
 | Users | Кількість підключених користувачів і login sessions, metadata кожної сесії | SSH та локальні входи в Debian; read-only logind provider |
 | Active Services | Unit name, description, load/active/sub state, main PID за доступності | systemd D-Bus; порти не виводити з назви сервісу |
 | Network addresses | Інтерфейси, IPv4/IPv6 із prefix, стан link, default-route context | Не вважати першу адресу єдиною основною |
-| Current IP Address | Обрана локальна адреса Debian-сервера, interface id і address family | У поточному LAN очікується `192.168.1.33`, але значення читається з ОС, не hardcode |
+| Current IP Address | Обрана локальна адреса Debian-сервера, interface id і address family | У поточному LAN очікується `192.168.1.53`, але значення читається з ОС, не hardcode |
 | Public IP | Адреса, джерело, час перевірки, availability | Лише після рішення щодо зовнішнього сервісу / router API |
 | Sparklines | Серія timestamp/value/status для CPU, traffic, temperature | Зберігати лише реально отримані samples |
 | Last updated | Час збирання конкретного ресурсу, вік sample | Не оновлювати timestamp без нового вимірювання |

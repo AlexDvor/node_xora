@@ -10,6 +10,7 @@ API читає показники Linux, повертає їх через HTTP �
 - [Структура проєкту: де що лежить](#structure)
 - [Архітектура: як проходять дані](#architecture)
 - [Локальна розробка та команди npm](#development)
+- [CORS для Angular](#cors)
 - [HTTP API та Swagger](#http-api)
 - [WebSocket: як отримувати оновлення](#websocket)
 - [Як підключитися до Debian](#ssh)
@@ -39,15 +40,21 @@ npm run dev
 `mock` повертає навчальні дані з позначкою `source: mock`, а не показники Debian.
 `Ctrl+C` у цьому терміналі зупиняє локальний API.
 
+**Як змінити IP Debian** — у `apps/api/deployment/.env` зміни
+`DEPLOY_HOST=dvor@192.168.1.53`. [Інструкція](deployment/README.md#як-змінити-ip-debian)
+пояснює, як перевірити ціль. Це налаштування діє для deploy і LAN-перевірки.
+Адреса Fastify, Origin Angular та налаштування frontend від нього не залежать.
+В URL і ручних командах нижче підставляй актуальну адресу.
+
 **Поточний Debian-сервер:**
 
 | Що відкрити                       | Адреса                                                        |
 | --------------------------------- | ------------------------------------------------------------- |
-| Swagger UI                        | [http://192.168.1.33/api/](http://192.168.1.33/api/)          |
-| Перевірка працездатності API      | [health](http://192.168.1.33/api/v1/health)                   |
-| RAM у JSON                        | [system/memory](http://192.168.1.33/api/v1/system/memory)     |
-| Спільний snapshot усіх ресурсів   | [metrics/current](http://192.168.1.33/api/v1/metrics/current) |
-| WebSocket для програмного клієнта | `ws://192.168.1.33/api/v1/ws`                                 |
+| Swagger UI                        | [http://192.168.1.53/api/](http://192.168.1.53/api/)          |
+| Перевірка працездатності API      | [health](http://192.168.1.53/api/v1/health)                   |
+| RAM у JSON                        | [system/memory](http://192.168.1.53/api/v1/system/memory)     |
+| Спільний snapshot усіх ресурсів   | [metrics/current](http://192.168.1.53/api/v1/metrics/current) |
+| WebSocket для програмного клієнта | `ws://192.168.1.53/api/v1/ws`                                 |
 
 На сервері API працює як user service `nodexora-api.service` користувача `dvor`.
 Звичайний доступ — через Nginx у локальній мережі. Application login і токени зараз не потрібні.
@@ -67,7 +74,7 @@ apps/api/
 │   ├── config/                    # Runtime configuration і limits моніторингу
 │   ├── common/                    # Спільні типи, schemas та помилки
 │   ├── hooks/                     # Спільна HTTP-поведінка, зокрема no-store
-│   ├── plugins/                   # Swagger і централізований error handler
+│   ├── plugins/                   # CORS, Swagger і централізований error handler
 │   ├── infrastructure/linux/      # Читання Linux та mock sources
 │   ├── modules/
 │   │   ├── health/                # Liveness API
@@ -251,17 +258,98 @@ Prettier зберігає ці розділення, але автоматичн
 | ----------------- | ----------------------------------- |
 | `SYSTEM_PROVIDER` | `linux` або `mock`; default `linux` |
 | `PORT`            | Число 1–65535; default 3000         |
+| `CORS_ORIGINS`    | За замовчуванням `http://localhost:4200` |
 | Host              | `127.0.0.1`, зафіксований у config  |
 
 Systemd unit на Debian вже задає `SYSTEM_PROVIDER=linux` і `PORT=3000`.
 Окремий `.env` файл для поточного запуску не потрібний і не завантажується автоматично.
 
+<a id="cors"></a>
+
+## CORS для Angular
+
+Angular на `http://localhost:4200` звертається до `http://192.168.1.53/api/v1`
+через Nginx. У список дозволених Origin вписуй адресу сторінки у браузері.
+Наприклад, `http://127.0.0.1:4200` і `http://localhost:4200` є різними Origin.
+
+`src/config/env.ts` перевіряє список під час запуску. `server.ts` передає його
+в `buildApp`. У `src/app.ts` плагін `src/plugins/cors.plugin.ts` реєструється
+перед REST-маршрутами в окремому scope `/api/v1`. Swagger і WebSocket залишаються
+поза цим scope. CORS керує читанням відповідей браузером. Він не автентифікує
+клієнтів і не обмежує доступ через curl. Збережи мережеві обмеження Nginx.
+
+Якщо змінної немає, діє `CORS_ORIGINS=http://localhost:4200`. Явне значення
+**замінює весь список**. Щоб додати ще один frontend, переліч обидва через кому.
+Приклад для локальної розробки в PowerShell із `apps/api` з mock-даними
+
+```powershell
+$env:SYSTEM_PROVIDER = 'mock'
+$env:CORS_ORIGINS = 'http://localhost:4200, http://127.0.0.1:4200'
+npm run dev
+```
+
+Використовуй канонічний формат `http(s)://host[:port]` з нижнім регістром хоста,
+без стандартного порту (80 для HTTP, 443 для HTTPS), кінцевого `/`, шляху,
+логіна, пароля, query або fragment. Пробіли навколо елементів і дублікати
+видаляються. Порожній список, порожній елемент, wildcard або некоректний
+Origin зупиняє запуск з помилкою `Invalid CORS_ORIGINS`.
+
+### Debian і production
+
+Для поточного Angular після [звичайного оновлення](#deployment) зміни unit та
+Nginx не потрібні. У production явно задай тільки довірені Origin, виключивши
+локальний dev-сервер. Для HTTPS-сторінки потрібен також HTTPS на API.
+Для зміни списку на Debian під користувачем `dvor` виконай
+
+```bash
+systemctl --user edit nodexora-api.service
+```
+
+У drop-in додай налаштування, підставивши реальну адресу замість прикладу
+
+```ini
+[Service]
+Environment="CORS_ORIGINS=https://dashboard.example.com"
+```
+
+Після збереження застосуй зміни і перевір запуск
+
+```bash
+systemctl --user daemon-reload
+systemctl --user restart nodexora-api.service
+systemctl --user status nodexora-api.service --no-pager
+```
+
+Drop-in зберігається поза runtime і діє після наступних оновлень.
+Звичайний `export` у SSH-сесії не налаштовує запущений user service.
+
+### Перевірка через Nginx із LAN
+
+У Git Bash для стандартної конфігурації виконай
+
+```bash
+url=http://192.168.1.53/api/v1/health
+curl -i "$url" -H 'Origin: http://localhost:4200'
+curl -i "$url" -H 'Origin: https://untrusted.example'
+curl -i "$url"
+curl -i -X OPTIONS "$url" -H 'Origin: http://localhost:4200' \
+  -H 'Access-Control-Request-Method: GET' \
+  -H 'Access-Control-Request-Headers: Content-Type'
+```
+
+Усі три GET мають повернути `200` і `{"data":{"status":"ok"}}`.
+Лише перший має містити `Access-Control-Allow-Origin: http://localhost:4200`.
+Для OPTIONS очікуй `204`, порожнє тіло, той самий дозволений Origin,
+`Access-Control-Allow-Methods: GET, HEAD` і `Access-Control-Allow-Headers: Content-Type`.
+Fastify автоматично підтримує HEAD для GET. Заголовок
+`Access-Control-Allow-Credentials` має бути відсутнім у всіх відповідях.
+
 <a id="http-api"></a>
 
 ## HTTP API та Swagger
 
-Swagger UI — [http://192.168.1.33/api/](http://192.168.1.33/api/).
-OpenAPI — [JSON](http://192.168.1.33/api/json) або [YAML](http://192.168.1.33/api/yaml).
+Swagger UI — [http://192.168.1.53/api/](http://192.168.1.53/api/).
+OpenAPI — [JSON](http://192.168.1.53/api/json) або [YAML](http://192.168.1.53/api/yaml).
 У Swagger відкрий endpoint → **Try it out** → **Execute**.
 
 Локально ті самі paths доступні на `http://127.0.0.1:3000`.
@@ -309,7 +397,7 @@ WebSocket уже реалізований у backend. Angular, який його
 Адреса для підключення клієнта:
 
 ```text
-ws://192.168.1.33/api/v1/ws
+ws://192.168.1.53/api/v1/ws
 ```
 
 Це не звичайна вебсторінка. В адресному рядку браузера для одного JSON-виміру
@@ -319,7 +407,7 @@ WebSocket відкриває JavaScript або спеціальний клієн
 Можна перевірити з JavaScript-консолі браузера на нашій Swagger-сторінці:
 
 ```javascript
-const socket = new WebSocket('ws://192.168.1.33/api/v1/ws');
+const socket = new WebSocket('ws://192.168.1.53/api/v1/ws');
 
 socket.addEventListener('open', () => {
   socket.send(
@@ -361,13 +449,13 @@ socket.close();
 PowerShell:
 
 ```powershell
-ssh -i "$env:USERPROFILE\.ssh\id_ed25519_hermes_server" dvor@192.168.1.33
+ssh -i "$env:USERPROFILE\.ssh\id_ed25519_hermes_server" dvor@192.168.1.53
 ```
 
 Git Bash:
 
 ```bash
-ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.33
+ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.53
 ```
 
 Після успішного входу ти працюєш у Linux shell сервера як `dvor`.
@@ -561,7 +649,7 @@ RSS/heap у bytes, накопичений CPU time у microseconds та Event Lo
 Із PowerShell на Windows можна отримати runtime без SSH:
 
 ```powershell
-(Invoke-RestMethod 'http://192.168.1.33/api/v1/metrics/current').data.runtime | Format-List
+(Invoke-RestMethod 'http://192.168.1.53/api/v1/metrics/current').data.runtime | Format-List
 ```
 
 Для systemd-статистики ресурсу API, якщо облік увімкнений у системі:
@@ -653,7 +741,7 @@ node apps/api/deployment/checks/verify-lan.mjs
 з Git Bash, а виконуються на Debian через SSH stdin:
 
 ```bash
-ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.33 \
+ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.53 \
   'cd /home/dvor/nodexora/api && /home/dvor/.local/bin/node --input-type=module' \
   < apps/api/deployment/checks/verify-server.mjs
 ```

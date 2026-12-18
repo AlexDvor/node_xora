@@ -26,7 +26,8 @@ are in [apps/api/AGENTS.md](api/AGENTS.md); the repository skill is
 
 **Current development access:** Use the existing Debian Nginx on port 80 to proxy
 `/api/` to Fastify at `127.0.0.1:3000`, limited to the server's LAN and loopback.
-The intended health URL is `http://192.168.1.33/api/v1/health`; SSH port forwarding
+The deployment and LAN checks share [DEPLOY_HOST](api/deployment/README.md).
+The current health URL is `http://192.168.1.53/api/v1/health`; SSH port forwarding
 is no longer used. This is LAN development access, not a public production deployment.
 **Current access decision:** All local monitoring API routes are public. No application
 login, credentials or route guards are required. Access control and HTTPS are
@@ -670,6 +671,12 @@ Examples:
 Plugins must have clear ownership and avoid unnecessary global coupling.
 
 Account for Fastify plugin encapsulation when registering shared services and hooks.
+
+The REST scope under `/api/v1` registers `@fastify/cors` before its routes.
+`CORS_ORIGINS` lists exact HTTP(S) origins and defaults to `http://localhost:4200`
+for LAN development. The plugin handles OPTIONS for GET and HEAD without credentials.
+Swagger and the WebSocket gateway remain outside this scope. See the
+[API configuration guide](api/README.md#cors) for deployment overrides.
 
 ## 10.2 Hooks
 

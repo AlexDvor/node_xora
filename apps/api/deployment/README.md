@@ -4,6 +4,9 @@
 
 ```text
 deployment/
+├── .env.example            # Стандартна адреса для нового клону
+├── .env                    # Локальна адреса, Git ігнорує файл
+├── target.mjs              # Спільна перевірка адреси
 ├── update/                 # Оновити API на сервері
 │   └── deploy.sh
 ├── setup/                  # Налаштувати новий сервер
@@ -14,6 +17,32 @@ deployment/
     ├── verify-lan.mjs
     └── verify-server.mjs
 ```
+
+## Як змінити IP Debian
+
+У файлі `apps/api/deployment/.env` зміни тільки адресу після `@`.
+Якщо файлу ще немає, скопіюй [для нього шаблон](.env.example).
+
+```dotenv
+DEPLOY_HOST=dvor@192.168.1.53
+```
+
+Можна вказати DNS-ім’я, якщо воно доступне у твоїй мережі. Формат не включає
+протокол, порт або шлях. `deploy.sh` та `verify-lan.mjs` спочатку перевіряють
+змінну середовища `DEPLOY_HOST`, далі локальний файл `.env`. Якщо файлу немає,
+вони читають `.env.example`. Некоректне значення зупиняє команду до підключення.
+Локальний файл не входить до Git або архіву для Debian.
+
+Перевір ціль без deployment з кореня репозиторію в Git Bash
+
+```bash
+bash apps/api/deployment/update/deploy.sh --help
+node apps/api/deployment/checks/verify-lan.mjs
+```
+
+Для одноразової зміни можна додати `DEPLOY_HOST=dvor@192.168.1.53` перед командою.
+При переході в іншу підмережу перевір правила доступу Nginx. Коли SSH запитує
+про новий ключ сервера, звір його відбиток із Debian перед підтвердженням.
 
 ## Оновлення API — update
 
@@ -29,7 +58,7 @@ cd /d/code/node_xora
 bash apps/api/deployment/update/deploy.sh
 ```
 
-Ціль за замовчуванням — `dvor@192.168.1.33`, SSH-ключ —
+Ціль за замовчуванням — `dvor@192.168.1.53`, SSH-ключ —
 `~/.ssh/id_ed25519_hermes_server`. На сервері вже мають працювати API service,
 lingering та Nginx. Довідка без розгортання:
 
@@ -87,7 +116,7 @@ systemctl --user enable --now nodexora-api.service
 
 **[verify-lan.mjs](checks/verify-lan.mjs)** — перевірка з твого комп'ютера:
 Swagger, HTTP endpoints, WebSocket handshake, Linux snapshot і live update.
-Працює з поточною адресою `192.168.1.33`.
+Для HTTP і WebSocket бере хост із тієї самої конфігурації, що й deploy.
 
 Запускай **локально через Node.js**, з кореня проєкту:
 
@@ -107,7 +136,7 @@ node apps/api/deployment/checks/verify-lan.mjs
 без встановлення скрипта в runtime-папку:
 
 ```bash
-ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.33 \
+ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.53 \
   'cd /home/dvor/nodexora/api && /home/dvor/.local/bin/node --input-type=module' \
   < apps/api/deployment/checks/verify-server.mjs
 ```

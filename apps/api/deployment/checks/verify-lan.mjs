@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
+import { deploymentTarget } from '../target.mjs';
 
-const base = 'http://192.168.1.33';
+const { host } = deploymentTarget();
+const base = `http://${host}`;
 
 for (const path of [
   '/api/',
@@ -17,7 +19,7 @@ for (const path of [
   assert.equal(response.status, 200, path);
 }
 
-const socket = new WebSocket('ws://192.168.1.33/api/v1/ws');
+const socket = new WebSocket(`ws://${host}/api/v1/ws`);
 
 const frames = [];
 

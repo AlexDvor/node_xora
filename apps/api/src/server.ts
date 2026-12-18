@@ -10,6 +10,7 @@ import {
 const config = readConfig();
 
 const app = await buildApp({
+  corsOrigins: config.corsOrigins,
   provider: config.provider === 'linux' ? new LinuxSystemProvider() : new MockSystemProvider(),
   monitoringSources: config.provider === 'linux' ? createLinuxSources() : createMockSources(),
 });

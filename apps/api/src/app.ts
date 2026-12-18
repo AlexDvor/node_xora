@@ -1,4 +1,6 @@
 import Fastify from 'fastify';
+import { parseCorsOrigins } from './config/env.js';
+import { registerCors } from './plugins/cors.plugin.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import type { SystemProvider } from './infrastructure/linux/system.provider.js';
 import { SystemService } from './modules/system/system.service.js';
@@ -25,6 +27,7 @@ export async function buildApp(options: {
   hostProvider?: HostProvider;
   monitoringSources?: MonitoringSources;
   logger?: boolean;
+  corsOrigins?: string[];
 }) {
   const app = Fastify({
     ajv: { customOptions: { removeAdditional: false } },
@@ -40,46 +43,56 @@ export async function buildApp(options: {
     : undefined;
 
   if (collector) {
-    const logs = new LogsService(collector.sources.source);
-
     await registerRealtime(app, collector);
     app.addHook('onReady', () => collector.start());
     app.addHook('onClose', () => collector.stop());
-    app.register(metricsRoutes, { prefix: '/api/v1/metrics', collector });
-    app.register(systemMonitoringRoutes, { prefix: '/api/v1/system', collector });
-    app.register(networkRoutes, { prefix: '/api/v1/network', collector });
-    app.register(processesRoutes, { prefix: '/api/v1/processes', collector });
-    app.register(servicesRoutes, { prefix: '/api/v1/services', collector });
-    app.register(routingRoutes, { prefix: '/api/v1/routing', collector });
-    app.register(logsRoutes, { prefix: '/api/v1/logs', service: logs });
   }
 
-  app.register(healthRoutes, { prefix: '/api/v1' });
+  app.register(
+    async (api) => {
+      await registerCors(api, options.corsOrigins ?? parseCorsOrigins());
 
-  if (options.hostProvider || collector) {
-    app.register(hostRoutes, {
-      prefix: '/api/v1/system',
-      service: new HostService(
-        collector
-          ? {
-              getHostInfo: async () => collector.data('info'),
-              getUptimeInfo: async () => collector.data('uptime'),
-              getLoadInfo: async () => collector.data('load'),
-            }
-          : options.hostProvider!,
-      ),
-    });
-  }
+      if (collector) {
+        const logs = new LogsService(collector.sources.source);
 
-  app.register(systemRoutes, {
-    prefix: '/api/v1/system',
-    service: new SystemService(
-      options.provider,
-      collector
-        ? { memory: () => collector.data('memory'), swap: () => collector.data('swap') }
-        : undefined,
-    ),
-  });
+        api.register(metricsRoutes, { prefix: '/metrics', collector });
+        api.register(systemMonitoringRoutes, { prefix: '/system', collector });
+        api.register(networkRoutes, { prefix: '/network', collector });
+        api.register(processesRoutes, { prefix: '/processes', collector });
+        api.register(servicesRoutes, { prefix: '/services', collector });
+        api.register(routingRoutes, { prefix: '/routing', collector });
+        api.register(logsRoutes, { prefix: '/logs', service: logs });
+      }
+
+      api.register(healthRoutes);
+
+      if (options.hostProvider || collector) {
+        api.register(hostRoutes, {
+          prefix: '/system',
+          service: new HostService(
+            collector
+              ? {
+                  getHostInfo: async () => collector.data('info'),
+                  getUptimeInfo: async () => collector.data('uptime'),
+                  getLoadInfo: async () => collector.data('load'),
+                }
+              : options.hostProvider!,
+          ),
+        });
+      }
+
+      api.register(systemRoutes, {
+        prefix: '/system',
+        service: new SystemService(
+          options.provider,
+          collector
+            ? { memory: () => collector.data('memory'), swap: () => collector.data('swap') }
+            : undefined,
+        ),
+      });
+    },
+    { prefix: '/api/v1' },
+  );
 
   return app;
 }

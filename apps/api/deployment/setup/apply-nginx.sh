@@ -45,5 +45,5 @@ else
     exit 1
 fi
 
-curl --fail --silent --show-error http://192.168.1.33/api/v1/health
+curl --fail --silent --show-error http://127.0.0.1/api/v1/health
 printf '\n'
