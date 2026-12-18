@@ -1,0 +1,49 @@
+<div class="grid metrics">
+  <app-metric-card icon="ui/icons.svg#cpu" label="CPU">
+    <strong class="value">23%</strong>
+    <app-sparkline class="purple" curve="#cpu-line" />
+  </app-metric-card>
+  <app-metric-card icon="ui/icons.svg#memory-stick" label="RAM" detail="5.2 GB / 8.0 GB">
+    <strong class="value">65%</strong>
+    <app-progress-bar value="65" />
+  </app-metric-card>
+  <app-metric-card icon="ui/icons.svg#arrow-right-left" label="Swap" detail="320 MB / 2.0 GB">
+    <strong class="value">16%</strong>
+    <app-progress-bar class="blue" value="16" />
+  </app-metric-card>
+  <app-metric-card icon="ui/icons.svg#hard-drive" label="Disk (/)" detail="112 GB / 238 GB">
+    <strong class="value">47%</strong>
+    <app-progress-bar class="green" value="47" />
+  </app-metric-card>
+  <app-metric-card icon="ui/icons.svg#arrow-down-up" label="Network (total)">
+    <b>
+      <em class="green">↓</em>
+      8.4 MB/s　
+      <em class="purple">↑</em>
+      1.2 MB/s
+    </b>
+    <div class="pair">
+      <app-sparkline class="green" curve="#temp-line" />
+      <app-sparkline class="purple" curve="#cpu-line" />
+    </div>
+  </app-metric-card>
+  <app-metric-card icon="ui/icons.svg#clock" label="Uptime">
+    <div>
+      <strong>14d 6h 32m</strong>
+      <small>Since Jan 13, 2025, 10:24</small>
+    </div>
+  </app-metric-card>
+  <app-metric-card icon="ui/icons.svg#thermometer" label="Temperature">
+    <div>
+      <strong class="green">49°C</strong>
+      <small>CPU (package)</small>
+    </div>
+    <app-sparkline class="green" curve="#temp-line" />
+  </app-metric-card>
+  <app-metric-card icon="ui/icons.svg#activity" label="Load Average">
+    <div>
+      <strong>0.42　0.67　0.71</strong>
+      <small>(1m, 5m, 15m)</small>
+    </div>
+  </app-metric-card>
+</div>

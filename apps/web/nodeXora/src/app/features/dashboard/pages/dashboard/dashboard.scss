@@ -1,0 +1,21 @@
+.overview {
+  grid-template-columns: 1.1fr 1fr 1.08fr;
+}
+@media (max-width: 1450px) {
+  .overview {
+    font-size: 13px;
+  }
+}
+@media (max-width: 1280px) {
+  .overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .overview > :last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 850px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

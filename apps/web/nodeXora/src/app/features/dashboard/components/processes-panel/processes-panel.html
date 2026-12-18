@@ -1,0 +1,24 @@
+<section class="panel process-panel">
+  <div class="row panel-title">
+    <svg aria-hidden="true" class="icon">
+      <use href="ui/icons.svg#monitor"></use>
+    </svg>
+    <h2>Processes</h2>
+    <div class="row tabs">
+      <button disabled>Top Processes</button>
+      <button disabled>All Processes</button>
+      <button disabled>Users</button>
+    </div>
+    <div class="row end">
+      htop View
+      <app-toggle-switch label="htop View" />
+      <svg aria-hidden="true" class="icon">
+        <use href="ui/icons.svg#maximize"></use>
+      </svg>
+    </div>
+  </div>
+  <div class="grid processes">
+    <app-cpu-cores />
+    <app-processes-table />
+  </div>
+</section>

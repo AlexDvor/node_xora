@@ -1,0 +1,18 @@
+.process-panel {
+  padding-bottom: 0.85em;
+  .tabs {
+    background: transparent;
+    border: 0;
+  }
+  .panel-title {
+    min-height: 3.5em;
+  }
+}
+.processes {
+  grid-template-columns: 23% minmax(0, 1fr);
+}
+@media (max-width: 850px) {
+  .processes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

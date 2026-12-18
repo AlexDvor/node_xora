@@ -1,15 +1,16 @@
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
+import { AppShell } from './layout/app-shell/app-shell';
+import { Dashboard } from './features/dashboard/pages/dashboard/dashboard';
+import { Network } from './features/network/pages/network/network';
+import { Services } from './features/services/pages/services/services';
+import { Logs } from './features/logs/pages/logs/logs';
+import { StateExamples } from './shared/ui/state-examples/state-examples';
 
 @Component({
-  host: { '[class.alternative-accent]': 'alternativeAccent()' },
   selector: 'app-root',
-  styleUrl: './app.scss',
+  standalone: true,
+  imports: [AppShell, Dashboard, Network, Services, Logs, StateExamples],
   templateUrl: './app.html',
+  styleUrl: './app.scss',
 })
-export class App {
-  protected readonly alternativeAccent = signal(false);
-
-  protected toggleAccent(): void {
-    this.alternativeAccent.update((active) => !active);
-  }
-}
+export class App {}

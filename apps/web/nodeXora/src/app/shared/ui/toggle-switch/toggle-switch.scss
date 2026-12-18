@@ -1,0 +1,28 @@
+:host {
+  display: flex;
+}
+input[type='checkbox'] {
+  appearance: none;
+  width: 39px;
+  height: 21px;
+  border-radius: 20px;
+  margin: 0;
+  background: #363d51;
+  padding: 2px;
+  opacity: 1;
+  flex: none;
+  &::before {
+    content: '';
+    display: block;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: white;
+  }
+  &:checked {
+    background: linear-gradient(90deg, #4c44fe, #836aff);
+    &::before {
+      margin-left: auto;
+    }
+  }
+}

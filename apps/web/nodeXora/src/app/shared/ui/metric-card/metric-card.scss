@@ -1,0 +1,27 @@
+:host {
+  padding: 0.9em 1.35em;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.4em;
+  min-height: 6.8em;
+  > .row:first-child {
+    .icon {
+      color: var(--color-accent);
+      font-size: 1.2em;
+    }
+    .end {
+      font-size: 0.94em;
+      color: var(--color-text-muted);
+    }
+  }
+  > .row:last-child {
+    gap: 1em;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 1450px) {
+  :host {
+    padding: 0.9em;
+  }
+}

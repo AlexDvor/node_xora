@@ -1,0 +1,67 @@
+<svg class="definitions" aria-hidden="true">
+  <defs>
+    <linearGradient id="violet" x2="0" y2="1">
+      <stop stop-color="#aa72ff" stop-opacity=".55" />
+      <stop offset="1" stop-color="#aa72ff" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="mint" x2="0" y2="1">
+      <stop stop-color="#4afa91" stop-opacity=".55" />
+      <stop offset="1" stop-color="#4afa91" stop-opacity="0" />
+    </linearGradient>
+    <g id="cpu-line">
+      <path
+        fill="url(#violet)"
+        d="M0 37 L11 33 16 28 24 27 30 24 36 28 47 30 55 27 63 28 72 24 81 16 90 23 98 21 104 16 114 23 124 20 130 21 144 7 158 8 165 11 175 5 186 14 194 10 200 11 V44 H0Z"
+      />
+      <path
+        fill="none"
+        stroke="currentColor"
+        vector-effect="non-scaling-stroke"
+        stroke-width="1.8"
+        d="M0 37 L11 33 16 28 24 27 30 24 36 28 47 30 55 27 63 28 72 24 81 16 90 23 98 21 104 16 114 23 124 20 130 21 144 7 158 8 165 11 175 5 186 14 194 10 200 11"
+      />
+    </g>
+    <g id="temp-line">
+      <path
+        fill="url(#mint)"
+        d="M0 36 Q13 32 19 33 T39 27 T60 25 T84 28 T107 20 T128 17 T149 18 T170 15 T189 12 L200 12 V44 H0Z"
+      />
+      <path
+        fill="none"
+        stroke="currentColor"
+        vector-effect="non-scaling-stroke"
+        stroke-width="1.8"
+        d="M0 36 Q13 32 19 33 T39 27 T60 25 T84 28 T107 20 T128 17 T149 18 T170 15 T189 12 L200 12"
+      />
+    </g>
+    <g id="rx">
+      <path
+        fill="url(#violet)"
+        d="M0 37 Q6 31 12 34 T21 31 T32 30 T44 25 T54 24 T65 29 T77 35 T91 32 Q98 35 103 34 C109 32 109 4 114 4 S122 29 128 21 S133 23 140 22 S151 36 160 34 S169 22 178 27 S188 30 194 24 L200 25 V44 H0Z"
+      />
+      <path
+        fill="none"
+        stroke="currentColor"
+        vector-effect="non-scaling-stroke"
+        stroke-width="1.8"
+        d="M0 37 Q6 31 12 34 T21 31 T32 30 T44 25 T54 24 T65 29 T77 35 T91 32 Q98 35 103 34 C109 32 109 4 114 4 S122 29 128 21 S133 23 140 22 S151 36 160 34 S169 22 178 27 S188 30 194 24 L200 25"
+      />
+    </g>
+    <g id="tx">
+      <path
+        fill="url(#mint)"
+        d="M0 42 Q6 39 13 41 T31 40 T46 40 T60 41 T80 41 T95 41 T113 38 T129 39 T143 38 T160 41 T180 41 T200 39 V44 H0Z"
+      />
+      <path
+        fill="none"
+        stroke="currentColor"
+        vector-effect="non-scaling-stroke"
+        stroke-width="1.8"
+        d="M0 42 Q6 39 13 41 T31 40 T46 40 T60 41 T80 41 T95 41 T113 38 T129 39 T143 38 T160 41 T180 41 T200 39"
+      />
+    </g>
+  </defs>
+</svg>
+<app-header />
+<app-sidebar />
+<main><ng-content /></main>

@@ -1,0 +1,99 @@
+.service-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#services {
+  row-gap: 0.9em;
+  .panel {
+    padding-bottom: 0.65em;
+  }
+  .list-item {
+    padding-block: 0.43em;
+  }
+}
+.service-cards {
+  gap: 0.9em;
+  .inset {
+    padding: 0.55em 1em;
+  }
+  .stats {
+    font-size: 0.87em;
+    margin: 0.3em 0;
+    white-space: nowrap;
+  }
+  .spark {
+    margin-left: auto;
+    width: 29%;
+    height: 1.55em;
+  }
+  .controls {
+    font-size: 0.88em;
+    button,
+    a {
+      flex: auto;
+      padding: 0.38em;
+    }
+  }
+}
+#services table {
+  font-size: 0.87em;
+  td,
+  th {
+    padding: 0.16em 0.4em;
+  }
+  .badge {
+    padding: 0.08em 0.6em;
+  }
+}
+.rule-note {
+  font-size: 0.88em;
+  margin-top: 1.2em;
+  button {
+    margin-left: auto;
+  }
+}
+.security {
+  grid-template-columns: 1.3fr 1fr 0.76fr;
+  .list-item,
+  .recommend {
+    font-size: 0.88em;
+  }
+  .recommend {
+    padding: 0.34em 0;
+  }
+  app-quick-actions {
+    --actions-margin: 1em;
+    button {
+      min-height: 7em;
+    }
+  }
+}
+@media (max-width: 1450px) {
+  .security,
+  .service-cards {
+    font-size: 13px;
+  }
+  .service-cards .controls {
+    gap: 0.4em;
+  }
+}
+@media (max-width: 1280px) {
+  .security,
+  .service-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .security > :last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 850px) {
+  .service-cards,
+  .security {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .rule-note,
+  .controls {
+    flex-wrap: wrap;
+  }
+}

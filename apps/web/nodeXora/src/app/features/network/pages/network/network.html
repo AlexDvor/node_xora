@@ -1,0 +1,398 @@
+<div class="page" id="network">
+  <app-page-header
+    heading="Network & Routing"
+    description="Network configuration, routing, traffic and connection management"
+  />
+  <div class="grid summaries">
+    <div class="row panel summary">
+      <svg aria-hidden="true" class="icon">
+        <use href="ui/icons.svg#square-terminal"></use>
+      </svg>
+      <div>
+        <b>Hostname</b>
+        <strong>debian-home</strong>
+        <p>FQDN: debian-home.lan</p>
+      </div>
+      <svg aria-hidden="true" class="icon end">
+        <use href="ui/icons.svg#copy"></use>
+      </svg>
+    </div>
+    <div class="row panel summary">
+      <svg aria-hidden="true" class="icon">
+        <use href="ui/icons.svg#network"></use>
+      </svg>
+      <div>
+        <b>Local IP (LAN)</b>
+        <strong>192.168.1.42/24</strong>
+        <p>Interface: enp3s0</p>
+      </div>
+      <svg aria-hidden="true" class="icon end">
+        <use href="ui/icons.svg#copy"></use>
+      </svg>
+    </div>
+    <div class="row panel summary">
+      <svg aria-hidden="true" class="icon">
+        <use href="ui/icons.svg#router"></use>
+      </svg>
+      <div>
+        <b>Gateway</b>
+        <strong>192.168.1.1</strong>
+        <p>TP-Link Archer AX73</p>
+      </div>
+      <svg aria-hidden="true" class="icon end">
+        <use href="ui/icons.svg#copy"></use>
+      </svg>
+    </div>
+    <div class="row panel summary">
+      <svg aria-hidden="true" class="icon">
+        <use href="ui/icons.svg#database"></use>
+      </svg>
+      <div>
+        <b>DNS</b>
+        <strong>192.168.1.1, 1.1.1.1</strong>
+        <p>Primary: router (local) ・ Secondary: Cloudflare</p>
+      </div>
+      <svg aria-hidden="true" class="icon end">
+        <use href="ui/icons.svg#copy"></use>
+      </svg>
+    </div>
+    <div class="row panel summary">
+      <svg aria-hidden="true" class="icon">
+        <use href="ui/icons.svg#layers"></use>
+      </svg>
+      <div>
+        <b>Interface Status</b>
+        <strong>1 active / 3 total</strong>
+        <p>🟢 enp3s0 (up, 1 Gbps)</p>
+      </div>
+      <div class="rates">
+        RX 42.6 MB/s
+        <app-progress-bar value="72" />
+        TX 8.7 MB/s
+        <app-progress-bar class="blue" value="25" />
+      </div>
+    </div>
+    <div class="row panel summary">
+      <svg aria-hidden="true" class="icon">
+        <use href="ui/icons.svg#globe"></use>
+      </svg>
+      <div>
+        <b>External IP (WAN)</b>
+        <strong>203.0.113.27</strong>
+        <p>ISP: ExampleNet Fiber ・ AS64512</p>
+      </div>
+      <app-sparkline class="green" curve="#temp-line" />
+    </div>
+  </div>
+  <div class="grid routes-grid">
+    <section id="routes" class="panel routing">
+      <div class="row panel-title">
+        <svg aria-hidden="true" class="icon">
+          <use href="ui/icons.svg#git-branch"></use>
+        </svg>
+        <h2>Routing Table</h2>
+        <div class="row tabs">
+          <button disabled>IPv4 (6)</button>
+          <button disabled>IPv6 (3)</button>
+        </div>
+        <button disabled>
+          <svg aria-hidden="true" class="icon">
+            <use href="ui/icons.svg#plus"></use>
+          </svg>
+          Add Route
+        </button>
+        <button disabled>
+          <svg aria-hidden="true" class="icon">
+            <use href="ui/icons.svg#chevron-down"></use>
+          </svg>
+          Actions
+        </button>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>DESTINATION</th>
+              <th>GATEWAY</th>
+              <th>INTERFACE</th>
+              <th>METRIC</th>
+              <th>PROTOCOL</th>
+              <th>STATUS</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>0.0.0.0/0</td>
+              <td>192.168.1.1</td>
+              <td>enp3s0</td>
+              <td>100</td>
+              <td>static</td>
+              <td>
+                <span class="green">● Active</span>
+              </td>
+            </tr>
+            <tr>
+              <td>192.168.1.0/24</td>
+              <td>—</td>
+              <td>enp3s0</td>
+              <td>0</td>
+              <td>kernel</td>
+              <td>
+                <span class="green">● Active</span>
+              </td>
+            </tr>
+            <tr>
+              <td>127.0.0.0/8</td>
+              <td>—</td>
+              <td>lo</td>
+              <td>0</td>
+              <td>kernel</td>
+              <td>
+                <span class="green">● Active</span>
+              </td>
+            </tr>
+            <tr>
+              <td>172.17.0.0/16</td>
+              <td>—</td>
+              <td>docker0</td>
+              <td>0</td>
+              <td>kernel</td>
+              <td>
+                <span class="green">● Active</span>
+              </td>
+            </tr>
+            <tr>
+              <td>172.18.0.0/16</td>
+              <td>—</td>
+              <td>br-6f2d3a9b1e4c</td>
+              <td>0</td>
+              <td>kernel</td>
+              <td>
+                <span class="green">● Active</span>
+              </td>
+            </tr>
+            <tr>
+              <td>203.0.113.0/24</td>
+              <td>192.168.1.1</td>
+              <td>enp3s0</td>
+              <td>200</td>
+              <td>static</td>
+              <td>
+                <span class="green">● Active</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="row panel-title">
+        <svg aria-hidden="true" class="icon">
+          <use href="ui/icons.svg#layers"></use>
+        </svg>
+        <h2>Network Topology</h2>
+        <app-status-badge class="green">Connected</app-status-badge>
+      </div>
+      <div class="row topology">
+        <div class="inset">
+          <svg aria-hidden="true" class="icon">
+            <use href="ui/icons.svg#globe"></use>
+          </svg>
+          <b>Internet</b>
+          <small>203.0.113.27</small>
+          <small>ExampleNet Fiber</small>
+        </div>
+        <div class="inset">
+          <svg aria-hidden="true" class="icon">
+            <use href="ui/icons.svg#wifi"></use>
+          </svg>
+          <b>Router</b>
+          <small>192.168.1.1</small>
+          <small>TP-Link Archer AX73</small>
+        </div>
+        <div class="inset">
+          <svg aria-hidden="true" class="icon">
+            <use href="ui/icons.svg#server"></use>
+          </svg>
+          <b>debian-home</b>
+          <small>192.168.1.42</small>
+          <small>Debian 12</small>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="grid halves">
+    <section class="panel">
+      <div class="row panel-title">
+        <svg aria-hidden="true" class="icon">
+          <use href="ui/icons.svg#network"></use>
+        </svg>
+        <h2>Active Connections</h2>
+        <app-status-badge class="neutral">416 total</app-status-badge>
+        <div class="row tabs">
+          <button disabled>All</button>
+          <button disabled>TCP</button>
+          <button disabled>UDP</button>
+        </div>
+        <svg aria-hidden="true" class="icon">
+          <use href="ui/icons.svg#ellipsis-vertical"></use>
+        </svg>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>LOCAL ADDRESS</th>
+              <th>REMOTE ADDRESS</th>
+              <th>PROTOCOL</th>
+              <th>STATE</th>
+              <th>PROCESS</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>192.168.1.42:22</td>
+              <td>192.168.1.100:54732</td>
+              <td>TCP</td>
+              <td>
+                <em class="green">●</em>
+                ESTABLISHED
+              </td>
+              <td>sshd (3176)</td>
+            </tr>
+            <tr>
+              <td>192.168.1.42:443</td>
+              <td>203.0.113.98:49210</td>
+              <td>TCP</td>
+              <td>
+                <em class="green">●</em>
+                ESTABLISHED
+              </td>
+              <td>nginx (2468)</td>
+            </tr>
+            <tr>
+              <td>192.168.1.42:443</td>
+              <td>198.51.100.23:61044</td>
+              <td>TCP</td>
+              <td>
+                <em class="green">●</em>
+                ESTABLISHED
+              </td>
+              <td>nginx (2468)</td>
+            </tr>
+            <tr>
+              <td>192.168.1.42:3000</td>
+              <td>192.168.1.100:55877</td>
+              <td>TCP</td>
+              <td>
+                <em class="green">●</em>
+                ESTABLISHED
+              </td>
+              <td>node (892)</td>
+            </tr>
+            <tr>
+              <td>192.168.1.42:6881</td>
+              <td>198.51.100.77:51413</td>
+              <td>TCP</td>
+              <td>
+                <em class="green">●</em>
+                ESTABLISHED
+              </td>
+              <td>qbittorrent (1598)</td>
+            </tr>
+            <tr>
+              <td>127.0.0.1:5432</td>
+              <td>127.0.0.1:37420</td>
+              <td>TCP</td>
+              <td>
+                <em class="green">●</em>
+                ESTABLISHED
+              </td>
+              <td>postgres (2871)</td>
+            </tr>
+            <tr>
+              <td>192.168.1.42:53</td>
+              <td>192.168.1.1:53716</td>
+              <td>UDP</td>
+              <td>
+                <em class="green">●</em>
+                ESTABLISHED
+              </td>
+              <td>systemd-resolved (892)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="row panel-title">
+        <svg aria-hidden="true" class="icon">
+          <use href="ui/icons.svg#chart-column"></use>
+        </svg>
+        <h2>Bandwidth Usage</h2>
+        <button disabled>
+          <svg aria-hidden="true" class="icon">
+            <use href="ui/icons.svg#chevron-down"></use>
+          </svg>
+          enp3s0
+        </button>
+      </div>
+      <div class="plot">
+        <div class="axis">
+          <span>100 MB/s</span>
+          <span>80 MB/s</span>
+          <span>60 MB/s</span>
+          <span>40 MB/s</span>
+          <span>20 MB/s</span>
+          <span>0 MB/s</span>
+        </div>
+        <div class="chart">
+          <app-sparkline class="purple" curve="#rx" />
+          <app-sparkline class="green" curve="#tx" />
+        </div>
+        <div class="row times">
+          <span>10:10</span>
+          <span>10:12</span>
+          <span>10:14</span>
+          <span>10:16</span>
+          <span>10:18</span>
+          <span>10:20</span>
+          <span>10:22</span>
+          <span>10:24</span>
+        </div>
+      </div>
+      <div class="grid inset totals">
+        <div class="row">
+          <svg aria-hidden="true" class="icon purple">
+            <use href="ui/icons.svg#arrow-down"></use>
+          </svg>
+          <div>
+            Download (RX)
+            <strong>42.6 MB/s</strong>
+            <small>Peak: 91.8 MB/s</small>
+          </div>
+        </div>
+        <div class="row">
+          <svg aria-hidden="true" class="icon green">
+            <use href="ui/icons.svg#arrow-up"></use>
+          </svg>
+          <div>
+            Upload (TX)
+            <strong>8.7 MB/s</strong>
+            <small>Peak: 23.4 MB/s</small>
+          </div>
+        </div>
+        <div class="row">
+          <svg aria-hidden="true" class="icon purple">
+            <use href="ui/icons.svg#database"></use>
+          </svg>
+          <div>
+            Total Transfer (15m)
+            <strong>38.4 GB</strong>
+            <small>↓ 34.9 GB　↑ 3.5 GB</small>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

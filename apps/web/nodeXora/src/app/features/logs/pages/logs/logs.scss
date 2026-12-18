@@ -1,0 +1,135 @@
+#logs {
+  row-gap: 0.65em;
+}
+#logs > .tabs {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #252b3e;
+  border-radius: 0;
+  gap: 0.6em;
+}
+.logs-grid {
+  grid-template-columns: minmax(0, 3fr) minmax(330px, 1fr);
+}
+.log-main,
+.log-side {
+  align-content: start;
+}
+.log-side {
+  font-size: 0.91em;
+  .list-item {
+    padding: 0.46em 0;
+  }
+  .end {
+    white-space: nowrap;
+  }
+  .panel-title {
+    gap: 0.6em;
+  }
+  .badge {
+    margin-left: auto;
+  }
+}
+.journal {
+  padding: 0 0 0.45em;
+  overflow: hidden;
+  .scroll {
+    max-height: 25.8em;
+  }
+  table {
+    font-size: 0.84em;
+    table-layout: fixed;
+  }
+  td,
+  th {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.22em 1em;
+    &:first-child {
+      width: 10em;
+    }
+    &:nth-child(2) {
+      width: 11em;
+    }
+    &:nth-child(3) {
+      width: 10em;
+    }
+  }
+  .brand {
+    font-size: 1.07em;
+  }
+  .badge {
+    padding: 0.03em 0.75em;
+    font-size: 0.95em;
+  }
+}
+.filters {
+  padding: 0.55em 1em;
+  align-items: end;
+  flex-wrap: wrap;
+  font-size: 0.9em;
+  > div > button {
+    display: flex;
+    width: 14em;
+    justify-content: start;
+  }
+  div > .row,
+  div > button {
+    margin-top: 0.3em;
+  }
+  .badge {
+    padding: 0.38em 1em;
+    border-radius: 16px;
+    border: 1px solid #394058;
+    &:first-child {
+      background: #713ac6;
+      color: white;
+    }
+  }
+  .search {
+    flex: 1;
+    min-width: 9em;
+  }
+}
+.terminal.panel {
+  background: #0b0e19;
+  padding: 0;
+  overflow: hidden;
+  .panel-title {
+    padding: 0.3em 1em;
+    background: var(--surface);
+    font-size: 0.9em;
+  }
+  pre {
+    overflow: auto;
+    padding: 0.6em 1.2em;
+    font-size: 0.85em;
+  }
+}
+@media (max-width: 1280px) {
+  .logs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .log-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 850px) {
+  .log-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .journal table {
+    min-width: 780px;
+  }
+}
+@media (max-width: 600px) {
+  .journal {
+    padding: 0;
+  }
+  .filters > div > .row {
+    flex-wrap: wrap;
+  }
+  .log-side .list-item {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,19 @@
+<div class="row page-title">
+  <div>
+    <h1>{{ heading() }}</h1>
+    <p>{{ description() }}</p>
+  </div>
+  <div class="row tools">
+    <button disabled>
+      Last 15 minutes
+      <svg aria-hidden="true" class="icon">
+        <use href="ui/icons.svg#chevron-down"></use>
+      </svg>
+    </button>
+    <svg aria-hidden="true" class="icon">
+      <use href="ui/icons.svg#refresh-cw"></use>
+    </svg>
+    {{ refreshLabel() }}
+    <app-toggle-switch [label]="refreshLabel()" />
+  </div>
+</div>

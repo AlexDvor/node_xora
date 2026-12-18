@@ -1,0 +1,27 @@
+<div class="page" id="states">
+  <h1>Monitoring states</h1>
+  <div class="grid halves">
+    <section class="panel">
+      <h2 class="row panel-title">CPU</h2>
+      <p role="status">Waiting for the first two samples…</p>
+      <div class="skeleton"></div>
+    </section>
+    <section class="panel">
+      <h2 class="row panel-title">Temperature</h2>
+      <app-status-badge class="red">Unavailable</app-status-badge>
+      <p>Could not read the sensor.</p>
+    </section>
+    <section class="panel">
+      <h2 class="row panel-title">Active Connections</h2>
+      <p>No connections match the selected filters.</p>
+    </section>
+    <section class="panel">
+      <h2 class="row panel-title">
+        Memory
+        <app-status-badge class="amber">Disconnected</app-status-badge>
+      </h2>
+      <strong>65%</strong>
+      <p>Last known value at 10:24:18 · Waiting for connection</p>
+    </section>
+  </div>
+</div>

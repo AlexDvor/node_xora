@@ -1,0 +1,144 @@
+.summaries,
+.totals {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.summary {
+  padding: 0.7em 1.2em;
+  gap: 1.2em;
+  > .icon:first-child {
+    color: var(--color-accent);
+    align-self: flex-start;
+    font-size: 1.3em;
+  }
+  p {
+    font-size: 0.9em;
+  }
+  .spark {
+    width: 30%;
+    margin-left: auto;
+  }
+  .rates {
+    font-size: 0.8em;
+    margin-left: auto;
+    display: grid;
+    grid-template-columns: auto 6em;
+    gap: 0.6em;
+    align-items: center;
+  }
+}
+.routes-grid {
+  grid-template-columns: 1.33fr 1fr;
+}
+.topology {
+  justify-content: space-between;
+  min-height: 11em;
+  background: linear-gradient(var(--green), var(--green)) center/90% 2px no-repeat;
+  .inset {
+    background: var(--surface);
+    text-align: center;
+    width: 27%;
+    padding: 1em 0.25em;
+    min-height: 9em;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.34em;
+    &:last-child {
+      border: 2px solid var(--color-accent);
+      background: linear-gradient(#2c2348, #131523);
+    }
+  }
+  .icon {
+    color: #8776ff;
+    font-size: 1.5em;
+  }
+}
+#network .halves td {
+  padding: 0.46em 0.45em;
+}
+.plot {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.65em;
+  font-size: 0.83em;
+  margin: 1em 0.5em 1.2em;
+}
+.axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin: -0.65em 0;
+}
+.chart {
+  height: 10em;
+  position: relative;
+  background:
+    linear-gradient(#293144 1px, transparent 1px) 0 0/100% 20%,
+    linear-gradient(90deg, #293144 1px, transparent 1px) 0 0/13% 100%;
+  border-bottom: 1px solid #354057;
+  .spark {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+  }
+}
+.times {
+  grid-column: 2;
+  justify-content: space-between;
+}
+.totals {
+  font-size: 0.89em;
+  > .row {
+    justify-content: center;
+    & + * {
+      border-left: 1px solid #3a4155;
+    }
+  }
+  .icon {
+    align-self: start;
+  }
+}
+@media (max-width: 1450px) {
+  .summary {
+    font-size: 13px;
+  }
+  .summary .rates {
+    display: block;
+  }
+}
+@media (max-width: 1280px) {
+  .summaries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .routes-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 850px) {
+  .summary .rates {
+    display: none;
+  }
+  .summary strong {
+    font-size: 1.2em;
+  }
+}
+@media (max-width: 600px) {
+  .summaries,
+  .totals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .topology {
+    flex-direction: column;
+    background-size: 2px 90%;
+    .inset {
+      width: 88%;
+    }
+  }
+  .totals > .row {
+    justify-content: start;
+    border: 0 !important;
+  }
+  .times span:nth-child(even) {
+    display: none;
+  }
+}

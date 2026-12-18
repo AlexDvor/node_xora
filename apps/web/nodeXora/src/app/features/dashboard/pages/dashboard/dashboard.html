@@ -1,0 +1,47 @@
+<div class="page" id="dashboard">
+  <app-page-header heading="Dashboard" description="Real-time overview of your Linux server" />
+  <app-system-overview />
+  <app-processes-panel />
+  <div class="grid overview">
+    <app-active-services />
+    <app-network-summary />
+    <app-quick-actions>
+      <button disabled>
+        <svg aria-hidden="true" class="icon">
+          <use href="ui/icons.svg#rotate-cw"></use>
+        </svg>
+        Restart Services
+      </button>
+      <button disabled>
+        <svg aria-hidden="true" class="icon">
+          <use href="ui/icons.svg#download"></use>
+        </svg>
+        Update System
+      </button>
+      <a href="#logs">
+        <svg aria-hidden="true" class="icon">
+          <use href="ui/icons.svg#terminal"></use>
+        </svg>
+        Open Terminal
+      </a>
+      <a href="#logs">
+        <svg aria-hidden="true" class="icon">
+          <use href="ui/icons.svg#file-text"></use>
+        </svg>
+        View Logs
+      </a>
+      <a href="#firewall">
+        <svg aria-hidden="true" class="icon">
+          <use href="ui/icons.svg#shield"></use>
+        </svg>
+        Manage Firewall
+      </a>
+      <button disabled>
+        <svg aria-hidden="true" class="icon">
+          <use href="ui/icons.svg#info"></use>
+        </svg>
+        System Info
+      </button>
+    </app-quick-actions>
+  </div>
+</div>
