@@ -30,6 +30,14 @@ export const monitoringExamples: ResourceMap = {
     bootId: 'mock-boot',
   },
   disks: {
+    blockDevice: null,
+    model: null,
+    io: {
+      status: 'unavailable',
+      readBytesPerSecond: null,
+      writeBytesPerSecond: null,
+      windowSeconds: null,
+    },
     mountPoint: '/',
     filesystem: 'mock',
     device: 'mock',

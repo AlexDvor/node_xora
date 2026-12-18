@@ -1,5 +1,37 @@
 import { readFile, readdir, realpath, statfs } from 'node:fs/promises';
 
+export interface DiskCounters {
+  id: string;
+  time: number;
+  read: bigint;
+  written: bigint;
+}
+
+export function parseDiskCounters(id: string, raw: string, time: number): DiskCounters | null {
+  const fields = raw.trim().split(/\s+/);
+  if (!/^\d+$/.test(fields[2] ?? '') || !/^\d+$/.test(fields[6] ?? '')) return null;
+  return { id, time, read: BigInt(fields[2]!), written: BigInt(fields[6]!) };
+}
+
+async function readBlockInfo(id: string, signal: AbortSignal) {
+  const missing = { counters: null, model: null, blockDevice: null };
+  if (!/^\d+:\d+$/.test(id)) return missing;
+  try {
+    const path = await realpath('/sys/dev/block/' + id);
+    const raw = await readFile(path + '/stat', { encoding: 'utf8', signal });
+    const counters = parseDiskCounters(id + ':' + path, raw, performance.now());
+    const blockDevice = path.split('/').at(-1) ?? null;
+    const model = await readFile(path + '/device/model', { encoding: 'utf8', signal })
+      .catch(() => readFile(path + '/../device/model', { encoding: 'utf8', signal }))
+      .catch(() => null);
+    signal.throwIfAborted();
+    return { counters, model: model?.trim() || null, blockDevice };
+  } catch {
+    signal.throwIfAborted();
+    return missing;
+  }
+}
+
 export async function readDisk(signal: AbortSignal) {
   const [stats, mounts] = await Promise.all([
     statfs('/', { bigint: true }),
@@ -23,6 +55,7 @@ export async function readDisk(signal: AbortSignal) {
   };
 
   return {
+    ...(await readBlockInfo(left!.split(' ')[2]!, signal)),
     mountPoint: '/',
     filesystem: right!.split(' ')[0]!,
     device: decode(right!.split(' ')[1]!),

@@ -38,6 +38,14 @@ export interface Resources {
     }[];
   };
   'system.disks': {
+    blockDevice?: string | null;
+    model?: string | null;
+    io?: {
+      status: 'warming_up' | 'unavailable' | 'ok';
+      windowSeconds: number | null;
+      readBytesPerSecond: number | null;
+      writeBytesPerSecond: number | null;
+    };
     mountPoint: string;
     filesystem: string;
     device: string;

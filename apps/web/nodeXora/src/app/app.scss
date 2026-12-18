@@ -1,3 +1,23 @@
 :host {
   display: block;
 }
+:host([data-accent='Ocean']) {
+  --color-accent: #68d5ff;
+  --active: linear-gradient(115deg, #113756, #1e526e);
+}
+:host([data-accent='Mint']) {
+  --color-accent: #6deec3;
+  --active: linear-gradient(115deg, #103837, #20594b);
+}
+:host(.compact) {
+  --gap: 9px;
+}
+.notice {
+  position: fixed;
+  bottom: 1.5em;
+  right: 1.5em;
+  max-width: calc(100vw - 3em);
+  z-index: 5;
+  background: var(--color-surface);
+  border-color: var(--color-accent);
+}

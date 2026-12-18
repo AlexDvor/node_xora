@@ -32,6 +32,11 @@
             "styles": ["src/styles.scss"]
           },
           "configurations": {
+            "mock": {
+              "optimization": false,
+              "sourceMap": true,
+              "extractLicenses": false
+            },
             "production": {
               "budgets": [
                 {
@@ -64,6 +69,15 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "configurations": {
+            "mock": {
+              "buildTarget": "nodeXora:build:mock",
+              "proxyConfig": "proxy.mock.json",
+              "host": "127.0.0.1",
+              "port": 43102,
+              "liveReload": false,
+              "hmr": false,
+              "prebundle": false
+            },
             "production": {
               "buildTarget": "nodeXora:build:production"
             },

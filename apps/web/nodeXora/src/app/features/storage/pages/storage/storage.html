@@ -1,7 +1,7 @@
 <div class="page">
   <app-resource-header
     titleText="Storage"
-    description="Capacity and allocation on the root filesystem."
+    description="Check available space and disk activity on the root drive."
     [sample]="state.sample()"
     [failed]="state.failed()"
     [seconds]="state.seconds()"
@@ -10,38 +10,121 @@
   />
 
   @if (state.sample()?.data; as data) {
-    <section class="panel">
-      <div class="row panel-title">
-        <h2>Root volume · {{ data.mountPoint }}</h2>
-        <span class="end purple">{{ data.readOnly ? 'Read only' : 'Read / write' }}</span>
-      </div>
-      <p>{{ data.device }} · {{ data.filesystem }}</p>
-      @if (data.usedPercent !== null) {
-        <strong>{{ data.usedPercent.toFixed(1) }}% used</strong
-        ><progress
-          class="capacity"
-          aria-label="Used capacity"
-          max="100"
-          [value]="data.usedPercent"
-        ></progress>
-      }
-      <div class="monitor-cards">
+    <div class="volumes">
+      <section class="panel">
+        <div class="row panel-title">
+          <h2>Root volume · {{ data.mountPoint }}</h2>
+          <small class="end">{{ size(data.totalBytes) }} total</small>
+        </div>
+        <div class="rings">
+          @for (ring of rings(); track ring.label) {
+            <div class="ring-item">
+              <div
+                class="ring"
+                [style.--tone]="ring.color"
+                [style.--fill]="(ring.percent ?? 0) + '%'"
+              >
+                <b>{{ ring.percent === null ? '—' : ring.percent.toFixed(1) + '%' }}</b>
+              </div>
+              <div>
+                <small>{{ ring.label }}</small><strong>{{ ring.value }}</strong>
+              </div>
+            </div>
+          }
+        </div>
+        <p>
+          {{ size(data.availableBytes) }} available for files ·
+          {{ size(data.freeBytes - data.availableBytes) }} reserved by the filesystem.
+        </p>
+      </section>
+      <section class="panel">
+        <div class="row panel-title"><h2>Device details</h2></div>
         @for (
           item of [
-            ['Total', size(data.totalBytes)],
-            ['Used', size(data.usedBytes)],
-            ['Available', size(data.availableBytes)],
-            ['Free', size(data.freeBytes)],
+            ['Device', data.device],
+            ['Block device', data.blockDevice],
+            ['Model', data.model],
+            ['Filesystem', data.filesystem],
+            ['Access', data.readOnly ? 'Read only' : 'Read / write'],
           ];
           track item[0]
         ) {
-          <div class="inset">
-            <small>{{ item[0] }}</small
-            ><strong>{{ item[1] }}</strong>
+          <div class="row list-item">
+            <small>{{ item[0] }}</small><b class="end">{{ item[1] || '—' }}</b>
           </div>
         }
+      </section>
+    </div>
+    <div class="row chart-controls">
+      <div>
+        <h2>Disk activity</h2>
+        <small>Recent readings from this visit</small>
       </div>
-      <p>Available space excludes reserved blocks. Free space includes them.</p>
-    </section>
+      <div class="row end monitor-line" role="group" aria-label="Chart time range">
+        @for (range of ranges; track range) {
+          <button [attr.aria-pressed]="minutes() === range" (click)="minutes.set(range)">
+            {{ range }} min
+          </button>
+        }
+      </div>
+    </div>
+    <div class="charts">
+      @for (chart of charts(); track chart.key) {
+        <section class="panel" [class.write]="chart.key === 'write'">
+          <div class="row panel-title">
+            <h2>{{ chart.label }}</h2>
+            <strong class="end">{{ chart.rate }}</strong>
+          </div>
+          @if (chart.dots.length) {
+            <svg
+              viewBox="0 0 600 100"
+              preserveAspectRatio="none"
+              role="img"
+              [attr.aria-label]="chart.label + ' throughput, peak ' + chart.peak"
+            >
+              <path
+                [attr.d]="chart.path"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                vector-effect="non-scaling-stroke"
+              />
+              @for (dot of chart.dots; track $index) {
+                <circle [attr.cx]="dot.x" [attr.cy]="dot.y" r="2.5" fill="currentColor" />
+              }
+            </svg>
+            <div class="row">
+              <small
+                >{{ chart.span }} s · {{ chart.dots.length }}
+                {{ chart.dots.length === 1 ? 'sample' : 'samples' }}</small
+              ><small class="end">Peak {{ chart.peak }}</small>
+            </div>
+          } @else {
+            <p class="empty">
+              {{
+                data.io?.status === 'warming_up'
+                  ? 'Waiting for the next measurement…'
+                  : 'The server has no speed readings for this device.'
+              }}
+            </p>
+          }
+        </section>
+      }
+    </div>
+    <details class="guide">
+      <summary>How do I read disk usage and speed?</summary>
+      <p>
+        <b>Used</b> shows occupied space. <b>Available</b> is what regular users can still write.
+        The difference is space reserved by the filesystem.
+      </p>
+      <p>
+        The server samples disk activity about every 10 seconds. Each graph has its own scale. Peak
+        is the highest reading in the selected range. Gaps mean no reading was received.
+      </p>
+      <p>
+        Changing the chart range keeps your refresh setting. Leaving Storage clears the chart
+        history.
+      </p>
+    </details>
   }
 </div>

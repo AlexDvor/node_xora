@@ -277,11 +277,7 @@ tbody tr:hover,
   gap: var(--gap);
   margin-bottom: 1em;
 }
-.capacity {
-  width: 100%;
-  accent-color: var(--color-accent);
-  margin: 0.6em 0 1.25em;
-}
+
 .page button:enabled {
   cursor: pointer;
 }
@@ -290,4 +286,191 @@ tbody tr:hover,
 }
 .page:has(app-resource-header) td {
   padding-block: 0.65em;
+}
+
+.summary-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  gap: var(--gap);
+}
+.summary-strip .inset {
+  display: grid;
+  justify-items: start;
+  gap: 0.45em;
+  min-width: 0;
+  padding: 1em 1.15em;
+  text-align: left;
+}
+.summary-strip strong {
+  font: 600 1.7em/1.1 var(--font-mono);
+}
+.summary-strip [aria-pressed='true'] {
+  background: var(--active);
+  border-color: var(--color-accent);
+}
+.summary-strip [aria-pressed='true'] small {
+  color: white;
+}
+.policy-note {
+  margin-top: 1em;
+}
+.gateway-list {
+  display: grid;
+  gap: 0.55em;
+  max-height: 18em;
+  overflow: auto;
+}
+.gateway-path {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0.4fr minmax(0, 1.65fr) 0.4fr minmax(0, 1fr);
+  align-items: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.gateway-path b {
+  font: 500 1em var(--font-mono);
+  background: var(--color-bg);
+  border-radius: 8px;
+  padding: 0.65em;
+  border: 1px solid var(--color-border);
+}
+.gateway-path span {
+  height: 1px;
+  background: var(--color-accent);
+  position: relative;
+}
+.gateway-path span::after {
+  content: '';
+  position: absolute;
+  right: 1px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  border: solid var(--color-accent);
+  border-width: 1px 1px 0 0;
+}
+@media (max-width: 600px) {
+  .gateway-path {
+    grid-template-columns: 1fr 1.3em 1.5fr;
+    row-gap: 0.3em;
+  }
+  .gateway-path div {
+    grid-column: 1/-1;
+  }
+  .gateway-path span:nth-child(4) {
+    display: none;
+  }
+  .gateway-path small {
+    display: inline;
+  }
+}
+app-root.compact .page table td,
+app-root.compact .page table th {
+  padding-block: 0.16em;
+  height: auto;
+}
+app-root.compact .list-item {
+  padding-block: 0.35em;
+}
+
+.interval-actions,
+.data-line,
+.chart-controls,
+.table-tools {
+  flex-wrap: wrap;
+}
+.interval-actions select {
+  font: inherit;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  padding: 0.5em;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.data-line {
+  padding: 0.35em 0;
+  gap: 0.65em;
+}
+.data-line span {
+  font-size: 0.92em;
+  font-weight: 600;
+}
+.page details.guide {
+  padding: 0.65em 0.9em;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+.guide summary {
+  cursor: pointer;
+  color: var(--color-accent);
+  font-weight: 550;
+}
+.guide p {
+  margin-top: 0.65em;
+  line-height: 1.55;
+  max-width: 85ch;
+}
+.page .table-tools {
+  margin-bottom: 0.8em;
+}
+.table-tools .monitor-search {
+  flex: 1;
+  min-width: min(100%, 14em);
+  max-width: 32em;
+}
+.table-tools .end {
+  margin-left: auto;
+}
+@media (max-width: 720px) {
+  .interval-actions.end,
+  .data-line .end {
+    margin-left: 0;
+  }
+  .interval-actions button,
+  .interval-actions select,
+  .table-tools button,
+  .guide summary {
+    min-height: 36px;
+  }
+  .guide summary {
+    line-height: 36px;
+  }
+  .summary-strip:has(button) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .summary-strip button.inset {
+    white-space: normal;
+    padding: 0.85em;
+  }
+}
+
+@media (max-width: 480px) {
+  .interval-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .interval-actions label {
+    grid-column: 1/-1;
+    justify-content: space-between;
+  }
+  .interval-actions select {
+    min-width: 50%;
+  }
+  .chart-controls .end {
+    margin: 0;
+  }
+  .page .panel-title small.end {
+    margin-left: 0;
+  }
+  .page:has(app-resource-header) .panel-title {
+    min-height: 0;
+    padding-block: 0.85em;
+  }
+  .page:has(app-resource-header) h2 {
+    font-size: 1.13em;
+  }
 }

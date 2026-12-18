@@ -1,0 +1,4 @@
+interface:
+  display_name: "NodeXora Web"
+  short_description: "Build and verify NodeXora Angular monitoring features"
+  default_prompt: "Use $nodexora-web-feature to implement and verify the agreed Angular feature in NodeXora."

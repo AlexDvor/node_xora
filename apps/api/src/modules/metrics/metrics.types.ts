@@ -1,3 +1,4 @@
+import type { diskRates } from '../system/disk.service.js';
 import type { MemoryInfo, SwapInfo } from '../system/system.types.js';
 import type { HostInfo, UptimeInfo, LoadInfo } from '../../infrastructure/linux/host.provider.js';
 import type { CpuInfo } from '../system/cpu.service.js';
@@ -14,7 +15,11 @@ export interface ResourceMap {
   uptime: UptimeInfo;
   load: LoadInfo;
   cpu: CpuInfo;
-  disks: Awaited<ReturnType<typeof readDisk>> & { usedBytes: number; usedPercent: number | null };
+  disks: Omit<Awaited<ReturnType<typeof readDisk>>, 'counters'> & {
+    io: ReturnType<typeof diskRates>;
+    usedBytes: number;
+    usedPercent: number | null;
+  };
   temperature: { sensors: Awaited<ReturnType<typeof readTemperature>> };
   network: ReturnType<typeof networkUsage>;
   connections: Awaited<ReturnType<typeof readConnections>>;

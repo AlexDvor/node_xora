@@ -22,6 +22,14 @@ export const cpuDataSchema = objectSchema({
 });
 
 export const disksDataSchema = objectSchema({
+  blockDevice: nullableStringSchema,
+  model: nullableStringSchema,
+  io: objectSchema({
+    status: { type: 'string', enum: ['ok', 'warming_up', 'unavailable'] },
+    readBytesPerSecond: nullableNumberSchema,
+    writeBytesPerSecond: nullableNumberSchema,
+    windowSeconds: nullableNumberSchema,
+  }),
   mountPoint: stringSchema,
   filesystem: stringSchema,
   device: stringSchema,

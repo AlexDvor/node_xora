@@ -1,17 +1,27 @@
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Preferences, intervals } from '../../../core/settings/preferences';
 import type { Sample } from '../../../core/api/resources';
 @Component({
   selector: 'app-resource-header',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe],
   templateUrl: './resource-header.html',
 })
 export class ResourceHeader {
+  readonly preferences = inject(Preferences);
+  readonly intervals = intervals;
+  readonly qualityLabels = {
+    ok: '',
+    warming_up: 'Waiting for the first reading',
+    stale: 'Last known values',
+    partial: 'Some data is missing',
+    permission_denied: 'Access denied',
+    unavailable: 'Reading unavailable',
+  };
   readonly titleText = input.required<string>();
   readonly description = input.required<string>();
   readonly sample = input.required<Sample<unknown> | null>();
-  readonly failed = input.required<boolean>();
+  readonly failed = input.required<string | null>();
   readonly seconds = input.required<number>();
   readonly status = input.required<string>();
   readonly refresh = output<void>();

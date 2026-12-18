@@ -1,14 +1,34 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { decodeEnvelope } from './decoders';
+
+export function readFailure(error: unknown): string {
+  if (!(error instanceof HttpErrorResponse))
+    return 'The response did not match the expected format.';
+  switch (error.status) {
+    case 0:
+      return error.error?.name === 'TimeoutError'
+        ? 'The request timed out.'
+        : 'Check your network connection.';
+    case 400:
+      return 'Check the request parameters.';
+    case 409:
+      return 'The snapshot changed. Reload the list from the beginning.';
+    case 503:
+      return 'The data source is temporarily unavailable.';
+    default:
+      return 'Check the server and try again.';
+  }
+}
 
 @Injectable({ providedIn: 'root' })
 export class HttpApi {
   private readonly http = inject(HttpClient);
-  get<T>(path: string) {
+  get<T>(path: string, guard: (value: unknown) => value is T) {
     return this.http
-      .get<{ data: T }>(environment.apiBaseUrl + path, { timeout: environment.httpTimeoutMs })
-      .pipe(map((response) => response.data));
+      .get<unknown>(environment.apiBaseUrl + path, { timeout: environment.httpTimeoutMs })
+      .pipe(map((response) => decodeEnvelope(response, guard)));
   }
 }

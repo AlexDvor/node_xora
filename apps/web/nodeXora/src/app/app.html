@@ -1,3 +1,8 @@
 <app-shell>
   <router-outlet />
 </app-shell>
+@if (notice()) {
+  <div class="notice row inset" role="status">
+    {{ notice() }}<button (click)="notice.set('')" aria-label="Dismiss notification">×</button>
+  </div>
+}

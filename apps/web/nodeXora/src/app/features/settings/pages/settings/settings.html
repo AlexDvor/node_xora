@@ -1,53 +1,155 @@
 <div class="page">
-  <div>
-    <h1>Settings</h1>
-    <p>Monitoring preferences for this browser.</p>
+  <div class="row heading">
+    <div>
+      <h1>Settings</h1>
+      <p>Changes apply immediately in this browser only.</p>
+    </div>
+    <button class="end" (click)="confirming.set(true)" [attr.aria-expanded]="confirming()">
+      Restore defaults…
+    </button>
   </div>
-  <section class="panel">
-    <div class="row panel-title">
-      <h2>Live updates</h2>
-      <span class="purple end">{{ preferences.seconds() ? 'Automatic' : 'Paused' }}</span>
+  @if (confirming()) {
+    <div class="inset confirmation" role="group" aria-label="Confirm reset">
+      <b>Restore browser settings?</b>
+      <p>
+        This restores violet accents, normal spacing, updates every 5 seconds and both
+        notifications.
+      </p>
+      <div class="row monitor-line">
+        <button (click)="confirming.set(false)">Cancel</button
+        ><button (click)="preferences.reset(); confirming.set(false)">Restore defaults</button>
+      </div>
     </div>
-    <div class="inset">
-      <b>Refresh interval</b>
-      <p>Applies to Routes, Firewall and Storage. Each sensor keeps its own sampling rate.</p>
-      <div class="row monitor-line" role="group" aria-label="Refresh interval">
-        @for (option of options; track option) {
-          <button
-            [attr.aria-pressed]="preferences.seconds() === option"
-            (click)="preferences.set(option)"
-          >
-            {{ option ? option + ' seconds' : 'Pause' }}
-          </button>
+  }
+  @if (!preferences.persistent()) {
+    <p role="alert" class="amber">Browser storage unavailable. Changes may not survive a reload.</p>
+  }
+  <div class="categories">
+    <section class="panel">
+      <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#settings" /></svg>
+        <h2>Appearance</h2>
+      </div>
+      <div class="list-item">
+        <b>Accent color</b><small>Changes highlights, selected controls and navigation.</small>
+        <div class="row monitor-line" role="group" aria-label="Accent color">
+          @for (accent of accents; track accent) {
+            <button
+              [attr.aria-pressed]="display().accent === accent"
+              (click)="preferences.update({ accent })"
+            >
+              <i [attr.data-tone]="accent"></i>{{ accent }}
+            </button>
+          }
+        </div>
+      </div>
+      <label class="row list-item"
+        ><span>Compact layout<small>Reduce table padding and spacing.</small></span
+        ><input
+          type="checkbox"
+          class="end"
+          [checked]="display().compact"
+          (change)="preferences.update({ compact: !display().compact })"
+      /></label>
+    </section>
+    <section class="panel">
+      <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#refresh-cw" /></svg>
+        <h2>Monitoring</h2>
+        <span class="purple end">{{
+          preferences.seconds() ? 'Every ' + preferences.seconds() + ' s' : 'Paused'
+        }}</span>
+      </div>
+      <div class="list-item">
+        <label class="row"
+          ><span
+            ><b>Automatic updates</b><small>Shared by Routes, Firewall and Storage.</small></span
+          ><input
+            type="checkbox"
+            class="end"
+            [checked]="preferences.seconds() !== 0"
+            (change)="preferences.toggleUpdates()"
+        /></label>
+        @if (preferences.seconds()) {
+          <div class="row monitor-line" role="group" aria-label="Refresh interval">
+            @for (option of options; track option) {
+              <button
+                [attr.aria-pressed]="preferences.seconds() === option"
+                (click)="preferences.set(option)"
+              >
+                {{ option }} s
+              </button>
+            }
+          </div>
         }
+        <p class="hint" role="status">{{ intervalHelp[preferences.seconds()] }}</p>
       </div>
-    </div>
-    @if (!preferences.persistent()) {
-      <p class="amber">Browser storage unavailable. Changes last until reload.</p>
-    }
-  </section>
-  <section class="panel">
-    <div class="row panel-title">
-      <h2>Server</h2>
-      <button (click)="server.check()">Check again</button>
-    </div>
-    <div class="row list-item">
-      Last API check
-      <b class="end" [class.green]="server.health() === 'ok'">{{ server.health() }}</b>
-    </div>
-    @if (server.host(); as host) {
-      <div class="row list-item">
-        Host <b class="end">{{ host.hostname }} · {{ host.source }}</b>
+    </section>
+    <section class="panel">
+      <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#radio" /></svg>
+        <h2>Connection</h2>
+        <button [disabled]="server.health() === 'checking'" (click)="server.check()">
+          Check again
+        </button>
       </div>
       <div class="row list-item">
-        Kernel <b class="end">{{ host.kernel }} · {{ host.architecture }}</b>
+        Last server check
+        <b class="end" [class.green]="server.health() === 'ok'">{{
+          server.health() === 'ok'
+            ? 'Reachable'
+            : server.health() === 'checking'
+              ? 'Checking…'
+              : 'Unreachable'
+        }}</b>
       </div>
-      <div class="row list-item">
-        Processor
-        <b class="end">{{ host.cpuModel ?? 'Unknown' }} · {{ host.logicalCpuCount }} threads</b>
+      @if (server.health() === 'error') {
+        <p role="alert" class="amber">
+          Check your connection to the server network, then try again.
+        </p>
+      }
+      @if (server.host(); as host) {
+        <div class="row list-item">
+          Host <b class="end">{{ host.hostname }} · {{ host.source }}</b>
+        </div>
+        <div class="row list-item">
+          Kernel <b class="end">{{ host.kernel }} · {{ host.architecture }}</b>
+        </div>
+        <div class="row list-item">
+          Processor
+          <b class="end">{{ host.cpuModel ?? 'Unknown' }} · {{ host.logicalCpuCount }} threads</b>
+        </div>
+      } @else {
+        <p>
+          {{
+            server.host() === undefined ? 'Loading server details…' : 'Server details unavailable.'
+          }}
+        </p>
+      }
+    </section>
+
+    <section class="panel">
+      <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#bell" /></svg>
+        <h2>Notifications</h2>
       </div>
-    } @else {
-      <p>Host details unavailable.</p>
-    }
-  </section>
+      <label class="row list-item"
+        ><span>Connection lost<small>Show a notice when live updates disconnect.</small></span
+        ><input
+          type="checkbox"
+          class="end"
+          [checked]="display().disconnect"
+          (change)="preferences.update({ disconnect: !display().disconnect })"
+      /></label>
+      <label class="row list-item"
+        ><span>Connection restored<small>Show a notice when the stream recovers.</small></span
+        ><input
+          type="checkbox"
+          class="end"
+          [checked]="display().recovery"
+          (change)="preferences.update({ recovery: !display().recovery })"
+      /></label>
+      <p>Shown inside NodeXora while a live page is open. No email or desktop alerts.</p>
+    </section>
+  </div>
 </div>

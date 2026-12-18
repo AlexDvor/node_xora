@@ -1,7 +1,7 @@
 <div class="page">
   <app-resource-header
     titleText="Routes"
-    description="IPv4 and IPv6 routes across visible tables."
+    description="See where traffic goes when it leaves this server."
     [sample]="state.sample()"
     [failed]="state.failed()"
     [seconds]="state.seconds()"
@@ -10,17 +10,69 @@
   />
 
   @if (state.sample()?.data; as data) {
+    <div>
+      <div class="row panel-title">
+        <h2>Filter routes</h2>
+        <small class="end">Select a card to narrow the table</small>
+      </div>
+      <div class="summary-strip" role="group" aria-label="Filter routing table">
+        @for (card of stats(); track card.label) {
+          <button
+            class="inset"
+            [attr.aria-pressed]="family() === card.label"
+            (click)="family.set(card.label)"
+          >
+            <small>{{ card.caption }}</small><strong>{{ card.value }}</strong>
+          </button>
+        }
+      </div>
+    </div>
+    <section class="panel">
+      <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#git-branch" /></svg>
+        <h2>Interface → Gateway</h2>
+        <small class="end"
+          >All routes · {{ paths().length }} {{ paths().length === 1 ? 'path' : 'paths' }}</small
+        >
+      </div>
+      <div class="gateway-list">
+        @for (link of paths(); track link) {
+          <div class="gateway-path">
+            <b>{{ link.device }}</b><span aria-hidden="true"></span
+            ><b class="purple">{{ link.gateway }}</b
+            ><span aria-hidden="true"></span>
+            <div>
+              {{ link.family }} · {{ link.count }} {{ link.count === 1 ? 'route' : 'routes' }}
+              @if (link.primary) {
+                <small class="green">Default gateway</small>
+              }
+            </div>
+          </div>
+        } @empty {
+          <p>No gateway or default route in this snapshot.</p>
+        }
+      </div>
+    </section>
     <section class="panel">
       <div class="row panel-title">
         <h2>Routing table</h2>
-        <span class="purple">{{ rows().length }}</span
-        ><input
-          class="monitor-search end"
+        <small class="end" role="status"
+          >Showing {{ rows().length }} of {{ routes().length }}</small
+        >
+      </div>
+      <div class="row table-tools">
+        <input
+          #filter
+          class="monitor-search"
           type="search"
-          aria-label="Filter routes"
-          placeholder="Destination, interface, gateway…"
-          (input)="query.set($any($event.target).value)"
+          aria-label="Search by destination, interface or gateway"
+          placeholder="Search by destination, interface or gateway"
+          [value]="query()"
+          (input)="query.set(filter.value)"
         />
+        @if (query() || family() !== 'All') {
+          <button (click)="query.set(''); family.set('All'); filter.focus()">Clear filters</button>
+        }
       </div>
       <div class="scroll">
         <table>
@@ -70,4 +122,20 @@
       </div>
     </section>
   }
+  <details class="guide">
+    <summary>How do I read a route?</summary>
+    <p>
+      <b>Destination</b> is the network a route covers. A <b>default route</b> is used when no more
+      specific route matches in the selected table.
+    </p>
+    <p>
+      The <b>interface</b> sends the traffic. A <b>gateway</b> is the next router. On-link
+      destinations can be reached directly. A lower <b>metric</b> generally has priority among
+      otherwise equivalent routes.
+    </p>
+    <p>
+      Filters only change this table. The gateway diagram always shows all paths. You cannot change
+      server routes here.
+    </p>
+  </details>
 </div>

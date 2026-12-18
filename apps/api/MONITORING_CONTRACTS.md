@@ -47,6 +47,23 @@ No external public-IP service is enabled. These choices live in
 adjustment and deployment. Preferred-interface configuration is not a claim that
 the IP address is permanently fixed.
 
+### Root block device activity
+
+The shared disks task also reads the root mount's major:minor from mountinfo
+and resolves /sys/dev/block/<major>:<minor>. Its stat fields 3 and 7 count
+[512-byte sectors](https://docs.kernel.org/block/stat.html). The API subtracts
+integer counters before converting to bytes per actual monotonic second.
+No extra privileges or client-specific device scans are required.
+
+GET /api/v1/system/disks, metrics.current and system.disks share the additional
+blockDevice and model (nullable) and io fields. io.status is ok, warming_up
+(first sample, device change or reset) or unavailable (missing counters).
+Only ok has numeric readBytesPerSecond, writeBytesPerSecond and windowSeconds.
+Missing sysfs data does not invalidate capacity. The device may be a partition
+or logical volume. This is not a full drive inventory. The browser keeps up to
+90 samples within 15 minutes on the active page and leaves gaps for skipped
+measurements. The metrics/history series list is unchanged.
+
 ## REST and sample contract
 
 Generated OpenAPI at `/api/json` and Swagger at `/api/` describe implemented HTTP

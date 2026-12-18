@@ -1,9 +1,23 @@
-import { Component, inject } from '@angular/core';
-import { Preferences, intervals } from '../../../../core/settings/preferences';
+import { Component, inject, signal } from '@angular/core';
+import { Preferences, intervals, accents } from '../../../../core/settings/preferences';
 import { ServerState } from '../../../../core/api/server-state';
-@Component({ selector: 'app-settings', templateUrl: './settings.html' })
+@Component({
+  selector: 'app-settings',
+  templateUrl: './settings.html',
+  styleUrl: './settings.scss',
+})
 export class SettingsPage {
   readonly preferences = inject(Preferences);
-  readonly options = [0, ...intervals];
+  readonly accents = accents;
+  readonly display = this.preferences.options;
+  readonly options = intervals;
+  readonly confirming = signal(false);
+  readonly intervalHelp: Record<number, string> = {
+    0: 'Updates are paused. Use Refresh now on any live page for a single reading.',
+    2: 'Checks for changes most often. Sensors may update less frequently.',
+    5: 'Default for everyday monitoring. Only new measurements are delivered.',
+    10: 'Matches the usual disk, route and socket sampling interval.',
+    30: 'Reduces network traffic. Short changes may be missed.',
+  };
   readonly server = inject(ServerState);
 }

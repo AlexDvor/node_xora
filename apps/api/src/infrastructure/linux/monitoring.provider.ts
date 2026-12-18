@@ -4,7 +4,8 @@ import { MockSystemProvider } from './mock-system.provider.js';
 import { SystemService } from '../../modules/system/system.service.js';
 import { readCpu, type CpuCounters } from './cpu.provider.js';
 import { cpuUsage } from '../../modules/system/cpu.service.js';
-import { readDisk, readTemperature } from './hardware.provider.js';
+import { diskRates } from '../../modules/system/disk.service.js';
+import { readDisk, readTemperature, type DiskCounters } from './hardware.provider.js';
 import {
   readConnections,
   readNetwork,
@@ -21,6 +22,7 @@ export function createLinuxSources(): MonitoringSources {
   const memory = new SystemService(new LinuxSystemProvider());
   const host = new LinuxHostProvider();
   const processProvider = new LinuxProcessProvider();
+  let previousDisk: DiskCounters | null = null;
   let previousCpu: CpuCounters | undefined,
     previousNetwork: NetworkCounters | undefined,
     previousProcesses: ProcessCounters | undefined;
@@ -57,11 +59,14 @@ export function createLinuxSources(): MonitoringSources {
         return info;
       },
       disks: async (signal) => {
-        const disk = await readDisk(signal);
+        const { counters, ...disk } = await readDisk(signal);
+        const io = diskRates(previousDisk, counters);
+        previousDisk = counters;
         const usedBytes = disk.totalBytes - disk.freeBytes;
 
         return {
           ...disk,
+          io,
           usedBytes,
           usedPercent: disk.totalBytes > 0 ? (usedBytes / disk.totalBytes) * 100 : null,
         };
@@ -114,6 +119,9 @@ export function createMockSources(): MonitoringSources {
       }),
       disks: async () => ({
         mountPoint: '/',
+        blockDevice: null,
+        model: null,
+        io: diskRates(null, null),
         filesystem: 'mock',
         device: 'mock',
         readOnly: false,

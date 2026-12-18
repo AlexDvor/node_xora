@@ -1,12 +1,16 @@
 import { Injectable, OnDestroy, effect, inject, signal } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Resources, Sample } from '../api/resources';
+import { paths, Resources, Sample } from '../api/resources';
+import { isRecord, sampleGuard } from '../api/decoders';
 import { Preferences } from '../settings/preferences';
 
 type Topic = keyof Resources;
+function isTopic(value: unknown): value is Topic {
+  return typeof value === 'string' && Object.hasOwn(paths, value);
+}
 interface Channel {
-  events: Subject<Sample<Resources[Topic]>>;
+  events: Subject<Sample<Resources[Topic]> | null>;
   request?: string;
   subscription?: string;
   stream?: string;
@@ -34,7 +38,7 @@ export class MonitorStream implements OnDestroy {
   }
 
   watch<K extends Topic>(topic: K) {
-    return new Observable<Sample<Resources[K]>>((observer) => {
+    return new Observable<Sample<Resources[K]> | null>((observer) => {
       let channel = this.channels.get(topic);
       if (!channel) {
         channel = { events: new Subject() };
@@ -43,7 +47,7 @@ export class MonitorStream implements OnDestroy {
         this.send(topic, channel, this.preferences.seconds());
       }
       const sub = channel.events.subscribe((sample) =>
-        observer.next(sample as Sample<Resources[K]>),
+        observer.next(sample as Sample<Resources[K]> | null),
       );
       return () => {
         sub.unsubscribe();
@@ -90,33 +94,50 @@ export class MonitorStream implements OnDestroy {
     socket.onmessage = (event) => {
       if (socket !== this.socket) return;
       try {
-        const msg = JSON.parse(event.data);
-        if (msg.protocolVersion !== 1 || msg.type === 'error' || msg.type === 'resync_required') {
+        const frame: unknown = JSON.parse(event.data);
+        if (
+          !isRecord(frame) ||
+          frame['protocolVersion'] !== 1 ||
+          frame['type'] === 'error' ||
+          frame['type'] === 'resync_required'
+        ) {
           socket.close();
           return;
         }
-        const channel = this.channels.get(msg.topic);
+        const { topic, type, requestId, streamId, subscriptionId, data, sequence, collectedAt } =
+          frame;
+        if (!isTopic(topic) || typeof streamId !== 'string' || typeof subscriptionId !== 'string')
+          return;
+        const channel = this.channels.get(topic);
         if (!channel?.request) return;
-        if (msg.type === 'subscribed' && msg.requestId === channel.request) {
-          channel.subscription = msg.subscriptionId;
-          channel.stream = msg.streamId;
+        if (type === 'subscribed' && requestId === channel.request) {
+          channel.subscription = subscriptionId;
+          channel.stream = streamId;
           return;
         }
         if (
           !channel.subscription ||
-          msg.subscriptionId !== channel.subscription ||
-          msg.streamId !== channel.stream
+          subscriptionId !== channel.subscription ||
+          streamId !== channel.stream
         )
           return;
         if (
-          msg.type !== 'update' &&
-          !(msg.type === 'snapshot' && msg.requestId === channel.request)
+          !(type === 'update' && requestId === null) &&
+          !(type === 'snapshot' && requestId === channel.request)
         )
           return;
-        if (msg.data?.streamId !== msg.streamId || msg.data.sequence !== msg.sequence) return;
+        if (
+          !sampleGuard(topic)(data) ||
+          data.streamId !== streamId ||
+          data.sequence !== sequence ||
+          data.collectedAt !== collectedAt
+        ) {
+          channel.events.next(null);
+          return;
+        }
         this.failures = 0;
         this.status.set('connected');
-        channel.events.next(msg.data);
+        channel.events.next(data);
       } catch {
         socket.close();
       }

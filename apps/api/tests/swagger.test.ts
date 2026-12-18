@@ -2,6 +2,35 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildApp } from '../src/app.js';
 import { MockSystemProvider } from '../src/infrastructure/linux/mock-system.provider.js';
+import { createMockSources } from '../src/infrastructure/linux/monitoring.provider.js';
+import { Ajv } from 'ajv';
+
+test('Angular monitoring reads conform to generated OpenAPI response schemas', async (t) => {
+  const app = await buildApp({
+    provider: new MockSystemProvider(),
+    monitoringSources: createMockSources(),
+    logger: false,
+  });
+  t.after(() => app.close());
+  const spec = (await app.inject('/api/json')).json();
+  const ajv = new Ajv({ strict: false });
+  ajv.addFormat('date-time', (value: string) => Number.isFinite(Date.parse(value)));
+  for (const resource of [
+    'health',
+    'system/info',
+    'routing/routes',
+    'network/connections',
+    'system/disks',
+  ]) {
+    const url = '/api/v1/' + resource;
+    const schema = spec.paths[url].get.responses[200].content['application/json'].schema;
+    const validate = ajv.compile(schema);
+    const response = await app.inject(url);
+    assert.equal(response.statusCode, 200);
+    assert.ok(validate(response.json()), url + ' ' + ajv.errorsText(validate.errors));
+    assert.equal(validate({ data: {} }), false, url);
+  }
+});
 
 test('API entry serves Swagger and local assets over LAN HTTP', async (t) => {
   const app = await buildApp({

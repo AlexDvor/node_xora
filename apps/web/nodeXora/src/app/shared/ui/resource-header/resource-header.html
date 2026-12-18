@@ -3,32 +3,72 @@
     <h1>{{ titleText() }}</h1>
     <p>{{ description() }}</p>
   </div>
-  <div class="row end">
-    <a class="purple" routerLink="/settings">{{
-      seconds() ? seconds() + ' s · ' + status() : 'Paused'
-    }}</a>
+  <div class="row end interval-actions">
+    <label class="row"
+      >Auto-refresh
+      <select
+        #interval
+        aria-describedby="interval-scope"
+        (change)="preferences.set(+interval.value)"
+      >
+        @if (!seconds()) {
+          <option value="0" disabled [selected]="!seconds()">Paused</option>
+        }
+        @for (option of intervals; track option) {
+          <option [value]="option" [selected]="seconds() === option">Every {{ option }} s</option>
+        }
+      </select></label
+    >
+    <button (click)="preferences.toggleUpdates()">
+      {{ seconds() ? 'Pause' : 'Resume · ' + preferences.options().lastInterval + ' s' }}
+    </button>
     <button (click)="refresh.emit()">
-      <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#refresh-cw" /></svg>Refresh
+      <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#refresh-cw" /></svg>Refresh now
     </button>
   </div>
 </div>
+<div class="row data-line">
+  <span
+    role="status"
+    [class.green]="seconds() && status() === 'connected' && !failed()"
+    [class.amber]="!seconds() || status() === 'offline' || failed()"
+  >
+    {{
+      !seconds()
+        ? 'Paused'
+        : status() === 'offline'
+          ? 'Reconnecting…'
+          : status() === 'connected'
+            ? 'Live updates'
+            : 'Connecting…'
+    }}</span
+  >
+  @if (sample(); as s) {
+    <small
+      >Last reading {{ (s.collectedAt | date: 'medium') || 'unavailable' }} ·
+      {{ s.source === 'mock' ? 'Demo data' : 'Linux' }}</small
+    >
+    @if (s.quality !== 'ok') {
+      <small class="amber" [title]="s.reason ?? ''">{{ qualityLabels[s.quality] }}</small>
+    }
+  }
+  <small id="interval-scope" class="end">Shared by Routes, Firewall and Storage</small>
+</div>
+@if (!seconds()) {
+  <p>Refresh now takes one reading. Resume or choose an interval to restart automatic updates.</p>
+}
+@if (!preferences.persistent()) {
+  <p class="amber">Changes may be lost when you reload this page.</p>
+}
 @if (failed()) {
   <p role="alert" class="amber">
-    Request failed. Check the API and retry. Any displayed values are from the last successful
-    request.
+    Refresh failed. {{ failed() }}
+    @if (sample()) {
+      Showing the last valid reading.
+    }
   </p>
 } @else if (!sample()) {
-  <p role="status">Loading snapshot…</p>
-}
-@if (seconds() && status() === 'offline') {
-  <p class="amber" role="status">Live updates disconnected. Retrying…</p>
-}
-@if (sample(); as s) {
-  <div class="row monitor-line">
-    <small>Collected {{ (s.collectedAt | date: 'medium') || '—' }} · {{ s.source }}</small>
-    <small [class.amber]="s.quality !== 'ok'">{{ s.quality }} {{ s.reason }}</small>
-  </div>
-  @if (!s.data) {
-    <p>No measurement available.</p>
-  }
+  <p role="status">Loading the latest reading…</p>
+} @else if (!sample()?.data) {
+  <p>No measurement available.</p>
 }

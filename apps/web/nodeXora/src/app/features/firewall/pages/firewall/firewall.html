@@ -1,32 +1,62 @@
 <div class="page">
   <app-resource-header
     titleText="Firewall"
-    description="Review local TCP listeners before investigating access rules."
+    description="Find which TCP ports are listening on this server."
     [sample]="state.sample()"
     [failed]="state.failed()"
     [seconds]="state.seconds()"
     [status]="state.status()"
     (refresh)="state.refresh()"
   />
-  <div class="inset">
-    <h2 class="amber">Firewall policy unknown</h2>
+  <details class="guide">
+    <summary>Firewall rules · Source unavailable</summary>
     <p>
-      The API does not expose firewall rules. A listening socket alone cannot confirm external
-      access. No rule changes are available.
+      The server reports listening ports only. A listening port may still be blocked by firewall
+      rules. This page cannot change access.
     </p>
-  </div>
+    <p>
+      Active rules, allowed connections and blocked connections need a separate firewall data
+      source.
+    </p>
+  </details>
   @if (state.sample()?.data; as data) {
+    <div>
+      <div class="row panel-title">
+        <h2>Filter by listening address</h2>
+        <small class="end">Select a card to filter the ports below</small>
+      </div>
+      <div class="summary-strip" role="group" aria-label="Filter listening TCP ports">
+        @for (card of stats(); track card.label) {
+          <button
+            class="inset"
+            [attr.aria-pressed]="scope() === card.label"
+            (click)="scope.set(card.label)"
+          >
+            <small>{{ labels[card.label] }}</small><strong>{{ card.count }}</strong>
+          </button>
+        }
+      </div>
+    </div>
     <section class="panel">
       <div class="row panel-title">
-        <h2>TCP listeners</h2>
-        <span class="purple">{{ rows().length }}</span
-        ><input
-          class="monitor-search end"
+        <h2>Listening TCP ports</h2>
+        <small class="end" role="status"
+          >Showing {{ rows().length }} of {{ listeners().length }}</small
+        >
+      </div>
+      <div class="row table-tools">
+        <input
+          #filter
+          class="monitor-search"
           type="search"
-          placeholder="Address or port…"
-          aria-label="Filter listeners"
-          (input)="query.set($any($event.target).value)"
+          aria-label="Search by IP address, port or protocol"
+          placeholder="Search by IP address, port or protocol"
+          [value]="query()"
+          (input)="query.set(filter.value)"
         />
+        @if (query() || scope() !== 'All') {
+          <button (click)="query.set(''); scope.set('All'); filter.focus()">Clear filters</button>
+        }
       </div>
       @if (data.truncated) {
         <p class="amber">Partial socket list. Some listeners may be missing.</p>
@@ -38,7 +68,8 @@
               <th>Protocol</th>
               <th>Local address</th>
               <th>Port</th>
-              <th>UID</th>
+              <th>Listens on</th>
+              <th>User ID</th>
             </tr>
           </thead>
           <tbody>
@@ -47,11 +78,12 @@
                 <td>{{ c.protocol }}</td>
                 <td>{{ c.localAddress }}</td>
                 <td class="purple">{{ c.localPort }}</td>
+                <td>{{ labels[c.binding] }}</td>
                 <td>{{ c.uid }}</td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="4">No matching TCP listeners in this sample.</td>
+                <td colspan="5">No matching TCP listeners in this sample.</td>
               </tr>
             }
           </tbody>
@@ -59,4 +91,16 @@
       </div>
     </section>
   }
+  <details class="guide">
+    <summary>What do these addresses mean?</summary>
+    <p>
+      <b>This device only</b> means the program listens on a loopback address, such as 127.0.0.1.
+      <b>All addresses</b> means it listens on every local address for that IP family.
+      <b>One address</b> means it is bound to the IP shown in the table.
+    </p>
+    <p>
+      Each row represents one listening socket. The same port can appear more than once for IPv4 and
+      IPv6. User ID is the numeric Linux account identifier for the socket.
+    </p>
+  </details>
 </div>

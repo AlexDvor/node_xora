@@ -1,59 +1,50 @@
-# NodeXora
+# NodeXora Web
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+Angular-панель для одного Debian-сервера. Для розробки без Debian обирай профіль **mock**. Звичайний `npm start` використовує налаштування LAN з [environment.development.ts](src/environments/environment.development.ts). Production використовує відносний /api/v1 за Nginx. Запуск тестів не потребує змін на сервері.
 
-## Development server
+## Передумови
 
-To start a local development server, run:
+Node.js 26, npm 11, залежності з обох lockfiles, Microsoft Edge на Windows. У новому checkout з кореня репозиторію виконай у PowerShell:
 
-```bash
-ng serve
+```powershell
+npm.cmd --prefix apps/api ci
+npm.cmd --prefix apps/web/nodeXora ci
+Set-Location apps/web/nodeXora
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Команди нижче виконуються з `apps/web/nodeXora`, якщо не вказано інше. Для Chromium замість встановленого Edge можна один раз виконати `.\node_modules\.bin\playwright.cmd install chromium` і встановити `$env:NX_BROWSER='chromium'` у поточній сесії. У Linux за замовчуванням вибрано Chromium. Інсталяція браузера може вимагати доступу до мережі.
 
-## Code scaffolding
+## Автоматична перевірка без Debian
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
+```powershell
+npm.cmd run test:e2e
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+[Playwright](playwright.config.mjs) запускає Fastify з тестовими даними на 127.0.0.1:43101 та Angular на 127.0.0.1:43102. Обидва порти мають бути вільними. Не запускай ручну сесію одночасно. Runner відмовляється повторно використовувати зайняті порти та прибирає власні процеси. Результати зберігаються у tmp/playwright.
 
-```bash
-ng generate --help
+[Сценарії браузера](e2e/monitoring.spec.mjs) використовують чисті контексти, блокують сторонні HTTP-запити й дозволяють WS лише на локальний /api/v1/ws. Вони перевіряють вхід на Routes, фільтри, паузу, один GET, Settings, перезавантаження й відновлення, зміну часу після WS update для трьох ресурсів і помилкові REST-відповіді. Через реальні інтервали collector наступний кадр може надійти через кілька секунд.
+
+## Ручна перевірка
+
+Відкрий дві окремі сесії PowerShell. У першій з кореня репозиторію запусти [тестовий Fastify](../../api/tests/web-mock.mjs).
+
+```powershell
+Set-Location apps/api
+node --import tsx tests/web-mock.mjs
 ```
 
-## Building
+У другій з `apps/web/nodeXora` виконай:
 
-To build the project run:
-
-```bash
-ng build
+```powershell
+npm.cmd run start:mock
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Відкрий [Routes](http://127.0.0.1:43102/routes). Перевір `mock-host`, `Demo data`, два маршрути й перехід до `Live updates`. [Перевірка джерела через проксі](http://127.0.0.1:43102/api/v1/system/info) має повертати `data.source = mock`. [Проксі](proxy.mock.json) пересилає HTTP та WS на тестовий порт. Профіль не має LAN file replacement. Перезавантажуй сторінку після змін коду, бо HMR і live reload вимкнені.
 
-## Running unit tests
+- Для перевірки обриву зупини тільки першу сесію через Ctrl+C. Перевір останнє значення з попередженням. Повтори запуск тестового API та дочекайся нового streamId, snapshot і актуального часу.
+- Для завершення зупини обидва процеси через Ctrl+C. При конфлікті портів перевір, чи не лишилась власна ручна сесія. Не зупиняй сторонні служби.
+- Для окремої перевірки стандартного API з `apps/api` у виділеній сесії задай `$env:SYSTEM_PROVIDER='mock'` і виконай `npm.cmd run dev`. Типовий порт 3000. Стандартні fixtures мають порожні списки, профіль Angular mock очікує порт 43101. Не використовуй стандартний запуск як заміну тестового сервера зі сценаріями.
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Робочі перевірки
 
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Для типів, unit-тестів, збірки та правил роботи див. [AGENTS.md](AGENTS.md). Візуальні стани описані в [Design System](DESIGN_SYSTEM.md), часові межі й одиниці — у [контрактах](../../api/MONITORING_CONTRACTS.md). Розгортання в LAN є окремим етапом F9.

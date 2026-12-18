@@ -20,7 +20,7 @@ and README. Feature response types live beside their module (`*.types.ts`);
 general response envelopes live in `apps/api/src/common/types`.
 There is no `packages/shared` package. API consumers use the OpenAPI document
 generated from Fastify route schemas; Swagger UI is served at `/api/`.
-`apps/web` remains separate and is not part of the current task. No root npm workspace
+`apps/web/nodeXora` is the independent Angular npm project. No root npm workspace
 is used at this stage; this overrides section 3.4 and the root npm files in section 5.
 The backend layer boundaries remain unchanged.
 
@@ -224,7 +224,7 @@ node_xora/
 │   │   ├── src/
 │   │   ├── tests/
 │   │   └── deployment/
-│   └── web/                      # Frontend; outside the current backend scope
+│   └── web/nodeXora/             # Standalone Angular project
 └── .gitignore
 ```
 
@@ -283,7 +283,7 @@ README files, plans, source, tests, agent instructions or deployment scripts int
 the API runtime directory. Execute activation instructions through SSH stdin;
 build Node.js major is a command argument, not an installed metadata file.
 
-Sections 6–7 and 16 describe future frontend/Network Lab work. Sections 15 and the
+Sections 6–7 govern the Angular application. Section 16 describes future Network Lab work. Section 15 and the
 administration roadmap describe deferred work. None authorizes implementing those
 features during a backend monitoring task.
 
@@ -291,35 +291,21 @@ features during a backend monitoring task.
 
 # 6. Angular Frontend Architecture
 
-Use a feature-based Angular architecture.
+Use a feature-based Angular architecture. Follow the [frontend rules](web/nodeXora/AGENTS.md)
+and [Design System](web/nodeXora/DESIGN_SYSTEM.md). Use the repository skill
+[nodexora-web-feature](../.agents/skills/nodexora-web-feature/SKILL.md) for Angular work.
 
 ## 6.1 Frontend Structure
 
 ```text
-apps/web/src/app/
+apps/web/nodeXora/src/app/
 │
 ├── core/
-│   ├── auth/
-│   │   ├── auth.service.ts
-│   │   └── auth.guard.ts
-│   │
-│   ├── api/
-│   │   ├── api.config.ts
-│   │   └── interceptors/
-│   │       └── error.interceptor.ts
-│   │
-│   └── realtime/
-│       └── websocket.service.ts
+│   ├── api/                      # HttpApi, SystemApi, ServerState, resourceState and DTOs
+│   ├── realtime/monitor-stream.ts
+│   └── settings/preferences.ts
 │
-├── shared/
-│   ├── ui/
-│   │   ├── stat-card/
-│   │   ├── status-badge/
-│   │   ├── loading-state/
-│   │   └── error-state/
-│   │
-│   ├── pipes/
-│   └── directives/
+├── shared/ui/                    # Metric cards, headers, badges, charts and controls
 │
 ├── layout/
 │   ├── app-shell/
@@ -328,13 +314,12 @@ apps/web/src/app/
 │
 ├── features/
 │   ├── dashboard/
-│   ├── processes/
 │   ├── network/
-│   ├── routing/
+│   ├── routes/
 │   ├── services/
 │   ├── firewall/
 │   ├── logs/
-│   ├── network-lab/
+│   ├── storage/
 │   └── settings/
 │
 ├── app.config.ts
@@ -809,8 +794,8 @@ apps/api/src/
 ```
 
 Angular consumes the HTTP API using its published OpenAPI contract. It does not
-import backend source. Client type generation may be considered separately when
-Angular integration starts; no generator is required for the current backend task.
+import backend source. Client type generation remains optional. Verify the
+frontend DTOs against the generated API schemas and actual responses.
 
 Rules:
 
@@ -1313,7 +1298,7 @@ Exclude privileged system management, arbitrary command execution, and real netw
 # 24. Next Backend Work
 
 Continue the existing implementation; do not initialize a second Fastify app or
-recreate health/RAM endpoints. The current task scope is backend monitoring.
+recreate health/RAM endpoints. This section applies to backend monitoring tasks.
 
 Before the next implementation step:
 
