@@ -2,9 +2,6 @@
   scrollbar-color: #555e79 transparent;
   scrollbar-width: thin;
 }
-html {
-  scroll-padding-top: 115px;
-}
 body {
   background: radial-gradient(ellipse at 30% 0, #10152355, transparent 65%), var(--color-bg);
 }
@@ -72,14 +69,6 @@ hr {
 .grid > *,
 .page > * {
   min-width: 0;
-}
-.page {
-  display: none;
-}
-main:not(:has(:target)) #dashboard,
-.page:target,
-.page:has(:target) {
-  display: grid;
 }
 .end,
 .row > .badge:last-child,
@@ -247,16 +236,6 @@ tbody tr:hover,
 }
 .value {
   font-size: 2em;
-}
-@each $page in dashboard, network, routes, services, firewall, logs {
-  app-shell:has(##{$page}:target) nav a[href='##{$page}'] {
-    background: var(--active);
-    font-weight: 650;
-  }
-}
-app-shell:not(:has(:target)) nav a:first-of-type {
-  background: var(--active);
-  font-weight: 650;
 }
 @media (max-width: 1280px) {
   .halves {

@@ -31,6 +31,10 @@ nav {
     border-radius: 9px;
     margin-bottom: 2px;
   }
+  a.active {
+    background: var(--active);
+    font-weight: 650;
+  }
   .icon {
     color: #d5dcf4;
   }

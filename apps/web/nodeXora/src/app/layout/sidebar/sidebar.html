@@ -1,37 +1,52 @@
 <aside>
   <nav>
     <small>MAIN</small>
-    <a href="#dashboard" title="Dashboard">
+    <a
+      routerLink="/dashboard"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      title="Dashboard"
+    >
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#house"></use>
       </svg>
       <span>Dashboard</span>
     </a>
-    <a href="#network" title="Network">
+    <a
+      routerLink="/network"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      title="Network"
+    >
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#radio"></use>
       </svg>
       <span>Network</span>
     </a>
-    <a href="#routes" title="Routes">
+    <button disabled title="Routes">
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#git-branch"></use>
       </svg>
       <span>Routes</span>
-    </a>
-    <a href="#services" title="Services">
+    </button>
+    <a
+      routerLink="/services"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      title="Services"
+    >
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#layers"></use>
       </svg>
       <span>Services</span>
     </a>
-    <a href="#firewall" title="Firewall">
+    <button disabled title="Firewall">
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#shield"></use>
       </svg>
       <span>Firewall</span>
-    </a>
-    <a href="#logs" title="Logs">
+    </button>
+    <a routerLink="/logs" routerLinkActive="active" ariaCurrentWhenActive="page" title="Logs">
       <svg aria-hidden="true" class="icon">
         <use href="ui/icons.svg#file-text"></use>
       </svg>

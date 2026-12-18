@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
 import { SystemOverview } from '../../components/system-overview/system-overview';
 import { ProcessesPanel } from '../../components/processes-panel/processes-panel';
@@ -10,6 +11,7 @@ import { QuickActions } from '../../../../shared/ui/quick-actions/quick-actions'
   selector: 'app-dashboard',
   standalone: true,
   imports: [
+    RouterLink,
     PageHeader,
     SystemOverview,
     ProcessesPanel,

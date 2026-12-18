@@ -11,7 +11,6 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/dashboard/pages/dashboard/dashboard').then((module) => module.Dashboard),
   },
-
   {
     path: 'network',
     loadComponent: () =>
