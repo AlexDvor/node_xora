@@ -1,11 +1,7 @@
-import type { History, Series } from '../../core/api/history';
+import type { Series } from '../../core/api/history';
 import type { Sections } from '../../core/api/current';
-
-export interface Point {
-  time: number;
-  value: number | null;
-  sequence: number;
-}
+import type { Point } from '../../shared/history-points';
+export { mergePoints, type Point } from '../../shared/history-points';
 export type Sources = Pick<Sections, 'cpu' | 'memory' | 'swap' | 'network' | 'temperature'>;
 export function livePoint(name: Series, s: Sources): Point | null {
   const sample =
@@ -26,27 +22,4 @@ export function livePoint(name: Series, s: Sources): Point | null {
             ? s.network.data?.txBytesPerSecond
             : s.temperature.data?.sensors.find((sensor) => sensor.id === name.slice(12))?.celsius;
   return { time: Date.parse(sample.collectedAt), sequence: sample.sequence, value: value ?? null };
-}
-
-// Historical means own the overlap, including null buckets. Only append newer observations.
-export function mergePoints(
-  history: History | null,
-  stream: string,
-  name: Series,
-  live: Point[],
-  from: number,
-) {
-  const series =
-    history?.streamId === stream ? history.series.find((s) => s.name === name) : undefined;
-  const points: Point[] = [];
-  for (const bucket of series?.points ?? []) {
-    const time = Date.parse(bucket.collectedAt);
-    if (time >= from) points.push({ time, value: bucket.mean, sequence: bucket.sequence });
-  }
-  for (const p of live) {
-    const last = points.at(-1);
-    if (p.time >= from && (!last || (p.time > last.time && p.sequence > last.sequence)))
-      points.push(p);
-  }
-  return points.slice(-451);
 }

@@ -1,373 +1,322 @@
 <div class="page" id="network">
-  <app-page-header
-    heading="Network & Routing"
-    description="Network configuration, routing, traffic and connection management"
+  <app-resource-header
+    titleText="Network & Routing"
+    description="Inspect network interfaces, routes and sockets."
+    [sample]="state.sample()"
+    [failed]="state.failed()"
+    [seconds]="state.seconds()"
+    [status]="state.status()"
+    (refresh)="refresh()"
   />
   <div class="grid summaries">
-    <div class="row panel summary">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#square-terminal"></use>
-      </svg>
-      <div>
-        <b>Hostname</b>
-        <strong>debian-home</strong>
-        <p>FQDN: debian-home.lan</p>
-      </div>
-      <svg aria-hidden="true" class="icon end">
-        <use href="ui/icons.svg#copy"></use>
-      </svg>
-    </div>
-    <div class="row panel summary">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#network"></use>
-      </svg>
-      <div>
-        <b>Local IP (LAN)</b>
-        <strong>192.168.1.42/24</strong>
-        <p>Interface: enp3s0</p>
-      </div>
-      <svg aria-hidden="true" class="icon end">
-        <use href="ui/icons.svg#copy"></use>
-      </svg>
-    </div>
-    <div class="row panel summary">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#router"></use>
-      </svg>
-      <div>
-        <b>Gateway</b>
-        <strong>192.168.1.1</strong>
-        <p>TP-Link Archer AX73</p>
-      </div>
-      <svg aria-hidden="true" class="icon end">
-        <use href="ui/icons.svg#copy"></use>
-      </svg>
-    </div>
-    <div class="row panel summary">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#database"></use>
-      </svg>
-      <div>
-        <b>DNS</b>
-        <strong>192.168.1.1, 1.1.1.1</strong>
-        <p>Primary: router (local) ・ Secondary: Cloudflare</p>
-      </div>
-      <svg aria-hidden="true" class="icon end">
-        <use href="ui/icons.svg#copy"></use>
-      </svg>
-    </div>
-    <div class="row panel summary">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#layers"></use>
-      </svg>
-      <div>
-        <b>Interface Status</b>
-        <strong>1 active / 3 total</strong>
-        <p>🟢 enp3s0 (up, 1 Gbps)</p>
-      </div>
-      <div class="rates">
-        RX 42.6 MB/s
-        <app-progress-bar value="72" />
-        TX 8.7 MB/s
-        <app-progress-bar class="blue" value="25" />
-      </div>
-    </div>
-    <div class="row panel summary">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#globe"></use>
-      </svg>
-      <div>
-        <b>External IP (WAN)</b>
-        <strong>203.0.113.27</strong>
-        <p>ISP: ExampleNet Fiber ・ AS64512</p>
-      </div>
-    </div>
-  </div>
-  <div class="grid routes-grid">
-    <section id="routes" class="panel routing">
-      <div class="row panel-title">
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#git-branch"></use>
-        </svg>
-        <h2>Routing Table</h2>
-        <div class="row tabs">
-          <button disabled>IPv4 (6)</button>
-          <button disabled>IPv6 (3)</button>
-        </div>
-        <button disabled>
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#plus"></use>
-          </svg>
-          Add Route
-        </button>
-        <button disabled>
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#chevron-down"></use>
-          </svg>
-          Actions
-        </button>
-      </div>
-      <div class="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>DESTINATION</th>
-              <th>GATEWAY</th>
-              <th>INTERFACE</th>
-              <th>METRIC</th>
-              <th>PROTOCOL</th>
-              <th>STATUS</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>0.0.0.0/0</td>
-              <td>192.168.1.1</td>
-              <td>enp3s0</td>
-              <td>100</td>
-              <td>static</td>
-              <td>
-                <span class="green">● Active</span>
-              </td>
-            </tr>
-            <tr>
-              <td>192.168.1.0/24</td>
-              <td>—</td>
-              <td>enp3s0</td>
-              <td>0</td>
-              <td>kernel</td>
-              <td>
-                <span class="green">● Active</span>
-              </td>
-            </tr>
-            <tr>
-              <td>127.0.0.0/8</td>
-              <td>—</td>
-              <td>lo</td>
-              <td>0</td>
-              <td>kernel</td>
-              <td>
-                <span class="green">● Active</span>
-              </td>
-            </tr>
-            <tr>
-              <td>172.17.0.0/16</td>
-              <td>—</td>
-              <td>docker0</td>
-              <td>0</td>
-              <td>kernel</td>
-              <td>
-                <span class="green">● Active</span>
-              </td>
-            </tr>
-            <tr>
-              <td>172.18.0.0/16</td>
-              <td>—</td>
-              <td>br-6f2d3a9b1e4c</td>
-              <td>0</td>
-              <td>kernel</td>
-              <td>
-                <span class="green">● Active</span>
-              </td>
-            </tr>
-            <tr>
-              <td>203.0.113.0/24</td>
-              <td>192.168.1.1</td>
-              <td>enp3s0</td>
-              <td>200</td>
-              <td>static</td>
-              <td>
-                <span class="green">● Active</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <section class="panel">
+      <h2>
+        <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#square-terminal" /></svg>
+        Hostname
+      </h2>
+      <strong>{{ host()?.hostname ?? '—' }}</strong><small>{{
+        host()?.architecture ?? 'Host details unavailable'
+      }}</small>
     </section>
     <section class="panel">
-      <div class="row panel-title">
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#layers"></use>
-        </svg>
-        <h2>Network Topology</h2>
-        <app-status-badge class="green">Connected</app-status-badge>
-      </div>
-      <div class="row topology">
-        <div class="inset">
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#globe"></use>
-          </svg>
-          <b>Internet</b>
-          <small>203.0.113.27</small>
-          <small>ExampleNet Fiber</small>
-        </div>
-        <div class="inset">
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#wifi"></use>
-          </svg>
-          <b>Router</b>
-          <small>192.168.1.1</small>
-          <small>TP-Link Archer AX73</small>
-        </div>
-        <div class="inset">
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#server"></use>
-          </svg>
-          <b>debian-home</b>
-          <small>192.168.1.42</small>
-          <small>Debian 12</small>
-        </div>
-      </div>
+      <h2>
+        <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#network" /></svg> Local IP
+        (LAN)
+      </h2>
+      @if (data()?.currentAddress; as address) {
+        <button class="copy" (click)="copy(address.address)" title="Copy LAN address">
+          {{ address.address }}
+          <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#copy" /></svg></button
+        ><small>{{ address.family }} · API selection</small>
+      } @else {
+        <strong>—</strong><small>{{ data()?.addressReason ?? 'No address available' }}</small>
+      }
+    </section>
+    <section class="panel">
+      <h2>
+        <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#router" /></svg>
+        {{ focusRoute() ? 'Selected gateway' : 'Default gateway' }}
+      </h2>
+      <strong>{{ gateways().length ? (gateways()[0].gateway ?? 'On-link') : '—' }}</strong>
+      <small
+        >{{ routing.sample()?.data ? gateways().length : '—' }} visible
+        {{ gateways().length === 1 ? 'path' : 'paths' }} ·
+        {{ routing.sample()?.collectedAt | date: 'mediumTime' }}
+        {{ routing.failed() || (routing.sample() ? quality(routing.sample()!) : '') }}</small
+      >
+    </section>
+    <section class="panel">
+      <h2>
+        <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#database" /></svg> Addresses
+      </h2>
+      @if (selected(); as link) {
+        <strong>{{ link.addresses.length }} on {{ link.name }}</strong
+        ><small>MTU {{ link.mtu }} · {{ link.kind }}</small>
+      } @else {
+        <strong>—</strong>
+      }
+    </section>
+    <section class="panel">
+      <h2>
+        <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#layers" /></svg> Interface
+        status
+      </h2>
+      @if (data()) {
+        <strong>{{ active() }} up / {{ interfaces().length }} total</strong
+        ><small>{{ selected()?.name }} {{ selected()?.state }}</small>
+      } @else {
+        <strong>—</strong>
+      }
+    </section>
+    <section class="panel">
+      <h2>
+        <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#globe" /></svg> Sockets
+      </h2>
+      @if (sockets.sample()?.data; as socketsData) {
+        <strong
+          >{{ socketsData.connections.length }}
+          {{ socketsData.truncated ? 'shown · truncated' : 'visible' }}</strong
+        ><small
+          >{{ socketsData.scope }} · {{ sockets.failed() || quality(sockets.sample()!) }}
+          {{ sockets.sample()?.collectedAt | date: 'mediumTime' }}</small
+        >
+      } @else {
+        <strong>—</strong>
+      }
     </section>
   </div>
-  <div class="grid halves">
+  @if (copied()) {
+    <small role="status">{{ copied() }}</small>
+  }
+  <div class="grid pair">
     <section class="panel">
       <div class="row panel-title">
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#network"></use>
-        </svg>
-        <h2>Active Connections</h2>
-        <app-status-badge class="neutral">416 total</app-status-badge>
+        <h2>Routing table</h2>
         <div class="row tabs">
-          <button disabled>All</button>
-          <button disabled>TCP</button>
-          <button disabled>UDP</button>
+          @for (f of ['All', 'IPv4', 'IPv6']; track f) {
+            <button [attr.aria-pressed]="family() === f" (click)="filterRoutes(f)">
+              {{ f }}
+            </button>
+          }
         </div>
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#ellipsis-vertical"></use>
-        </svg>
+        <a
+          class="end"
+          routerLink="/routes"
+          [queryParams]="{ family: family() }"
+          [info]="{ routeKey: focusRoute()?.rowKey, device: selected()?.name }"
+          >View Routes →</a
+        >
       </div>
-      <div class="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>LOCAL ADDRESS</th>
-              <th>REMOTE ADDRESS</th>
-              <th>PROTOCOL</th>
-              <th>STATE</th>
-              <th>PROCESS</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>192.168.1.42:22</td>
-              <td>192.168.1.100:54732</td>
-              <td>TCP</td>
-              <td>
-                <em class="green">●</em>
-                ESTABLISHED
-              </td>
-              <td>sshd (3176)</td>
-            </tr>
-            <tr>
-              <td>192.168.1.42:443</td>
-              <td>203.0.113.98:49210</td>
-              <td>TCP</td>
-              <td>
-                <em class="green">●</em>
-                ESTABLISHED
-              </td>
-              <td>nginx (2468)</td>
-            </tr>
-            <tr>
-              <td>192.168.1.42:443</td>
-              <td>198.51.100.23:61044</td>
-              <td>TCP</td>
-              <td>
-                <em class="green">●</em>
-                ESTABLISHED
-              </td>
-              <td>nginx (2468)</td>
-            </tr>
-            <tr>
-              <td>192.168.1.42:3000</td>
-              <td>192.168.1.100:55877</td>
-              <td>TCP</td>
-              <td>
-                <em class="green">●</em>
-                ESTABLISHED
-              </td>
-              <td>node (892)</td>
-            </tr>
-            <tr>
-              <td>192.168.1.42:6881</td>
-              <td>198.51.100.77:51413</td>
-              <td>TCP</td>
-              <td>
-                <em class="green">●</em>
-                ESTABLISHED
-              </td>
-              <td>qbittorrent (1598)</td>
-            </tr>
-            <tr>
-              <td>127.0.0.1:5432</td>
-              <td>127.0.0.1:37420</td>
-              <td>TCP</td>
-              <td>
-                <em class="green">●</em>
-                ESTABLISHED
-              </td>
-              <td>postgres (2871)</td>
-            </tr>
-            <tr>
-              <td>192.168.1.42:53</td>
-              <td>192.168.1.1:53716</td>
-              <td>UDP</td>
-              <td>
-                <em class="green">●</em>
-                ESTABLISHED
-              </td>
-              <td>systemd-resolved (892)</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      @if (routing.failed()) {
+        <p role="alert" class="amber">{{ routing.failed() }} · Last reading only</p>
+      }
+      @if (routing.sample(); as sample) {
+        <small
+          >{{ sample.collectedAt | date: 'mediumTime' }} · {{ sample.source }} {{ quality(sample) }}
+          {{ sample.reason }}</small
+        >
+        @if (sample.data) {
+          @if (routeKey() && !focusRoute()) {
+            <p class="amber">Route no longer listed</p>
+          }
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Destination</th>
+                  <th>Gateway · Interface</th>
+                  <th>Table</th>
+                  <th>Metric</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of visible(); track r.rowKey) {
+                  <tr [class.chosen]="focusRoute() === r">
+                    <td>
+                      <button
+                        class="route"
+                        [attr.aria-pressed]="routeKey() === r.rowKey"
+                        (click)="routeKey.set(routeKey() === r.rowKey ? undefined : r.rowKey)"
+                      >
+                        {{ r.destination }}
+                      </button>
+                    </td>
+                    <td>
+                      @for (h of r.multipath; track h.rowKey) {
+                        <div>
+                          {{ h.gateway ?? '—' }} · {{ h.interface ?? r.interface ?? '—' }} · weight
+                          {{ h.weight ?? '—' }}
+                        </div>
+                      } @empty {
+                        {{ r.gateway ?? '—' }} · {{ r.interface ?? '—' }}
+                      }
+                    </td>
+                    <td>{{ r.table }}</td>
+                    <td>{{ r.metric ?? '—' }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="4">No matching routes</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      } @else if (!routing.failed()) {
+        <p>Loading routes…</p>
+      }
     </section>
     <section class="panel">
       <div class="row panel-title">
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#chart-column"></use>
-        </svg>
-        <h2>Bandwidth Usage</h2>
-        <button disabled>
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#chevron-down"></use>
-          </svg>
-          enp3s0
+        <h2>Network topology</h2>
+        <small class="end">{{ focusRoute()?.destination ?? 'Default routes' }}</small>
+      </div>
+      <div class="paths">
+        @for (h of gateways(); track $index) {
+          <div class="path">
+            <b>{{ host()?.hostname ?? 'Server' }}</b><span>→</span><b>{{ h.device ?? '—' }}</b
+            ><span>→</span><b>{{ h.gateway ?? 'On-link' }}</b>
+          </div>
+          <small>{{ h.family }} · Table {{ h.table }}</small>
+        } @empty {
+          <p>
+            {{
+              routing.sample()?.data
+                ? 'No default route in this snapshot.'
+                : 'Waiting for routing data.'
+            }}
+          </p>
+        }
+      </div>
+      <p>Configured paths · reachability not tested</p>
+    </section>
+  </div>
+  <div class="grid pair">
+    <section class="panel">
+      <div class="row panel-title">
+        <h2>Connections & listeners</h2>
+        <div class="row tabs">
+          @for (p of ['All', 'TCP', 'UDP']; track p) {
+            <button
+              [attr.aria-pressed]="protocol() === p"
+              (click)="protocol.set(p); listener.set(undefined); limit.set(25)"
+            >
+              {{ p }}
+            </button>
+          }
+        </div>
+        <a class="end" routerLink="/firewall">Firewall →</a>
+      </div>
+      @if (listener(); as target) {
+        <button (click)="listener.set(undefined)">
+          Clear filter · {{ endpoint(target.localAddress, target.localPort) }} ×
         </button>
+      }
+      @if (sockets.failed()) {
+        <p class="amber" role="alert">{{ sockets.failed() }} · Last reading only</p>
+      }
+      @if (sockets.sample(); as sample) {
+        <small
+          >{{ sample.collectedAt | date: 'mediumTime' }} · {{ sample.source }} {{ quality(sample) }}
+          {{ sample.reason }}</small
+        >
+        @if (sample.data; as list) {
+          <p>
+            {{ list.scope }} · {{ rows().length }} matching
+            @if (list.truncated) {
+              <span class="amber">· Truncated list</span>
+            }
+          </p>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Local address</th>
+                  <th>Remote address</th>
+                  <th>Protocol</th>
+                  <th>State</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of rows().slice(0, limit()); track c.rowKey) {
+                  <tr>
+                    <td>{{ endpoint(c.localAddress, c.localPort) }}</td>
+                    <td>{{ endpoint(c.remoteAddress, c.remotePort) }}</td>
+                    <td>{{ c.protocol }}</td>
+                    <td>{{ socketLabel(c) }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="4">
+                      {{
+                        listener()
+                          ? 'Socket no longer listed in this sample'
+                          : 'No matching sockets'
+                      }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (rows().length > limit()) {
+            <button (click)="limit.set(limit() + 25)">Show more</button>
+          }
+          <small>UDP states use Linux hex codes.</small>
+        }
+      } @else if (!sockets.failed()) {
+        <p>Loading sockets…</p>
+      }
+    </section>
+    <section class="panel">
+      <div class="row panel-title chart-controls">
+        <h2>Interface traffic</h2>
+        <select #device aria-label="Interface" class="end" (change)="selectedId.set(device.value)">
+          @if (!selected()) {
+            <option disabled selected>Select interface</option>
+          }
+          @for (i of interfaces(); track i.id) {
+            <option [value]="i.id" [selected]="selected()?.id === i.id">
+              {{ i.name }} · {{ i.state }}
+            </option>
+          }
+        </select>
       </div>
-      <div class="grid inset totals">
-        <div class="row">
-          <svg aria-hidden="true" class="icon purple">
-            <use href="ui/icons.svg#arrow-down"></use>
-          </svg>
-          <div>
-            Download (RX)
-            <strong>42.6 MB/s</strong>
-            <small>Peak: 91.8 MB/s</small>
-          </div>
+      @if (selected(); as link) {
+        <div class="row rates">
+          <b class="green">↓ RX {{ rate(link.rxBytesPerSecond) }}</b
+          ><b class="purple">↑ TX {{ rate(link.txBytesPerSecond) }}</b>
         </div>
-        <div class="row">
-          <svg aria-hidden="true" class="icon green">
-            <use href="ui/icons.svg#arrow-up"></use>
-          </svg>
-          <div>
-            Upload (TX)
-            <strong>8.7 MB/s</strong>
-            <small>Peak: 23.4 MB/s</small>
-          </div>
-        </div>
-        <div class="row">
-          <svg aria-hidden="true" class="icon purple">
-            <use href="ui/icons.svg#database"></use>
-          </svg>
-          <div>
-            Total Transfer (15m)
-            <strong>38.4 GB</strong>
-            <small>↓ 34.9 GB　↑ 3.5 GB</small>
-          </div>
-        </div>
-      </div>
+        @if (link.rxBytesPerSecond === null || link.txBytesPerSecond === null) {
+          <p>Rate unavailable · waiting for comparable readings</p>
+        }
+        <details>
+          <summary>Addresses & counters · {{ link.name }}</summary>
+          @for (a of link.addresses; track $index) {
+            <button class="copy" (click)="copy(a.address)">
+              {{ a.address }}/{{ a.prefix }} · {{ a.scope }}
+              <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#copy" /></svg>
+            </button>
+          } @empty {
+            <p>No addresses</p>
+          }
+          <p>RX {{ link.rxBytes }} B · TX {{ link.txBytes }} B</p>
+        </details>
+        @if (historyAvailable() && state.sample()?.collectedAt) {
+          <app-bandwidth [sample]="state.sample()!" [seconds]="state.seconds()" />
+        } @else {
+          <p>No bandwidth history for this interface.</p>
+        }
+      } @else if (data()) {
+        <p>
+          {{
+            interfaces().length
+              ? 'Interface no longer listed. Select another interface.'
+              : 'No interfaces reported.'
+          }}
+        </p>
+      }
     </section>
   </div>
 </div>

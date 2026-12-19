@@ -56,6 +56,9 @@
     <section class="panel">
       <div class="row panel-title">
         <h2>Routing table</h2>
+        <a class="purple" routerLink="/network" [info]="origin" [queryParams]="{ family: family() }"
+          >Open in Network</a
+        >
         <small class="end" role="status"
           >Showing {{ rows().length }} of {{ routes().length }}</small
         >
@@ -95,9 +98,18 @@
           </thead>
           <tbody>
             @for (r of rows(); track r.rowKey) {
-              <tr>
+              <tr [style.background]="r.rowKey === origin?.routeKey ? 'var(--active)' : null">
                 <td class="purple">{{ r.family }}</td>
-                <td>{{ r.destination }}</td>
+                <td>
+                  <a
+                    class="purple"
+                    routerLink="/network"
+                    [queryParams]="{ family: r.family }"
+                    [info]="{ routeKey: r.rowKey, device: r.interface }"
+                    title="Inspect route in Network"
+                    >{{ r.destination }}</a
+                  >
+                </td>
                 <td>
                   @for (h of r.multipath; track h.rowKey) {
                     <div>

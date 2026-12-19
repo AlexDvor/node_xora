@@ -1,8 +1,13 @@
 import { Component, computed, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { keyedRows } from '../../../../shared/keyed-rows';
 import { ResourceHeader } from '../../../../shared/ui/resource-header/resource-header';
 import { resourceState } from '../../../../core/api/resource-state';
-@Component({ selector: 'app-firewall', imports: [ResourceHeader], templateUrl: './firewall.html' })
+@Component({
+  selector: 'app-firewall',
+  imports: [ResourceHeader, RouterLink],
+  templateUrl: './firewall.html',
+})
 export class FirewallPage {
   readonly state = resourceState('network.connections');
   readonly query = signal('');

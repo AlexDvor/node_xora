@@ -469,7 +469,7 @@ test('Dashboard history switches ranges and metrics independently of delivery', 
   await expect(panel).toContainText('30 °C');
   await expect.poll(() => queries.at(-1).get('series')).toBe('temperature:mock-sensor');
   await panel.getByRole('combobox').selectOption('rx');
-  await expect(panel).toContainText('No readings');
+  await expect(panel).toContainText('KiB/s');
   await expect(page.locator('app-metric-card[label=CPU]')).toContainText('25%');
   await expect(page.locator('header')).toContainText('Paused');
   expect(audit.gets.filter((p) => p.endsWith('/metrics/current'))).toHaveLength(1);
@@ -479,6 +479,31 @@ test('Dashboard history switches ranges and metrics independently of delivery', 
   await expect(panel).toContainText('25%');
   await panel.screenshot({ path: 'tmp/f3-history-small.png' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('Dashboard shows no readings when both current RX and its history are missing', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('nodexora.refreshSeconds', '0'));
+  await page.route('**/metrics/current', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.data.sections.network.data.rxBytesPerSecond = null;
+    await route.fulfill({ response, json });
+  });
+  await page.route('**/metrics/history?*', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const series of json.data.series) if (series.name === 'rx') series.points = [];
+    await route.fulfill({ response, json });
+  });
+  await page.goto('/dashboard');
+  const panel = page.locator('app-metric-history');
+  await expect(panel.getByRole('slider')).toBeVisible();
+  await panel.getByRole('combobox').selectOption('rx');
+  await expect(panel.getByText('Loading history…')).toHaveCount(0);
+  await expect(panel).toContainText('No readings');
+  await expect(panel.getByRole('alert')).toHaveCount(0);
 });
 
 test('History draws measured timestamps and leaves a break at missing values', async ({ page }) => {
@@ -699,4 +724,134 @@ test('Process browser preserves its page across live updates and resets filters 
   await expect(panel.getByRole('searchbox')).toHaveValue('');
   await panel.getByRole('button', { name: 'Top 10 by CPU' }).click();
   await expect(panel.getByRole('searchbox')).toHaveCount(0);
+});
+test('Network shares traffic, follows interfaces and carries route and listener context', async ({
+  page,
+  audit,
+}, testInfo) => {
+  await page.goto('/network');
+  const main = page.locator('main');
+  await expect(main).toContainText('1 up / 2 total');
+  await expect(main).toContainText('Listening');
+  await expect(page.locator('app-bandwidth')).toContainText('Receive (RX)');
+  await expect
+    .poll(() => audit.frames.some((m) => m.topic === 'network.interfaces' && m.type === 'update'))
+    .toBe(true);
+  expect(audit.sockets).toHaveLength(1);
+  expect(audit.gets.filter((p) => p.endsWith('/network/interfaces'))).toHaveLength(1);
+  expect(audit.gets.filter((p) => p.endsWith('/metrics/history'))).toHaveLength(1);
+  expect(audit.gets.some((p) => p.endsWith('/network/traffic'))).toBe(false);
+  expect(audit.frames.some((m) => m.topic === 'network.traffic')).toBe(false);
+  for (const width of [1672, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 941 });
+    await page.screenshot({
+      path: testInfo.outputPath('network-' + width + '.png'),
+      fullPage: true,
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  const picker = page.getByLabel('Interface', { exact: true });
+  await picker.selectOption('bridge1');
+  await expect(main).toContainText('No bandwidth history for this interface');
+  await expect(page.locator('app-bandwidth')).toHaveCount(0);
+  await expect(main).toContainText('Rate unavailable');
+  await page.getByRole('button', { name: 'IPv6', exact: true }).click();
+  await page.getByRole('link', { name: /View Routes/ }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await page.getByRole('link', { name: '2001:db8::/64' }).click();
+  await expect(page.locator('.chosen')).toContainText('2001:db8');
+  await page.locator('main a[href="/firewall"]').click();
+  await page.getByRole('link', { name: 'Open in Network' }).click();
+  await expect(page.getByRole('button', { name: /Clear filter.*8080/ })).toBeVisible();
+  expect(page.url()).not.toContain('8080');
+  await page.getByRole('button', { name: 'UDP', exact: true }).click();
+  await expect(main).toContainText('No matching sockets');
+});
+test('Network isolates missing addresses, truncated sockets and multipath during refresh', async ({
+  page,
+  audit,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('nodexora.refreshSeconds', '0'));
+  let refresh = false;
+  await page.route(
+    /\/api\/v1\/(network\/(interfaces|connections)|routing\/routes)$/,
+    async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      const sample = json.data;
+      const data = sample.data;
+      if (refresh) sample.sequence += 100;
+      if (data.interfaces) {
+        data.currentAddress = null;
+        data.addressReason = 'PREFERRED_ADDRESS_UNAVAILABLE';
+        data.interfaces[0].addresses = [];
+        if (refresh) data.interfaces.pop();
+      }
+      if (data.connections) data.truncated = true;
+      if (data.routes)
+        data.routes[0].multipath = ['demo0', 'bridge1'].map((name, index) => ({
+          interface: name,
+          gateway: '192.0.2.' + (index + 1),
+          weight: 1,
+        }));
+      await route.fulfill({ response, json });
+    },
+  );
+  await page.goto('/network');
+  const main = page.locator('main');
+  await expect(main).toContainText('PREFERRED_ADDRESS_UNAVAILABLE');
+  await expect(main).toContainText('Truncated list');
+  await expect(page.locator('.path')).toHaveCount(2);
+  await expect(page.getByLabel('Bandwidth range')).toHaveValue('5');
+  await page.getByLabel('Bandwidth range').selectOption('15');
+  await expect.poll(() => audit.gets.filter((p) => p.endsWith('/metrics/history')).length).toBe(2);
+  await page.getByLabel('Interface', { exact: true }).selectOption('bridge1');
+  refresh = true;
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(main).toContainText('Interface no longer listed');
+  await expect(page.locator('app-bandwidth')).toHaveCount(0);
+  await page.getByLabel('Interface', { exact: true }).selectOption('demo0');
+  await expect(page.locator('app-bandwidth')).toBeVisible();
+  expect(audit.sockets).toHaveLength(0);
+});
+test('Network releases all live resources between visits', async ({ page, audit, request }) => {
+  const [interfaces, traffic] = await Promise.all(
+    ['interfaces', 'traffic'].map(
+      async (name) => (await (await request.get('/api/v1/network/' + name)).json()).data,
+    ),
+  );
+  expect(interfaces.streamId).toBe(traffic.streamId);
+  expect(interfaces.data.interfaces.map((i) => i.id)).toEqual(
+    traffic.data.interfaces.map((i) => i.id),
+  );
+  if (interfaces.sequence === traffic.sequence) expect(interfaces).toEqual(traffic);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/settings');
+  const session = await page.context().newCDPSession(page);
+  const snapshots = [];
+  for (let visit = 1; visit <= 5; visit++) {
+    await page.locator('nav a[href="/network"]').click();
+    await expect
+      .poll(() => audit.frames.filter((m) => m.type === 'subscribed').length)
+      .toBe(3 * visit);
+    await expect(page.locator('app-bandwidth')).toBeVisible();
+    const button = page.getByRole('button', { name: 'IPv6', exact: true });
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    const closed = audit.sockets.at(-1).waitForEvent('close');
+    await page.locator('nav a[href="/settings"]').click();
+    await closed;
+    await expect(page.locator('app-network')).toHaveCount(0);
+    expect(audit.sockets).toHaveLength(visit);
+    if (visit === 3 || visit === 5) {
+      await session.send('HeapProfiler.collectGarbage');
+      const { usedSize } = await session.send('Runtime.getHeapUsage');
+      snapshots.push({ visit, usedSize, ...(await session.send('Memory.getDOMCounters')) });
+    }
+  }
+  console.log('Network after GC', snapshots);
+  await session.detach();
 });

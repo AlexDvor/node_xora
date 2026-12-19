@@ -10,14 +10,16 @@
 
 The current release targets a maintained, agent-built LAN monitoring panel.
 The temporary [delivery plan](../NODEXORA_PLAN.md) tracks frontend work.
-Dashboard, Services, Routes, Storage and the Firewall socket view use REST and WebSocket.
+Dashboard, Network, Services, Routes, Storage and the Firewall socket view use REST and WebSocket.
 Settings controls their shared refresh interval. Dashboard requests one initial
 `/metrics/current` snapshot and subscribes to `metrics.current` through MonitorStream.
 Widgets consume individual sections with their own timestamps and quality.
 The process browser uses cursor-based GET /processes separately from the live
 summary. Services subscribes to the services topic and requests unit details
 only for the expanded row, keyed by scope and name. Both views are read-only.
-Network and Logs still contain sample data. Earlier backend-only
+Network uses network.interfaces for both interface details and rates, with
+network.connections and routing.routes on the same socket. RX/TX history
+is shown only for the interface included in the server total. Logs still contains sample data. Earlier backend-only
 task scopes are historical.
 
 **Current owner decision:** The backend remains a standalone npm project inside

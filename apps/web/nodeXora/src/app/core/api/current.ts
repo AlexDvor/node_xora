@@ -23,6 +23,7 @@ const optionalText = nullable(text);
 const seconds = nullable(positive);
 const meta = { source, collectedAt: timestamp };
 const rates = { rxBytesPerSecond: nullable(positive), txBytesPerSecond: nullable(positive) };
+const counter: Guard<string> = (value): value is string => text(value) && /^\d+$/.test(value);
 
 const processFields = {
   scope: text,
@@ -119,8 +120,8 @@ const sections = {
           state: text,
           kind: text,
           mtu: count,
-          rxBytes: text,
-          txBytes: text,
+          rxBytes: counter,
+          txBytes: counter,
           ...rates,
           addresses: list(shape({ family: text, address: text, prefix: count, scope: text })),
         }),
@@ -202,10 +203,16 @@ export const isCurrent: Guard<Current> = (value): value is Current =>
 
 // One composite subscription supplies the dashboard, including runtime and diagnostics.
 export const dashboardTopic = 'metrics.current';
-export const endpoints = { ...paths, services: '/services', [dashboardTopic]: '/metrics/current' };
+export const endpoints = {
+  ...paths,
+  'network.interfaces': '/network/interfaces',
+  services: '/services',
+  [dashboardTopic]: '/metrics/current',
+};
 export type Readings = { [K in keyof Resources]: Sample<Resources[K]> } & {
   [dashboardTopic]: Current;
   services: Sections['services'];
+  'network.interfaces': Sections['network'];
 };
 export type Topic = keyof Readings;
 const guards: { [K in Topic]: Guard<Readings[K]> } = {
@@ -214,6 +221,7 @@ const guards: { [K in Topic]: Guard<Readings[K]> } = {
   'system.disks': sampleGuard('system.disks'),
   [dashboardTopic]: isCurrent,
   services: sections.services,
+  'network.interfaces': sections.network,
 };
 export function readingGuard<K extends Topic>(topic: K): Guard<Readings[K]> {
   return guards[topic];

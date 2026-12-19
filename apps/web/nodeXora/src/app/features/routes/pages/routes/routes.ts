@@ -1,27 +1,23 @@
-import { Component, computed, signal } from '@angular/core';
-import { keyedRows } from '../../../../shared/keyed-rows';
+import { Component, computed, signal, inject } from '@angular/core';
+import { RouterLink, ActivatedRoute, Router } from '@angular/router';
+import { routeRows, isDefault } from '../../../../shared/route-rows';
 import { ResourceHeader } from '../../../../shared/ui/resource-header/resource-header';
 import { resourceState } from '../../../../core/api/resource-state';
-@Component({ selector: 'app-routes', imports: [ResourceHeader], templateUrl: './routes.html' })
+@Component({
+  selector: 'app-routes',
+  imports: [ResourceHeader, RouterLink],
+  templateUrl: './routes.html',
+})
 export class RoutesPage {
+  readonly origin = inject(Router).currentNavigation()?.extras.info as
+    { routeKey?: string; device?: string } | undefined;
   readonly state = resourceState('routing.routes');
   readonly query = signal('');
-  readonly routes = computed(() =>
-    keyedRows(this.state.sample()?.data?.routes ?? [], (r) => [
-      r.family,
-      r.table,
-      r.destination,
-      r.gateway,
-      r.interface,
-      r.protocol,
-      r.metric,
-      r.multipath,
-    ]).map((r) => ({
-      ...r,
-      multipath: keyedRows(r.multipath, (h) => [h.interface, h.gateway, h.weight]),
-    })),
+  readonly routes = computed(() => routeRows(this.state.sample()?.data?.routes ?? []));
+  private readonly initialFamily = inject(ActivatedRoute).snapshot.queryParamMap.get('family');
+  readonly family = signal(
+    this.initialFamily === 'IPv4' || this.initialFamily === 'IPv6' ? this.initialFamily : 'All',
   );
-  readonly family = signal('All');
   readonly stats = computed(() => {
     const routes = this.routes();
     return [
@@ -99,7 +95,4 @@ export class RoutesPage {
             .includes(search)),
     );
   });
-}
-function isDefault(destination: string) {
-  return ['default', '0.0.0.0/0', '::/0'].includes(destination);
 }

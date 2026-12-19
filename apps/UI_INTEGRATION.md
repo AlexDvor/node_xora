@@ -1,6 +1,6 @@
 # NodeXora · Дані інтерфейсу та керування сервером
 
-Статичний аудит восьми сторінок перед F5. [UI_SPEC](UI_SPEC.md) задає вигляд і переходи, [контракти моніторингу](api/MONITORING_CONTRACTS.md) описують транспорт, [план](../NODEXORA_PLAN.md) визначає порядок робіт. Зіставлено вихідні файли та наявні сценарії перевірки. Стан Debian і фактичну продуктивність цей огляд не підтверджує.
+Статичний аудит восьми сторінок з оновленням після локальної інтеграції Network у F5. [UI_SPEC](UI_SPEC.md) задає вигляд і переходи, [контракти моніторингу](api/MONITORING_CONTRACTS.md) описують транспорт, [план](../NODEXORA_PLAN.md) визначає порядок робіт. Зіставлено вихідні файли та наявні сценарії перевірки. Стан Debian і фактичну продуктивність цей огляд не підтверджує.
 
 ## Межі реалізації
 
@@ -13,10 +13,10 @@
 | Dashboard → RAM, Swap, Temperature | Є секції memory, swap, temperature | Той самий знімок | /proc/meminfo у байтах після конвертації, hwmon у °C за sensorId. Відрізняти Disabled від помилки |
 | Dashboard → Disk, Network, Active Services | Є дані у складеному знімку. Додати переходи | Той самий знімок, без окремих підписок карток | Джерела відповідних сторінок нижче. Указати /, includedInterfaceIds і межі переліку служб |
 | Dashboard → Processes, Users | Є ProcessesTable, ActivityApi, зведення і сеанси | metrics.current, /processes для сторінки | /proc, /etc/passwd, logind. CPU 100% на один логічний CPU, RSS у байтах, MEM% від MemTotal. UID за відсутності імені |
-| Dashboard, Network → History | Є HistoryApi на Dashboard. Підключити на Network | /metrics/history, далі поточні виміри сторінки | RAM API до 15 хв. CPU, memory, swap, rx, tx, temperature за датчиком. Перезапуск обриває історію |
-| Network → Interfaces, Bandwidth | Підключити окрему тему в клієнті, використати форму секції network | /network/interfaces → network.interfaces | ip address, /proc/net/dev. MTU, адреси, стан, лічильники байтів як десяткові рядки, швидкість B/s або null |
-| Network → Connections, Firewall → Open Ports | Є FirewallPage, підключити Network через спільний ресурс | /network/connections → network.connections | /proc/net/tcp, tcp6, udp, udp6. TCP 0A для LISTEN. Показувати scope і truncated, PID відсутній |
-| Routes, Network → Routing Table | Є RoutesPage. Підключити скорочений список у Network | /routing/routes → routing.routes | ip -j через rtnetlink. family, table, metric, gateway, interface, protocol, multipath і ваги. Scope і Type маршруту відсутні |
+| Dashboard, Network → History | Є HistoryApi на Dashboard і Network | /metrics/history, далі поточні виміри сторінки | RAM API до 15 хв. CPU, memory, swap, rx, tx, temperature за датчиком. Перезапуск обриває історію |
+| Network → Interfaces, Bandwidth | Є network.interfaces з перевіркою форми секції network | /network/interfaces → network.interfaces | ip address, /proc/net/dev. MTU, адреси, стан, лічильники байтів як десяткові рядки, швидкість B/s або null |
+| Network → Connections, Firewall → Open Ports | Є FirewallPage і Network зі спільним ресурсом | /network/connections → network.connections | /proc/net/tcp, tcp6, udp, udp6. TCP 0A для LISTEN. Показувати scope і truncated, PID відсутній |
+| Routes, Network → Routing Table | Є RoutesPage і таблиця в Network | /routing/routes → routing.routes | ip -j через rtnetlink. family, table, metric, gateway, interface, protocol, multipath і ваги. Scope і Type маршруту відсутні |
 | Services → список і Details | Є Services, ActivityApi.detail. Додати картки й вибір | /services → services, /services/{name}?scope=… за дією | systemctl через D-Bus. Loaded system і current user, mainPid лише в деталях або null |
 | Logs → Live, Explorer | Підключити обидва режими | /logs, тема logs з окремою обробкою сторінок | journalctl поточного користувача, лише nodexora-api.service. Час запису timestamp, priority може бути null |
 | Storage → Capacity, Mount, I/O | Є Storage через resourceState | /system/disks → system.disks | statfs для /, mountinfo, sysfs block stat. Байти, B/s. Free і Available різні. Локальний графік до 90 точок у межах 15 хв активного перегляду |
@@ -24,9 +24,9 @@
 
 ## Аудит і зміни за пріоритетом
 
-### До інтеграції Network і Logs
+### Інтеграція Network і Logs
 
-1. **F5.** [Network](web/nodeXora/src/app/features/network/pages/network/network.ts) містить оболонку Preview. [Маршрути Fastify](api/src/modules/network/network.routes.ts) і [зіставлення тем](api/src/realtime/ws.schema.ts) ведуть interfaces та traffic до одного ресурсу network. У [current.ts](web/nodeXora/src/app/core/api/current.ts) форма вже є всередині metrics.current, але самостійної теми немає. Винести повторно використовувану перевірку форми. Для цієї сторінки достатньо network.interfaces, network.connections та routing.routes. Не підписуватися ще й на network.traffic. Ідентичність обох відповідей перевірити контрактним тестом.
+1. **F5, локально.** [Network](web/nodeXora/src/app/features/network/pages/network/network.ts) отримує network.interfaces, network.connections та routing.routes. [Маршрути Fastify](api/src/modules/network/network.routes.ts) і [зіставлення тем](api/src/realtime/ws.schema.ts) ведуть interfaces та traffic до одного ресурсу network. У [current.ts](web/nodeXora/src/app/core/api/current.ts) обидва екрани використовують перевірку секції network. Додаткова підписка на network.traffic не потрібна.
 2. **F5.** [Схема мережі](api/src/modules/network/network.schema.ts) дає швидкості для кожного інтерфейсу, історія rx/tx стосується складу includedInterfaceIds. Не підставляти цей графік при виборі іншого інтерфейсу. Не додавати віртуальні інтерфейси до LAN. Для однакових адрес розрізняти interfaceId. Дельти після скидання лічильника вважати невідомими до нової бази.
 3. **F6.** [Logs](web/nodeXora/src/app/features/logs/pages/logs/logs.ts) ще Preview. [MonitorStream](web/nodeXora/src/app/core/realtime/monitor-stream.ts) розпізнає resync_required для logs, проте logs відсутня в переліку Topic. [Gateway](api/src/realtime/ws.gateway.ts) надсилає сторінки з collectedAt=null. Додати обробку на тому самому сокеті окремо від Sample. Послідовність — підписка, обмежений буфер оновлень, остання REST-сторінка, об’єднання за cursor, далі live. За переповнення або JOURNAL_GAP показати розрив і повторити синхронізацію лише журналу. За 1013 застосувати спільний reconnect. Відкинути кадри старої підписки та відповіді попереднього запиту.
 4. **F6.** [Схема журналу](api/src/modules/logs/logs.schema.ts) і [провайдер](api/src/infrastructure/linux/journal.provider.ts) обмежують записи. Explorer передає priority як поріг journalctl, підпис у формі — Severity or higher. У Live фільтрувати локально з тією самою семантикою, Unknown окремо. WS v1 не приймає фільтри. Cursor рухається вперед. 409 скидає cursor з видимим розривом. Показувати доступний текст після редагування провайдером. Позначку обрізання конкретного повідомлення додавати лише після появи явної ознаки API.
