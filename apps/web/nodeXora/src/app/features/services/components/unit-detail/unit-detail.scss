@@ -1,0 +1,24 @@
+:host {
+  display: block;
+  padding: 1em;
+  background: var(--surface);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 1em;
+  margin: 1em 0;
+}
+dt,
+small {
+  color: var(--color-text-muted);
+}
+dd {
+  margin: 0.25em 0;
+  font-weight: 600;
+}
+button {
+  margin: 0.5em;
+}

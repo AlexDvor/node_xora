@@ -1,4 +1,5 @@
 import { Component, computed, signal } from '@angular/core';
+import { keyedRows } from '../../../../shared/keyed-rows';
 import { ResourceHeader } from '../../../../shared/ui/resource-header/resource-header';
 import { resourceState } from '../../../../core/api/resource-state';
 @Component({ selector: 'app-firewall', imports: [ResourceHeader], templateUrl: './firewall.html' })
@@ -13,12 +14,14 @@ export class FirewallPage {
     Unknown: 'Unknown',
   };
   readonly scope = signal('All');
-  readonly listeners = computed(
-    () =>
+  readonly listeners = computed(() =>
+    keyedRows(
       this.state
         .sample()
         ?.data?.connections.filter((c) => c.protocol.startsWith('tcp') && c.state === '0A')
         .map((c) => ({ ...c, binding: binding(c.localAddress) })) ?? [],
+      (c) => [c.protocol, c.localAddress, c.localPort, c.inode],
+    ),
   );
   readonly stats = computed(() =>
     ['All', 'Wildcard', 'Loopback', 'Specific'].map((label) => ({

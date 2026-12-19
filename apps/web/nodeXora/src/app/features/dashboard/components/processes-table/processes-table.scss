@@ -5,3 +5,16 @@ td,
 th {
   padding: 0.24em 1.25em;
 }
+.table-tools .monitor-search.uid {
+  min-width: 7em;
+  max-width: 9em;
+}
+.pager {
+  justify-content: center;
+  margin: 0.7em 0;
+}
+p,
+small {
+  display: block;
+  margin: 0.5em 0;
+}

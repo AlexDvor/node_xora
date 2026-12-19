@@ -1,14 +1,12 @@
-.wan,
 .inset {
   justify-content: space-between;
+  flex-wrap: wrap;
 }
-.wan {
-  margin-top: 0.85em;
-  align-items: end;
+strong {
+  display: block;
+  font-size: 1.15em;
 }
-.wan strong {
-  font-size: 1.25em;
-}
-.row strong {
-  margin-top: 0.2em;
+p {
+  margin-top: 0.9em;
+  overflow-wrap: anywhere;
 }

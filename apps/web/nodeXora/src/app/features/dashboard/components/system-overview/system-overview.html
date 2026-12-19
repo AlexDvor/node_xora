@@ -1,49 +1,151 @@
 <div class="grid metrics">
-  <app-metric-card icon="ui/icons.svg#cpu" label="CPU">
-    <strong class="value">23%</strong>
-    <app-sparkline class="purple" curve="#cpu-line" />
-  </app-metric-card>
-  <app-metric-card icon="ui/icons.svg#memory-stick" label="RAM" detail="5.2 GB / 8.0 GB">
-    <strong class="value">65%</strong>
-    <app-progress-bar value="65" />
-  </app-metric-card>
-  <app-metric-card icon="ui/icons.svg#arrow-right-left" label="Swap" detail="320 MB / 2.0 GB">
-    <strong class="value">16%</strong>
-    <app-progress-bar class="blue" value="16" />
-  </app-metric-card>
-  <app-metric-card icon="ui/icons.svg#hard-drive" label="Disk (/)" detail="112 GB / 238 GB">
-    <strong class="value">47%</strong>
-    <app-progress-bar class="green" value="47" />
-  </app-metric-card>
-  <app-metric-card icon="ui/icons.svg#arrow-down-up" label="Network (total)">
-    <b>
-      <em class="green">↓</em>
-      8.4 MB/s　
-      <em class="purple">↑</em>
-      1.2 MB/s
-    </b>
-    <div class="pair">
-      <app-sparkline class="green" curve="#temp-line" />
-      <app-sparkline class="purple" curve="#cpu-line" />
-    </div>
-  </app-metric-card>
-  <app-metric-card icon="ui/icons.svg#clock" label="Uptime">
-    <div>
-      <strong>14d 6h 32m</strong>
-      <small>Since Jan 13, 2025, 10:24</small>
-    </div>
-  </app-metric-card>
-  <app-metric-card icon="ui/icons.svg#thermometer" label="Temperature">
-    <div>
-      <strong class="green">49°C</strong>
-      <small>CPU (package)</small>
-    </div>
-    <app-sparkline class="green" curve="#temp-line" />
-  </app-metric-card>
-  <app-metric-card icon="ui/icons.svg#activity" label="Load Average">
-    <div>
-      <strong>0.42　0.67　0.71</strong>
-      <small>(1m, 5m, 15m)</small>
-    </div>
-  </app-metric-card>
+  <app-metric-card
+    label="CPU"
+    icon="ui/icons.svg#cpu"
+    [detail]="(cpu().collectedAt | date: 'HH:mm:ss') || '—'"
+  >
+    <div class="reading" [title]="cpu().reason ?? ''">
+      @if (cpu().data; as d) {
+        <div class="row">
+          <strong class="value">{{ percent(d.totalPercent) }}</strong>
+          @if (d.totalPercent !== null) {
+            <app-progress-bar [value]="d.totalPercent + ''" />
+          }
+        </div>
+        <small>Logical CPUs · {{ d.cores.length }}</small>
+      }
+      @if (quality(cpu()); as label) {
+        <small class="amber">{{ label }}</small>
+      }
+    </div></app-metric-card
+  >
+  <app-metric-card
+    label="RAM"
+    icon="ui/icons.svg#memory-stick"
+    [detail]="(memory().collectedAt | date: 'HH:mm:ss') || '—'"
+  >
+    <div class="reading" [title]="memory().reason ?? ''">
+      @if (memory().data; as d) {
+        <div class="row">
+          <strong class="value">{{ percent(d.usedPercent) }}</strong>
+          @if (d.usedPercent !== null) {
+            <app-progress-bar [value]="d.usedPercent + ''" />
+          }
+        </div>
+        <small>{{ bytes(d.usedBytes) }} / {{ bytes(d.totalBytes) }}</small>
+      }
+      @if (quality(memory()); as label) {
+        <small class="amber">{{ label }}</small>
+      }
+    </div></app-metric-card
+  >
+  <app-metric-card
+    label="Swap"
+    icon="ui/icons.svg#arrow-right-left"
+    [detail]="(swap().collectedAt | date: 'HH:mm:ss') || '—'"
+  >
+    <div class="reading" [title]="swap().reason ?? ''">
+      @if (swap().data; as d) {
+        @if (!d.enabled) {
+          <strong>Disabled</strong>
+        } @else {
+          <div class="row">
+            <strong class="value">{{ percent(d.usedPercent) }}</strong>
+            @if (d.usedPercent !== null) {
+              <app-progress-bar [value]="d.usedPercent + ''" />
+            }
+          </div>
+          <small>{{ bytes(d.usedBytes) }} / {{ bytes(d.totalBytes) }}</small>
+        }
+      }
+      @if (quality(swap()); as label) {
+        <small class="amber">{{ label }}</small>
+      }
+    </div></app-metric-card
+  >
+  <app-metric-card
+    label="Disk (/)"
+    icon="ui/icons.svg#hard-drive"
+    [detail]="(disks().collectedAt | date: 'HH:mm:ss') || '—'"
+  >
+    <div class="reading" [title]="disks().reason ?? ''">
+      @if (disks().data; as d) {
+        <div class="row">
+          <strong class="value">{{ percent(d.usedPercent) }}</strong>
+          @if (d.usedPercent !== null) {
+            <app-progress-bar [value]="d.usedPercent + ''" />
+          }
+        </div>
+        <small>{{ bytes(d.usedBytes) }} / {{ bytes(d.totalBytes) }}</small>
+      }
+      @if (quality(disks()); as label) {
+        <small class="amber">{{ label }}</small>
+      }
+    </div></app-metric-card
+  >
+  <app-metric-card
+    label="Uptime"
+    icon="ui/icons.svg#clock"
+    [detail]="(uptime().collectedAt | date: 'HH:mm:ss') || '—'"
+  >
+    <div class="reading" [title]="uptime().reason ?? ''">
+      @if (uptime().data; as d) {
+        <strong>{{ duration(d.uptimeSeconds) }}</strong><small
+          >Since {{ d.bootTime | date: 'mediumDate' }}</small
+        >
+      }
+      @if (quality(uptime()); as label) {
+        <small class="amber">{{ label }}</small>
+      }
+    </div></app-metric-card
+  >
+  <app-metric-card
+    label="Temperature"
+    icon="ui/icons.svg#thermometer"
+    [detail]="(temperature().collectedAt | date: 'HH:mm:ss') || '—'"
+  >
+    <div class="reading" [title]="temperature().reason ?? ''">
+      @if (temperature().data; as d) {
+        @if (hottest(); as sensor) {
+          <strong>{{ sensor.celsius }} °C</strong
+          ><small>Highest · {{ sensor.label || sensor.chip }}</small>
+        } @else {
+          <strong>Sensor unavailable</strong>
+        }
+      }
+      @if (quality(temperature()); as label) {
+        <small class="amber">{{ label }}</small>
+      }
+    </div></app-metric-card
+  >
+  <app-metric-card
+    label="Load average"
+    icon="ui/icons.svg#activity"
+    [detail]="(load().collectedAt | date: 'HH:mm:ss') || '—'"
+  >
+    <div class="reading" [title]="load().reason ?? ''">
+      @if (load().data; as d) {
+        <strong>{{ d.load1 }} · {{ d.load5 }} · {{ d.load15 }}</strong
+        ><small>1, 5 and 15 minutes</small>
+      }
+      @if (quality(load()); as label) {
+        <small class="amber">{{ label }}</small>
+      }
+    </div></app-metric-card
+  >
+  <app-metric-card
+    label="Sessions"
+    icon="ui/icons.svg#monitor"
+    [detail]="(sessions().collectedAt | date: 'HH:mm:ss') || '—'"
+  >
+    <div class="reading" [title]="sessions().reason ?? ''">
+      @if (sessions().data; as d) {
+        <strong>Logins · {{ d.sessionsCount }}</strong
+        ><small>Connected users · {{ d.connectedUsersCount }}</small>
+      }
+      @if (quality(sessions()); as label) {
+        <small class="amber">{{ label }}</small>
+      }
+    </div></app-metric-card
+  >
 </div>

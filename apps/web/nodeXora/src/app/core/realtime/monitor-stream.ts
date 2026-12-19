@@ -1,30 +1,55 @@
-import { Injectable, OnDestroy, effect, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { paths, Resources, Sample } from '../api/resources';
-import { isRecord, sampleGuard } from '../api/decoders';
+import { endpoints, Readings, Topic, readingGuard } from '../api/current';
+import { isRecord } from '../api/decoders';
 import { Preferences } from '../settings/preferences';
 
-type Topic = keyof Resources;
 function isTopic(value: unknown): value is Topic {
-  return typeof value === 'string' && Object.hasOwn(paths, value);
+  return typeof value === 'string' && Object.hasOwn(endpoints, value);
 }
+type LiveEvent<T> = T | { ack: string } | { error: string };
+type LogRecovery = { streamId: string; reason: 'LOAD_RECENT_LOGS_VIA_REST' | 'JOURNAL_GAP' };
+
 interface Channel {
-  events: Subject<Sample<Resources[Topic]> | null>;
+  events: Subject<LiveEvent<Readings[Topic]>>;
   request?: string;
   subscription?: string;
   stream?: string;
+  invalid?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
 export class MonitorStream implements OnDestroy {
   private readonly preferences = inject(Preferences);
   private readonly channels = new Map<Topic, Channel>();
+  private readonly recovery = new Subject<LogRecovery>();
+  readonly logRecovery = this.recovery.asObservable();
   private socket?: WebSocket;
   private retry?: ReturnType<typeof setTimeout>;
   private failures = 0;
   private serial = 0;
   readonly status = signal<'idle' | 'connecting' | 'connected' | 'offline'>('idle');
+
+  readonly lastUpdate = signal<{ source: 'mock' | 'linux'; at: number } | null>(null);
+  private readonly invalid = signal(false);
+  private markInvalid(channel: Channel, invalid: boolean) {
+    if (!!channel.invalid === invalid) return;
+    channel.invalid = invalid;
+    this.invalid.set(invalid || Array.from(this.channels.values()).some((c) => c.invalid));
+  }
+  readonly label = computed(() =>
+    !this.preferences.seconds()
+      ? 'Paused'
+      : this.invalid() && this.status() !== 'offline'
+        ? 'Degraded'
+        : {
+            idle: 'Idle',
+            connecting: 'Connecting',
+            connected: 'Live',
+            offline: 'Offline',
+          }[this.status()],
+  );
 
   constructor() {
     let previous = this.preferences.seconds();
@@ -33,12 +58,13 @@ export class MonitorStream implements OnDestroy {
       if (interval === previous) return;
       previous = interval;
       if (interval) this.connect();
+      else if (!this.socket) this.stop();
       for (const [topic, channel] of this.channels) this.send(topic, channel, interval);
     });
   }
 
   watch<K extends Topic>(topic: K) {
-    return new Observable<Sample<Resources[K]> | null>((observer) => {
+    return new Observable<LiveEvent<Readings[K]>>((observer) => {
       let channel = this.channels.get(topic);
       if (!channel) {
         channel = { events: new Subject() };
@@ -47,12 +73,13 @@ export class MonitorStream implements OnDestroy {
         this.send(topic, channel, this.preferences.seconds());
       }
       const sub = channel.events.subscribe((sample) =>
-        observer.next(sample as Sample<Resources[K]> | null),
+        observer.next(sample as LiveEvent<Readings[K]>),
       );
       return () => {
         sub.unsubscribe();
         if (channel.events.observed) return;
         if (channel.request) this.send(topic, channel, 0);
+        this.markInvalid(channel, false);
         this.channels.delete(topic);
         if (!this.channels.size) this.stop();
       };
@@ -60,7 +87,7 @@ export class MonitorStream implements OnDestroy {
   }
 
   private send(topic: Topic, channel: Channel, interval: number) {
-    if (this.socket?.readyState !== 1) return;
+    if (this.socket?.readyState !== 1 || (!interval && !channel.request)) return;
     channel.subscription = undefined;
     const requestId = String(++this.serial);
     channel.request = interval ? requestId : undefined;
@@ -91,17 +118,32 @@ export class MonitorStream implements OnDestroy {
       for (const [topic, channel] of this.channels)
         this.send(topic, channel, this.preferences.seconds());
     };
+    const protocolError = (topic?: unknown) => {
+      for (const [key, channel] of this.channels) {
+        if (channel.request && (topic === undefined || key === topic)) {
+          this.markInvalid(channel, true);
+          channel.events.next({ error: 'Live protocol error. Check the subscription.' });
+        }
+      }
+    };
     socket.onmessage = (event) => {
       if (socket !== this.socket) return;
       try {
         const frame: unknown = JSON.parse(event.data);
-        if (
-          !isRecord(frame) ||
-          frame['protocolVersion'] !== 1 ||
-          frame['type'] === 'error' ||
-          frame['type'] === 'resync_required'
-        ) {
-          socket.close();
+        if (!isRecord(frame) || frame['protocolVersion'] !== 1) return protocolError();
+        if (frame['type'] === 'error') return protocolError(frame['topic']);
+        if (frame['type'] === 'resync_required') {
+          const { topic, reason, streamId } = frame;
+          if (reason === 'SLOW_CLIENT') {
+            this.status.set('offline');
+            socket.close();
+          } else if (
+            topic === 'logs' &&
+            typeof streamId === 'string' &&
+            (reason === 'JOURNAL_GAP' || reason === 'LOAD_RECENT_LOGS_VIA_REST')
+          ) {
+            this.recovery.next({ streamId, reason });
+          } else protocolError(topic);
           return;
         }
         const { topic, type, requestId, streamId, subscriptionId, data, sequence, collectedAt } =
@@ -110,9 +152,10 @@ export class MonitorStream implements OnDestroy {
           return;
         const channel = this.channels.get(topic);
         if (!channel?.request) return;
-        if (type === 'subscribed' && requestId === channel.request) {
+        if (type === 'subscribed' && requestId === channel.request && !channel.subscription) {
           channel.subscription = subscriptionId;
           channel.stream = streamId;
+          channel.events.next({ ack: streamId });
           return;
         }
         if (
@@ -127,19 +170,21 @@ export class MonitorStream implements OnDestroy {
         )
           return;
         if (
-          !sampleGuard(topic)(data) ||
+          !readingGuard(topic)(data) ||
           data.streamId !== streamId ||
           data.sequence !== sequence ||
-          data.collectedAt !== collectedAt
+          ('sections' in data ? null : data.collectedAt) !== collectedAt
         ) {
-          channel.events.next(null);
+          this.markInvalid(channel, true);
+          channel.events.next({ error: 'Invalid live reading. Waiting for the next update.' });
           return;
         }
         this.failures = 0;
+        this.markInvalid(channel, false);
         this.status.set('connected');
         channel.events.next(data);
       } catch {
-        socket.close();
+        protocolError();
       }
     };
     socket.onerror = () => {
@@ -169,10 +214,12 @@ export class MonitorStream implements OnDestroy {
     const old = this.socket;
     this.socket = undefined;
     old?.close();
+    this.invalid.set(false);
     this.status.set('idle');
     this.failures = 0;
   }
   ngOnDestroy() {
     this.stop();
+    this.recovery.complete();
   }
 }

@@ -1,0 +1,35 @@
+@if (result(); as detail) {
+  <p>{{ detail.description || detail.name }}</p>
+  <dl>
+    <div>
+      <dt>Scope</dt>
+      <dd>{{ detail.scope }}</dd>
+    </div>
+    <div>
+      <dt>Load state</dt>
+      <dd>{{ detail.loadState }}</dd>
+    </div>
+    <div>
+      <dt>Active state</dt>
+      <dd>{{ detail.activeState }}</dd>
+    </div>
+    <div>
+      <dt>Substate</dt>
+      <dd>{{ detail.subState }}</dd>
+    </div>
+    <div>
+      <dt>Main PID</dt>
+      <dd>{{ detail.mainPid ?? 'Unavailable' }}</dd>
+    </div>
+  </dl>
+  <small>Details checked {{ checked() | date: 'mediumTime' }}</small>
+} @else if (error()) {
+  <p role="alert" class="amber">{{ error() }}</p>
+} @else {
+  <p role="status">Loading unit details…</p>
+}
+@if (error() || result()) {
+  <button (click)="revision.set(revision() + 1)">
+    {{ error() ? 'Retry details' : 'Refresh details' }}
+  </button>
+}

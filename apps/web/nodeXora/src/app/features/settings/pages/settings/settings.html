@@ -63,7 +63,8 @@
       <div class="list-item">
         <label class="row"
           ><span
-            ><b>Automatic updates</b><small>Shared by Routes, Firewall and Storage.</small></span
+            ><b>Automatic updates</b
+            ><small>Shared by Dashboard, Routes, Firewall, Storage and Services.</small></span
           ><input
             type="checkbox"
             class="end"
@@ -102,6 +103,23 @@
               ? 'Checking…'
               : 'Unreachable'
         }}</b>
+      </div>
+      <div class="row list-item">
+        HTTP checked <b class="end">{{ (server.checkedAt() | date: 'medium') || 'Pending' }}</b>
+      </div>
+      <div class="row list-item">
+        Live stream <b class="end">{{ stream.label() }}</b>
+      </div>
+      <div class="row list-item">
+        Last monitoring update
+        <b class="end">
+          @if (stream.lastUpdate(); as update) {
+            {{ update.source === 'mock' ? 'Demo data' : 'Linux' }} ·
+            {{ update.at | date: 'medium' }}
+          } @else {
+            No readings yet
+          }
+        </b>
       </div>
       @if (server.health() === 'error') {
         <p role="alert" class="amber">

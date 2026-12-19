@@ -10,9 +10,15 @@
 
 The current release targets a maintained, agent-built LAN monitoring panel.
 The temporary [delivery plan](../NODEXORA_PLAN.md) tracks frontend work.
-Routes, Storage and the Firewall socket view use REST and WebSocket. Settings
-controls their refresh interval. Dashboard, Network, Services and Logs still
-contain sample data. Earlier backend-only task scopes are historical.
+Dashboard, Services, Routes, Storage and the Firewall socket view use REST and WebSocket.
+Settings controls their shared refresh interval. Dashboard requests one initial
+`/metrics/current` snapshot and subscribes to `metrics.current` through MonitorStream.
+Widgets consume individual sections with their own timestamps and quality.
+The process browser uses cursor-based GET /processes separately from the live
+summary. Services subscribes to the services topic and requests unit details
+only for the expanded row, keyed by scope and name. Both views are read-only.
+Network and Logs still contain sample data. Earlier backend-only
+task scopes are historical.
 
 **Current owner decision:** The backend remains a standalone npm project inside
 `apps/api`, including its package manifest, lockfile, installed dependencies, tests,
@@ -1311,7 +1317,8 @@ Before the next implementation step:
 6. Report local results separately from deployment and Debian integration checks.
 
 Do not start Angular or later product features unless the owner includes them in
-the task. Do not connect to or modify Debian solely to complete local coding work.
-If deployment is requested, use the documented script and report the actual outcome.
+the task. The owner authorizes routine API deployment to the configured Debian
+server after backend changes pass local checks and build. Follow the scope,
+exceptions and deployment procedure in [API agent instructions](api/AGENTS.md).
 
 **Build NodeXora incrementally with readable modules and verifiable Linux data.**

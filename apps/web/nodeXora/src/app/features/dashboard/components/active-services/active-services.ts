@@ -1,12 +1,18 @@
-import { Component } from '@angular/core';
-import { StatusBadge } from '../../../../shared/ui/status-badge/status-badge';
+import { Component, input, computed } from '@angular/core';
+import type { Sections } from '../../../../core/api/current';
+import { RouterLink } from '@angular/router';
+import { isRunning } from '../../../../core/api/activity-api';
+import { quality } from '../../../../shared/format';
 
 @Component({
   selector: 'app-active-services',
-  standalone: true,
   host: { class: 'panel' },
-  imports: [StatusBadge],
+  imports: [RouterLink],
   templateUrl: './active-services.html',
   styleUrl: './active-services.scss',
 })
-export class ActiveServices {}
+export class ActiveServices {
+  readonly services = input.required<Sections['services']>();
+  readonly quality = quality;
+  readonly running = computed(() => this.services().data?.units.filter(isRunning).slice(0, 4));
+}

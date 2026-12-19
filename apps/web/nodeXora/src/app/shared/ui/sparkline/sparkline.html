@@ -1,3 +1,40 @@
-<svg aria-hidden="true" viewBox="0 0 200 44" preserveAspectRatio="none">
-  <use [attr.href]="curve()"></use>
-</svg>
+@if (selected(); as point) {
+  <div class="row summary">
+    <strong>{{ format(point.value) }}</strong>
+    <small>{{ point.time | date: 'HH:mm:ss' }}</small>
+    <small class="end">Scale · {{ format(plot().min) }} – {{ format(plot().max) }}</small>
+  </div>
+  <div
+    class="plot"
+    role="slider"
+    tabindex="0"
+    aria-label="Inspect readings"
+    [attr.aria-valuemin]="1"
+    [attr.aria-valuemax]="plot().marks.length"
+    [attr.aria-valuenow]="index() + 1"
+    [attr.aria-valuetext]="format(point.value) + ' at ' + (point.time | date: 'HH:mm:ss')"
+    (pointermove)="move($event)"
+    (pointerdown)="move($event)"
+    (pointerleave)="clear()"
+    (keydown)="key($event)"
+    (blur)="clear()"
+  >
+    <svg aria-hidden="true" viewBox="0 0 1000 100" preserveAspectRatio="none">
+      <path
+        [attr.d]="plot().path"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        vector-effect="non-scaling-stroke"
+      />
+    </svg>
+    <span class="guide" [style.left.%]="point.x / 10"><span [style.top.%]="point.y"></span></span>
+  </div>
+} @else {
+  <p role="status">No readings in this range ({{ unit() }})</p>
+}
+<div class="row axis">
+  <small>{{ from() | date: 'HH:mm:ss' }}</small>
+  <small class="end">{{ to() | date: 'HH:mm:ss' }}</small>
+</div>

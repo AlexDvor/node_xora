@@ -26,6 +26,6 @@ Keep these documents as the source of detailed rules instead of duplicating them
 4. Implement only the necessary layers: HTTP handling in controllers, calculations in services, Linux reads in providers. Reuse an existing provider boundary rather than introducing new abstractions for a simple refactor.
 5. Keep feature DTO and schema fields consistent. Verify generated OpenAPI documents the implemented responses and current access requirements; do not hand-maintain a second OpenAPI file or recreate a shared npm package.
 6. Run the formatting, build, type and relevant behavior checks listed in AGENTS.md. For behavior changes, add focused tests for the changed calculation, access rule or failure case. A mock passing on Windows is not evidence of a Linux integration check.
-7. Report the outcome, key files, actual checks and remaining limitations. Separate local verification from any authorized server deployment.
+7. After successful checks and build, deploy backend changes to Debian using the standing authorization and script in API AGENTS.md. Report local checks, deployment and server verification separately, including failures and remaining limitations.
 
-For a pure structural refactor, use existing endpoint tests to protect response shape, the current access policy and Swagger discovery. Avoid adding tests that merely assert file names or directory structure. Do not connect to or mutate the server just to complete a local coding task.
+For a pure structural refactor, use existing endpoint tests to protect response shape, the current access policy and Swagger discovery. Avoid adding tests that merely assert file names or directory structure.

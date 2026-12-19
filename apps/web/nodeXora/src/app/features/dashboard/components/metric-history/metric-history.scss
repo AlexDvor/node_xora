@@ -1,0 +1,19 @@
+:host {
+  display: block;
+  min-width: 0;
+  padding-block: 1em;
+}
+.options {
+  margin: 0.75em 0;
+  flex-wrap: wrap;
+}
+label {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-width: 0;
+}
+select {
+  max-width: 100%;
+  min-width: 0;
+}

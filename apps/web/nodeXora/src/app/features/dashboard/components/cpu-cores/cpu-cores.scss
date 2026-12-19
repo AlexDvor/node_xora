@@ -1,15 +1,11 @@
 .cores {
-  border-top: 1px solid #282f40;
-  padding: 0.65em 0;
-  font-size: 0.96em;
-  .row {
-    margin-bottom: 0.53em;
-    white-space: nowrap;
-  }
-  .icon {
-    color: var(--color-accent);
-  }
-  p {
-    margin-bottom: 0.4em;
-  }
+  max-height: 17em;
+  overflow: auto;
+  padding-right: 0.6em;
+}
+.row {
+  margin-top: 0.65em;
+}
+app-progress-bar {
+  flex: 1;
 }

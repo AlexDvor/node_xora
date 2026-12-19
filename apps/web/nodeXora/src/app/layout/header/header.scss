@@ -90,3 +90,29 @@ header {
     display: none;
   }
 }
+
+.toolbar,
+.host,
+.hostname {
+  min-width: 0;
+}
+.hostname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 22ch;
+}
+.http {
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .http {
+    display: none;
+  }
+  .host {
+    gap: 0.35em;
+  }
+  .hostname {
+    max-width: 21vw;
+  }
+}

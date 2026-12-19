@@ -1,30 +1,19 @@
 <div class="row panel-title">
-  <svg aria-hidden="true" class="icon">
-    <use href="ui/icons.svg#wifi"></use>
-  </svg>
+  <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#arrow-down-up" /></svg>
   <h2>Network</h2>
 </div>
-<div class="row inset">
-  <div>
-    <p>Current IP Address</p>
-    <div class="row">
-      <strong>192.168.1.42</strong>
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#copy"></use>
-      </svg>
+@if (quality(network()); as label) {
+  <p class="amber">{{ label }}</p>
+}
+@if (network().data; as d) {
+  <div class="row inset">
+    <div>
+      <small>↓ Receive</small><strong>{{ rate(d.rxBytesPerSecond) }}</strong>
+    </div>
+    <div>
+      <small>↑ Send</small><strong>{{ rate(d.txBytesPerSecond) }}</strong>
     </div>
   </div>
-  <app-status-badge class="purple">LAN (local)</app-status-badge>
-</div>
-<div class="row wan">
-  <div>
-    <p>Public IP (via router)</p>
-    <div class="row">
-      <strong>203.0.113.27</strong>
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#copy"></use>
-      </svg>
-    </div>
-  </div>
-  <small>↻　Last updated: 30s ago</small>
-</div>
+  <p [title]="d.addressReason ?? ''">{{ d.currentAddress?.address ?? 'No address reported' }}</p>
+  <small>{{ d.includedInterfaceIds.length }} interfaces included</small>
+}

@@ -1,11 +1,26 @@
 import { Component, computed, signal } from '@angular/core';
+import { keyedRows } from '../../../../shared/keyed-rows';
 import { ResourceHeader } from '../../../../shared/ui/resource-header/resource-header';
 import { resourceState } from '../../../../core/api/resource-state';
 @Component({ selector: 'app-routes', imports: [ResourceHeader], templateUrl: './routes.html' })
 export class RoutesPage {
   readonly state = resourceState('routing.routes');
   readonly query = signal('');
-  readonly routes = computed(() => this.state.sample()?.data?.routes ?? []);
+  readonly routes = computed(() =>
+    keyedRows(this.state.sample()?.data?.routes ?? [], (r) => [
+      r.family,
+      r.table,
+      r.destination,
+      r.gateway,
+      r.interface,
+      r.protocol,
+      r.metric,
+      r.multipath,
+    ]).map((r) => ({
+      ...r,
+      multipath: keyedRows(r.multipath, (h) => [h.interface, h.gateway, h.weight]),
+    })),
+  );
   readonly family = signal('All');
   readonly stats = computed(() => {
     const routes = this.routes();
@@ -31,7 +46,14 @@ export class RoutesPage {
   readonly paths = computed(() => {
     const links = new Map<
       string,
-      { gateway: string; device: string; family: string; count: number; primary: boolean }
+      {
+        key: string;
+        gateway: string;
+        device: string;
+        family: string;
+        count: number;
+        primary: boolean;
+      }
     >();
     for (const route of this.routes()) {
       for (const hop of route.multipath.length ? route.multipath : [route]) {
@@ -40,6 +62,7 @@ export class RoutesPage {
         const gateway = hop.gateway ?? 'On-link';
         const key = JSON.stringify([gateway, device, route.family]);
         const link = links.get(key) ?? {
+          key,
           gateway,
           device,
           family: route.family,

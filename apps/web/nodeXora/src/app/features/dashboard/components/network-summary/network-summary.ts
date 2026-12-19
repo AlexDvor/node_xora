@@ -1,12 +1,16 @@
-import { Component } from '@angular/core';
-import { StatusBadge } from '../../../../shared/ui/status-badge/status-badge';
+import { Component, input } from '@angular/core';
+import type { Sections } from '../../../../core/api/current';
+import { quality, rate } from '../../../../shared/format';
 
 @Component({
   selector: 'app-network-summary',
-  standalone: true,
   host: { class: 'panel' },
-  imports: [StatusBadge],
+  imports: [],
   templateUrl: './network-summary.html',
   styleUrl: './network-summary.scss',
 })
-export class NetworkSummary {}
+export class NetworkSummary {
+  readonly network = input.required<Sections['network']>();
+  readonly quality = quality;
+  readonly rate = rate;
+}

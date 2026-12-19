@@ -16,14 +16,14 @@
     <b class="host">
       <i
         role="img"
-        [class.amber]="health() === 'checking'"
-        [class.green]="health() === 'ok'"
-        [class.red]="health() === 'error'"
-        [title]="'Last API check: ' + health()"
-        [attr.aria-label]="'Last API check: ' + health()"
+        [class.green]="stream.label() === 'Live'"
+        [class.amber]="stream.label() !== 'Live'"
+        [attr.aria-label]="'Stream ' + stream.label()"
       ></i>
-      {{ server.host()?.hostname ?? 'Server' }}
+      <span class="hostname">{{ server.host()?.hostname ?? 'Server' }}</span>
+      <small>{{ stream.label() }}</small>
     </b>
+    <small class="http">HTTP {{ health() }} {{ server.checkedAt() | date: 'HH:mm:ss' }}</small>
     @if (server.host(); as host) {
       <span class="os">{{ host.os.name }} · {{ host.architecture }} · {{ host.source }}</span>
     }

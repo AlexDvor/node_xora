@@ -13,10 +13,6 @@
   p {
     font-size: 0.9em;
   }
-  .spark {
-    width: 30%;
-    margin-left: auto;
-  }
   .rates {
     font-size: 0.8em;
     margin-left: auto;
@@ -55,36 +51,6 @@
 }
 #network .halves td {
   padding: 0.46em 0.45em;
-}
-.plot {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.65em;
-  font-size: 0.83em;
-  margin: 1em 0.5em 1.2em;
-}
-.axis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  margin: -0.65em 0;
-}
-.chart {
-  height: 10em;
-  position: relative;
-  background:
-    linear-gradient(#293144 1px, transparent 1px) 0 0/100% 20%,
-    linear-gradient(90deg, #293144 1px, transparent 1px) 0 0/13% 100%;
-  border-bottom: 1px solid #354057;
-  .spark {
-    position: absolute;
-    inset: 0;
-    height: 100%;
-  }
-}
-.times {
-  grid-column: 2;
-  justify-content: space-between;
 }
 .totals {
   font-size: 0.89em;
@@ -137,8 +103,5 @@
   .totals > .row {
     justify-content: start;
     border: 0 !important;
-  }
-  .times span:nth-child(even) {
-    display: none;
   }
 }

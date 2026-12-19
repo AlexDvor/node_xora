@@ -1,24 +1,31 @@
 <section class="panel process-panel">
   <div class="row panel-title">
-    <svg aria-hidden="true" class="icon">
-      <use href="ui/icons.svg#monitor"></use>
-    </svg>
+    <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#monitor" /></svg>
     <h2>Processes</h2>
-    <div class="row tabs">
-      <button disabled>Top Processes</button>
-      <button disabled>All Processes</button>
-      <button disabled>Users</button>
+    <div class="row tabs" role="group" aria-label="Process view">
+      <button [attr.aria-pressed]="!browse()" (click)="browse.set(false)">Top 10 by CPU</button>
+      <button [attr.aria-pressed]="browse()" (click)="browse.set(true)">All processes</button>
     </div>
-    <div class="row end">
-      htop View
-      <app-toggle-switch label="htop View" />
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#maximize"></use>
-      </svg>
-    </div>
+    <span class="end">RAM {{ percent(memory().data?.usedPercent) }} {{ quality(memory()) }}</span>
   </div>
-  <div class="grid processes">
-    <app-cpu-cores />
-    <app-processes-table />
+  <div class="grid processes" [class.browse]="browse()">
+    @if (!browse()) {
+      <app-cpu-cores [cpu]="cpu()" />
+    }
+    <div>
+      @if (!browse()) {
+        @if (quality(processes()); as label) {
+          <p class="amber">{{ label }}</p>
+        }
+        @if (processes().data?.skipped) {
+          <p>Skipped processes · {{ processes().data?.skipped }}</p>
+        }
+      }
+      <app-processes-table
+        [browse]="browse()"
+        [rows]="browse() ? empty : top()"
+        [available]="!!processes().data"
+      />
+    </div>
   </div>
 </section>

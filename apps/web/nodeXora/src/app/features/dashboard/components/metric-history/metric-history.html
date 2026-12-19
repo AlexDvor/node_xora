@@ -1,0 +1,34 @@
+<app-page-header
+  heading="Metric history"
+  description="Move over the chart or use the arrow keys to inspect readings."
+  [minutes]="minutes()"
+  (rangeChange)="minutes.set($event)"
+/>
+<div class="row options chart-controls">
+  <label
+    >Metric
+    <select #metric [value]="name()" (change)="choose(metric.value)">
+      @for (item of metrics; track item[0]) {
+        <option [value]="item[0]">{{ item[1] }}</option>
+      }
+      @if (missingSensor()) {
+        <option [value]="name()">Sensor unavailable</option>
+      }
+      @for (sensor of sensors(); track sensor.id) {
+        <option [value]="'temperature:' + sensor.id">
+          Temperature · {{ sensor.label }} ({{ sensor.chip }})
+        </option>
+      }
+    </select></label
+  >
+  @if (loading()) {
+    <small role="status">Loading history…</small>
+  } @else if (error()) {
+    <small class="amber" role="alert">{{ error() }}</small><button (click)="retry()">
+      Retry history
+    </button>
+  } @else if (insufficient()) {
+    <small class="amber">Partial history · Collecting more readings</small>
+  }
+</div>
+<app-sparkline [points]="points()" [from]="from()" [to]="end()" [unit]="unit()" [gap]="gap()" />

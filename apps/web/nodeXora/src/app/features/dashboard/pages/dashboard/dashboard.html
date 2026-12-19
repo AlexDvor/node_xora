@@ -1,47 +1,77 @@
 <div class="page" id="dashboard">
-  <app-page-header heading="Dashboard" description="Real-time overview of your Linux server" />
-  <app-system-overview />
-  <app-processes-panel />
-  <div class="grid overview">
-    <app-active-services />
-    <app-network-summary />
-    <app-quick-actions>
-      <button disabled>
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#rotate-cw"></use>
-        </svg>
-        Restart Services
-      </button>
-      <button disabled>
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#download"></use>
-        </svg>
-        Update System
-      </button>
-      <button disabled>
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#terminal"></use>
-        </svg>
-        Open Terminal
-      </button>
-      <a routerLink="/logs">
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#file-text"></use>
-        </svg>
-        View Logs
-      </a>
-      <button disabled>
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#shield"></use>
-        </svg>
-        Manage Firewall
-      </button>
-      <button disabled>
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#info"></use>
-        </svg>
-        System Info
-      </button>
-    </app-quick-actions>
-  </div>
+  <app-resource-header
+    titleText="Dashboard"
+    description="Server resources and activity"
+    [overview]="overview()"
+    [failed]="state.failed()"
+    [seconds]="state.seconds()"
+    [status]="state.status()"
+    (refresh)="state.refresh()"
+  />
+  @if (state.sample(); as snapshot) {
+    <app-system-overview
+      [cpu]="cpu()!"
+      [memory]="memory()!"
+      [swap]="swap()!"
+      [disks]="disks()!"
+      [load]="load()!"
+      [temperature]="temperature()!"
+      [uptime]="uptime()!"
+      [sessions]="sessions()!"
+    />
+    @if (overview()?.collectedAt) {
+      <app-metric-history
+        [sources]="chartSources()"
+        [seconds]="state.seconds()"
+        [end]="chartEnd()"
+      />
+    }
+    <app-processes-panel [cpu]="cpu()!" [memory]="memory()!" [processes]="processes()!" />
+    <div class="grid overview">
+      <app-active-services [services]="services()!" />
+      <app-network-summary [network]="network()!" />
+      <app-quick-actions>
+        <a routerLink="/storage"
+          ><svg class="icon" aria-hidden="true"><use href="ui/icons.svg#hard-drive" /></svg
+          >Storage</a
+        >
+        <a routerLink="/routes"
+          ><svg class="icon" aria-hidden="true"><use href="ui/icons.svg#arrow-right-left" /></svg
+          >Routes</a
+        >
+        <a routerLink="/firewall"
+          ><svg class="icon" aria-hidden="true"><use href="ui/icons.svg#shield" /></svg>Firewall</a
+        >
+      </app-quick-actions>
+    </div>
+    @if (temperature()?.data?.sensors; as sensors) {
+      @if (sensors.length > 1) {
+        <details class="panel">
+          <summary>Temperature sensors · {{ sensors.length }}</summary>
+          @for (sensor of sensors; track sensor.id) {
+            <div class="row list-item">
+              <span>{{ sensor.chip }} · {{ sensor.label }}</span>
+              <b class="end">{{
+                sensor.celsius === null ? 'Unavailable' : sensor.celsius + ' °C'
+              }}</b>
+            </div>
+          }
+        </details>
+      }
+    }
+    <details class="panel">
+      <summary>Monitoring diagnostics</summary>
+      <p>
+        API memory · {{ bytes(snapshot.runtime.rssBytes) }} RSS ·
+        {{ bytes(snapshot.runtime.heapUsedBytes) }} heap
+      </p>
+      <p>
+        Missed collections · {{ snapshot.diagnostics.missedCollections }} · Timed out ·
+        {{ snapshot.diagnostics.timedOutCollections }}
+      </p>
+      @if (missing()) {
+        <p class="amber">Unavailable · {{ missing() }}</p>
+      }
+    </details>
+  }
 </div>

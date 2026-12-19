@@ -1,8 +1,11 @@
+import { DatePipe } from '@angular/common';
+import { MonitorStream } from '../../../../core/realtime/monitor-stream';
 import { Component, inject, signal } from '@angular/core';
 import { Preferences, intervals, accents } from '../../../../core/settings/preferences';
 import { ServerState } from '../../../../core/api/server-state';
 @Component({
   selector: 'app-settings',
+  imports: [DatePipe],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -20,4 +23,5 @@ export class SettingsPage {
     30: 'Reduces network traffic. Short changes may be missed.',
   };
   readonly server = inject(ServerState);
+  readonly stream = inject(MonitorStream);
 }

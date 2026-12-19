@@ -1,552 +1,89 @@
-<div class="page" id="services">
-  <app-page-header
-    heading="Services, Ports & Firewall"
-    description="Manage system services, open ports, and UFW firewall rules"
+<div class="page">
+  <app-resource-header
+    titleText="Services"
+    description="Inspect loaded system and user services."
+    [sample]="state.sample()"
+    [failed]="state.failed()"
+    [seconds]="state.seconds()"
+    [status]="state.status()"
+    (refresh)="state.refresh()"
   />
-  <section class="panel">
-    <div class="row panel-title">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#layers"></use>
-      </svg>
-      <h2>Services (6)</h2>
-      <div class="row tabs">
-        <button disabled>Cards</button>
-        <button disabled>Table</button>
-      </div>
-    </div>
-    <div class="grid service-cards">
-      <article class="inset">
-        <div class="row">
-          <svg aria-hidden="true" class="icon brand nginx">
-            <use href="ui/icons.svg#nginx"></use>
-          </svg>
-          <div>
-            <b>Nginx</b>
-            <small>Web server (port 80, 443)</small>
-          </div>
-          <app-status-badge class="green">● Running</app-status-badge>
-        </div>
-        <div class="row stats">
-          CPU　0.8%　 MEM　56.2 MB
-          <app-sparkline class="purple" curve="#cpu-line" />
-        </div>
-        <div class="row controls">
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#refresh-cw"></use>
-            </svg>
-            Restart
-          </button>
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#square"></use>
-            </svg>
-            Stop
-          </button>
-          <a routerLink="/logs">
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#file-text"></use>
-            </svg>
-            View Logs
-          </a>
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#ellipsis-vertical"></use>
-          </svg>
-        </div>
-      </article>
-      <article class="inset">
-        <div class="row">
-          <svg aria-hidden="true" class="icon brand terminal">
-            <use href="ui/icons.svg#terminal"></use>
-          </svg>
-          <div>
-            <b>SSH</b>
-            <small>Secure shell (port 22)</small>
-          </div>
-          <app-status-badge class="green">● Running</app-status-badge>
-        </div>
-        <div class="row stats">
-          CPU　0.2%　 MEM　12.3 MB
-          <app-sparkline class="purple" curve="#cpu-line" />
-        </div>
-        <div class="row controls">
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#refresh-cw"></use>
-            </svg>
-            Restart
-          </button>
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#square"></use>
-            </svg>
-            Stop
-          </button>
-          <a routerLink="/logs">
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#file-text"></use>
-            </svg>
-            View Logs
-          </a>
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#ellipsis-vertical"></use>
-          </svg>
-        </div>
-      </article>
-      <article class="inset">
-        <div class="row">
-          <svg aria-hidden="true" class="icon brand nodedotjs">
-            <use href="ui/icons.svg#nodedotjs"></use>
-          </svg>
-          <div>
-            <b>Node API</b>
-            <small>Home API (port 3000)</small>
-          </div>
-          <app-status-badge class="green">● Running</app-status-badge>
-        </div>
-        <div class="row stats">
-          CPU　1.9%　 MEM　98.4 MB
-          <app-sparkline class="purple" curve="#cpu-line" />
-        </div>
-        <div class="row controls">
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#refresh-cw"></use>
-            </svg>
-            Restart
-          </button>
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#square"></use>
-            </svg>
-            Stop
-          </button>
-          <a routerLink="/logs">
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#file-text"></use>
-            </svg>
-            View Logs
-          </a>
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#ellipsis-vertical"></use>
-          </svg>
-        </div>
-      </article>
-      <article class="inset">
-        <div class="row">
-          <svg aria-hidden="true" class="icon brand docker">
-            <use href="ui/icons.svg#docker"></use>
-          </svg>
-          <div>
-            <b>Docker</b>
-            <small>Container runtime</small>
-          </div>
-          <app-status-badge class="green">● Running</app-status-badge>
-        </div>
-        <div class="row stats">
-          CPU　4.7%　 MEM　384.1 MB
-          <app-sparkline class="purple" curve="#cpu-line" />
-        </div>
-        <div class="row controls">
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#refresh-cw"></use>
-            </svg>
-            Restart
-          </button>
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#square"></use>
-            </svg>
-            Stop
-          </button>
-          <a routerLink="/logs">
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#file-text"></use>
-            </svg>
-            View Logs
-          </a>
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#ellipsis-vertical"></use>
-          </svg>
-        </div>
-      </article>
-      <article class="inset">
-        <div class="row">
-          <svg aria-hidden="true" class="icon brand postgresql">
-            <use href="ui/icons.svg#postgresql"></use>
-          </svg>
-          <div>
-            <b>PostgreSQL</b>
-            <small>Database (port 5432)</small>
-          </div>
-          <app-status-badge class="green">● Running</app-status-badge>
-        </div>
-        <div class="row stats">
-          CPU　2.3%　 MEM　172.9 MB
-          <app-sparkline class="purple" curve="#cpu-line" />
-        </div>
-        <div class="row controls">
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#refresh-cw"></use>
-            </svg>
-            Restart
-          </button>
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#square"></use>
-            </svg>
-            Stop
-          </button>
-          <a routerLink="/logs">
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#file-text"></use>
-            </svg>
-            View Logs
-          </a>
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#ellipsis-vertical"></use>
-          </svg>
-        </div>
-      </article>
-      <article class="inset">
-        <div class="row">
-          <svg aria-hidden="true" class="icon brand cloudflare">
-            <use href="ui/icons.svg#cloudflare"></use>
-          </svg>
-          <div>
-            <b>cloudflared</b>
-            <small>Cloudflare Tunnel</small>
-          </div>
-          <app-status-badge class="green">● Running</app-status-badge>
-        </div>
-        <div class="row stats">
-          CPU　0.6%　 MEM　51.3 MB
-          <app-sparkline class="purple" curve="#cpu-line" />
-        </div>
-        <div class="row controls">
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#refresh-cw"></use>
-            </svg>
-            Restart
-          </button>
-          <button disabled>
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#square"></use>
-            </svg>
-            Stop
-          </button>
-          <a routerLink="/logs">
-            <svg aria-hidden="true" class="icon">
-              <use href="ui/icons.svg#file-text"></use>
-            </svg>
-            View Logs
-          </a>
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#ellipsis-vertical"></use>
-          </svg>
-        </div>
-      </article>
-    </div>
-  </section>
-  <div class="grid halves">
-    <section class="panel">
-      <div class="row panel-title">
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#network"></use>
-        </svg>
-        <h2>Open Ports (8)</h2>
-        <div class="row tabs">
-          <button disabled>All</button>
-          <button disabled>TCP</button>
-          <button disabled>UDP</button>
-        </div>
-      </div>
-      <div class="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>PORT ↑</th>
-              <th>PROTOCOL</th>
-              <th>BIND ADDRESS</th>
-              <th>PROCESS</th>
-              <th>EXPOSURE</th>
-              <th>PURPOSE</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>22</td>
-              <td>TCP</td>
-              <td>0.0.0.0</td>
-              <td>sshd (3176)</td>
-              <td>
-                <app-status-badge class="purple">Restricted</app-status-badge>
-              </td>
-              <td>Secure Shell (admin access)</td>
-            </tr>
-            <tr>
-              <td>80</td>
-              <td>TCP</td>
-              <td>0.0.0.0</td>
-              <td>nginx (2468)</td>
-              <td>
-                <app-status-badge class="green">Public</app-status-badge>
-              </td>
-              <td>HTTP (web traffic, redirect)</td>
-            </tr>
-            <tr>
-              <td>443</td>
-              <td>TCP</td>
-              <td>0.0.0.0</td>
-              <td>nginx (2468)</td>
-              <td>
-                <app-status-badge class="green">Public</app-status-badge>
-              </td>
-              <td>HTTPS (secure web traffic)</td>
-            </tr>
-            <tr>
-              <td>3000</td>
-              <td>TCP</td>
-              <td>127.0.0.1</td>
-              <td>node (1024)</td>
-              <td>
-                <app-status-badge class="neutral">Local</app-status-badge>
-              </td>
-              <td>Node API (internal)</td>
-            </tr>
-            <tr>
-              <td>5432</td>
-              <td>TCP</td>
-              <td>127.0.0.1</td>
-              <td>postgres (2871)</td>
-              <td>
-                <app-status-badge class="neutral">Local</app-status-badge>
-              </td>
-              <td>Database (PostgreSQL)</td>
-            </tr>
-            <tr>
-              <td>7844</td>
-              <td>TCP</td>
-              <td>0.0.0.0</td>
-              <td>cloudflared (1598)</td>
-              <td>
-                <app-status-badge class="purple">Restricted</app-status-badge>
-              </td>
-              <td>Cloudflare Tunnel (QUIC)</td>
-            </tr>
-            <tr>
-              <td>2375</td>
-              <td>TCP</td>
-              <td>127.0.0.1</td>
-              <td>dockerd (928)</td>
-              <td>
-                <app-status-badge class="neutral">Local</app-status-badge>
-              </td>
-              <td>Docker API (local only)</td>
-            </tr>
-            <tr>
-              <td>53</td>
-              <td>UDP</td>
-              <td>0.0.0.0</td>
-              <td>systemd-resolved (1193)</td>
-              <td>
-                <app-status-badge class="purple">Restricted</app-status-badge>
-              </td>
-              <td>DNS (system resolver)</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-    <section id="firewall" class="panel rules">
-      <div class="row panel-title">
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#shield"></use>
-        </svg>
-        <h2>UFW Firewall Rules</h2>
-        <app-status-badge class="green">● Active (enabled)</app-status-badge>
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#ellipsis-vertical"></use>
-        </svg>
-      </div>
-      <div class="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th># ↑</th>
-              <th>ACTION</th>
-              <th>SOURCE</th>
-              <th>DESTINATION</th>
-              <th>PORT(S)</th>
-              <th>COMMENT</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>1</td>
-              <td>
-                <app-status-badge class="green">ALLOW</app-status-badge>
-              </td>
-              <td>192.168.1.0/24</td>
-              <td>Any</td>
-              <td>22</td>
-              <td>SSH (LAN only)</td>
-            </tr>
-            <tr>
-              <td>2</td>
-              <td>
-                <app-status-badge class="green">ALLOW</app-status-badge>
-              </td>
-              <td>Any</td>
-              <td>Any</td>
-              <td>80, 443</td>
-              <td>HTTP/HTTPS (public)</td>
-            </tr>
-            <tr>
-              <td>3</td>
-              <td>
-                <app-status-badge class="green">ALLOW</app-status-badge>
-              </td>
-              <td>Any</td>
-              <td>Any</td>
-              <td>7844</td>
-              <td>Cloudflare Tunnel</td>
-            </tr>
-            <tr>
-              <td>4</td>
-              <td>
-                <app-status-badge class="red">DENY</app-status-badge>
-              </td>
-              <td>Any</td>
-              <td>Any</td>
-              <td>2375</td>
-              <td>Docker API (blocked)</td>
-            </tr>
-            <tr>
-              <td>5</td>
-              <td>
-                <app-status-badge class="green">ALLOW</app-status-badge>
-              </td>
-              <td>127.0.0.1/32</td>
-              <td>Any</td>
-              <td>3000, 5432</td>
-              <td>Local apps</td>
-            </tr>
-            <tr>
-              <td>6</td>
-              <td>
-                <app-status-badge class="red">DENY</app-status-badge>
-              </td>
-              <td>Any</td>
-              <td>Any</td>
-              <td>Any</td>
-              <td>Default deny (incoming)</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="row rule-note">
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#info"></use>
-        </svg>
-        UFW Status: active　 |　Default: deny (incoming), allow (outgoing)
-        <button disabled>
-          <svg aria-hidden="true" class="icon">
-            <use href="ui/icons.svg#square-pen"></use>
-          </svg>
-          Edit Rules
+  @if (state.sample()?.data) {
+    <div class="summary-strip" role="group" aria-label="Filter by service state">
+      @for (card of cards(); track card.label) {
+        <button
+          class="inset"
+          [attr.aria-pressed]="filter() === card.label"
+          (click)="filter.set(card.label)"
+        >
+          <small>{{ card.label }}</small><strong>{{ card.count }}</strong>
         </button>
-      </div>
-    </section>
-  </div>
-  <div class="grid security">
+      }
+    </div>
     <section class="panel">
       <div class="row panel-title">
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#triangle-alert"></use>
-        </svg>
-        <h2>Security Alerts (3)</h2>
-        <span class="purple end">View All →</span>
+        <h2>Loaded units</h2>
+        <small class="end" role="status">Showing {{ rows().length }} of {{ units().length }}</small>
       </div>
-      <div class="row list-item">
-        <i class="red"></i>
-        <div>
-          <b>Public SSH access detected</b>
-          <small>Port 22 is accessible from the internet. Restrict access to trusted IPs.</small>
-        </div>
-        <small class="end">12m ago</small>
+      <div class="row table-tools chart-controls">
+        <input
+          type="search"
+          class="monitor-search"
+          #search
+          placeholder="Search name or description"
+          aria-label="Search services"
+          [value]="query()"
+          (input)="query.set(search.value)"
+        />
+        <label
+          >Scope
+          <select #scopeField [value]="scope()" (change)="scope.set(scopeField.value)">
+            <option value="all">All scopes</option>
+            <option value="system">System</option>
+            <option value="user">Current user</option>
+          </select></label
+        >
+        @if (query() || filter() !== 'All' || scope() !== 'all') {
+          <button (click)="reset(); search.focus()">Clear filters</button>
+        }
       </div>
-      <div class="row list-item">
-        <i class="amber"></i>
-        <div>
-          <b>Docker API port blocked (good)</b>
-          <small>Port 2375 is denied by UFW. Keep it blocked to prevent remote access.</small>
-        </div>
-        <small class="end">3h ago</small>
-      </div>
-      <div class="row list-item">
-        <i class="amber"></i>
-        <div>
-          <b>Update available for OpenSSL</b>
-          <small>Security update available for OpenSSL. Run apt update & upgrade.</small>
-        </div>
-        <small class="end">6h ago</small>
-      </div>
+      <p class="hint">
+        Running requires both active and running states. It does not confirm service health or an
+        open port.
+      </p>
+      @for (unit of rows(); track key(unit)) {
+        @let selected = opened();
+        @let expanded = !!selected && key(selected) === key(unit);
+        <article class="list-item">
+          <div class="unit">
+            <div>
+              <b>{{ unit.name }}</b><small>{{ unit.description }}</small>
+            </div>
+            <small>{{ unit.scope }}</small>
+            <span [class.green]="running(unit)" [class.red]="unit.activeState === 'failed'"
+              >{{ unit.activeState }} · {{ unit.subState }}</span
+            >
+            @if (valid(unit.name)) {
+              <button
+                [attr.aria-expanded]="expanded"
+                [attr.aria-label]="
+                  (expanded ? 'Close ' : 'Details for ') + unit.scope + ' ' + unit.name
+                "
+                (click)="opened.set(expanded ? null : unit)"
+              >
+                {{ expanded ? 'Close' : 'Details' }}
+              </button>
+            } @else {
+              <small>Details unavailable</small>
+            }
+          </div>
+          @if (expanded && selected) {
+            <app-unit-detail [unit]="selected" />
+          }
+        </article>
+      } @empty {
+        <p>{{ units().length ? 'No matching services' : 'No loaded services reported' }}</p>
+      }
     </section>
-    <section class="panel">
-      <div class="row panel-title">
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#lightbulb"></use>
-        </svg>
-        <h2>Recommendations</h2>
-      </div>
-      <div class="row recommend">
-        <svg aria-hidden="true" class="icon green">
-          <use href="ui/icons.svg#circle-check"></use>
-        </svg>
-        Keep SSH restricted to private networks (e.g. 192.168.1.0/24).
-      </div>
-      <div class="row recommend">
-        <svg aria-hidden="true" class="icon green">
-          <use href="ui/icons.svg#circle-check"></use>
-        </svg>
-        Ensure only required ports are exposed publicly.
-      </div>
-      <div class="row recommend">
-        <svg aria-hidden="true" class="icon green">
-          <use href="ui/icons.svg#circle-check"></use>
-        </svg>
-        Keep system and container images updated.
-      </div>
-      <div class="row recommend">
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#circle"></use>
-        </svg>
-        Enable fail2ban to mitigate brute-force attacks.
-      </div>
-    </section>
-    <app-quick-actions>
-      <button disabled>
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#shield"></use>
-        </svg>
-        UFW Status
-      </button>
-      <button disabled>
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#plus"></use>
-        </svg>
-        Add Rule
-      </button>
-      <button disabled>
-        <svg aria-hidden="true" class="icon">
-          <use href="ui/icons.svg#refresh-cw"></use>
-        </svg>
-        Reload UFW
-      </button>
-    </app-quick-actions>
-  </div>
+  }
 </div>

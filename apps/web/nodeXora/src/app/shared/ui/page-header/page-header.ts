@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 
 @Component({
   selector: 'app-page-header',
@@ -9,5 +9,7 @@ import { Component, input } from '@angular/core';
 export class PageHeader {
   readonly heading = input.required<string>();
   readonly description = input.required<string>();
-  readonly refreshLabel = input('Auto-refresh (5s)');
+  readonly minutes = input<number>();
+  readonly rangeChange = output<number>();
+  readonly ranges = [1, 5, 15];
 }

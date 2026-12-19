@@ -1,9 +1,6 @@
 .process-panel {
   padding-bottom: 0.85em;
-  .tabs {
-    background: transparent;
-    border: 0;
-  }
+
   .panel-title {
     min-height: 3.5em;
   }
@@ -15,4 +12,8 @@
   .processes {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.processes.browse {
+  grid-template-columns: minmax(0, 1fr);
 }

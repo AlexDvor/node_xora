@@ -1,37 +1,38 @@
 import type { Resources, Sample } from './resources';
 import type { Host } from './system-api';
 
-type Guard<T> = (value: unknown) => value is T;
+export type Guard<T> = (value: unknown) => value is T;
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
-function shape<T extends object>(fields: { [P in keyof T]-?: Guard<T[P]> }): Guard<T> {
+export function shape<T extends object>(fields: { [P in keyof T]-?: Guard<T[P]> }): Guard<T> {
   return (value): value is T => {
     if (!isRecord(value)) return false;
     for (const key in fields) if (!fields[key](value[key])) return false;
     return true;
   };
 }
-const text: Guard<string> = (v): v is string => typeof v === 'string';
-const flag: Guard<boolean> = (v): v is boolean => typeof v === 'boolean';
-const count: Guard<number> = (v): v is number =>
+export const text: Guard<string> = (v): v is string => typeof v === 'string';
+export const flag: Guard<boolean> = (v): v is boolean => typeof v === 'boolean';
+export const count: Guard<number> = (v): v is number =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
-const positive: Guard<number> = (v): v is number =>
+export const positive: Guard<number> = (v): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0;
-const timestamp: Guard<string> = (v): v is string => text(v) && Number.isFinite(Date.parse(v));
-function oneOf<const T extends string[]>(...values: T): Guard<T[number]> {
+export const timestamp: Guard<string> = (v): v is string =>
+  text(v) && Number.isFinite(Date.parse(v));
+export function oneOf<const T extends string[]>(...values: T): Guard<T[number]> {
   return (v): v is T[number] => text(v) && values.includes(v);
 }
-function nullable<T>(guard: Guard<T>): Guard<T | null> {
+export function nullable<T>(guard: Guard<T>): Guard<T | null> {
   return (v): v is T | null => v === null || guard(v);
 }
 function optional<T>(guard: Guard<T>): Guard<T | undefined> {
   return (v): v is T | undefined => v === undefined || guard(v);
 }
-function list<T>(guard: Guard<T>): Guard<T[]> {
+export function list<T>(guard: Guard<T>): Guard<T[]> {
   return (v): v is T[] => Array.isArray(v) && v.every(guard);
 }
-const source = oneOf('linux', 'mock');
+export const source = oneOf('linux', 'mock');
 export const isHealth = shape<{ status: 'ok' }>({ status: oneOf('ok') });
 export const isHost = shape<Host>({
   hostname: text,
@@ -108,10 +109,13 @@ const metadata = shape<Omit<Sample<unknown>, 'data'>>({
   reason: nullable(text),
 });
 export function sampleGuard<K extends keyof Resources>(topic: K): Guard<Sample<Resources[K]>> {
-  return (v): v is Sample<Resources[K]> => {
+  return section<Resources[K]>(checks[topic]);
+}
+export function section<T>(guard: Guard<T>): Guard<Sample<T>> {
+  return (v): v is Sample<T> => {
     if (!metadata(v) || !('data' in v)) return false;
     if (v.data === null) return v.quality !== 'ok';
-    return checks[topic](v.data);
+    return guard(v.data);
   };
 }
 export function decodeEnvelope<T>(value: unknown, guard: Guard<T>): T {

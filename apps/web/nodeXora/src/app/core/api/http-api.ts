@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { decodeEnvelope } from './decoders';
@@ -26,9 +26,9 @@ export function readFailure(error: unknown): string {
 @Injectable({ providedIn: 'root' })
 export class HttpApi {
   private readonly http = inject(HttpClient);
-  get<T>(path: string, guard: (value: unknown) => value is T) {
+  get<T>(path: string, guard: (value: unknown) => value is T, params?: HttpParams) {
     return this.http
-      .get<unknown>(environment.apiBaseUrl + path, { timeout: environment.httpTimeoutMs })
+      .get<unknown>(environment.apiBaseUrl + path, { params, timeout: environment.httpTimeoutMs })
       .pipe(map((response) => decodeEnvelope(response, guard)));
   }
 }

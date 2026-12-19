@@ -4,29 +4,16 @@ import { readFailure } from './http-api';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../../environments/environment';
 import { ServerState } from './server-state';
-import { resourceState } from './resource-state';
+import { resourceState, shouldReplace } from './resource-state';
 import { Preferences } from '../settings/preferences';
 import { MonitorStream } from '../realtime/monitor-stream';
 
-class Socket {
-  static current: Socket;
-  readyState = 0;
-  sent: { type: string; topic: string; requestId: string; intervalSeconds?: number }[] = [];
-  onopen = () => {};
-  onmessage = (_event: { data: string }) => {};
-  close = vi.fn();
-  constructor() {
-    Socket.current = this;
-  }
-  send(raw: string) {
-    this.sent.push(JSON.parse(raw));
-  }
-  receive(body: object) {
-    this.onmessage({ data: JSON.stringify({ protocolVersion: 1, ...body }) });
-  }
-  onclose = () => {};
-}
-
+import { Socket } from './socket.fixture.spec-helper';
+import {
+  createEnvironmentInjector,
+  EnvironmentInjector,
+  runInInjectionContext,
+} from '@angular/core';
 describe('Monitoring integration', () => {
   let http: HttpTestingController;
   const base = environment.apiBaseUrl;
@@ -179,6 +166,178 @@ describe('Monitoring integration', () => {
     state.refresh();
     http.expectOne(url).flush({ data: initial });
     expect(state.failed()).toBeNull();
+  });
+
+  const reading = {
+    streamId: 'alpha',
+    sequence: 8,
+    quality: 'ok' as const,
+    reason: null,
+    lastSuccessAt: null,
+    collectedAt: new Date().toISOString(),
+    source: 'mock' as const,
+    data: { routes: [] },
+  };
+
+  it('shares the GET and snapshot with late consumers and cancels pending work on final exit', () => {
+    const parent = TestBed.inject(EnvironmentInjector);
+    const open = () => {
+      const owner = createEnvironmentInjector([], parent);
+      const state = runInInjectionContext(owner, () => resourceState('routing.routes'));
+      return { state, owner };
+    };
+    const a = open();
+    const url = base + '/routing/routes';
+    const initial = http.expectOne(url);
+    const socket = Socket.current;
+    socket.readyState = 1;
+    socket.onopen();
+    const ack = { ...socket.sent[0], streamId: 'alpha', subscriptionId: 'a' };
+    socket.receive({ ...ack, type: 'subscribed' });
+    socket.receive({
+      ...ack,
+      type: 'snapshot',
+      data: reading,
+      sequence: 8,
+      collectedAt: reading.collectedAt,
+    });
+    const b = open();
+    http.expectNone(url);
+    expect(socket.sent).toHaveLength(1);
+    expect(b.state.sample()).toEqual(reading);
+    initial.flush(null, { status: 503, statusText: 'Unavailable' });
+    expect(b.state.failed()).toBeNull();
+    a.owner.destroy();
+    expect(socket.close).not.toHaveBeenCalled();
+    b.state.refresh();
+    const pending = http.expectOne(url);
+    b.owner.destroy();
+    expect(pending.cancelled).toBe(true);
+    expect(socket.close).toHaveBeenCalledOnce();
+    expect(socket.sent.at(-1)?.type).toBe('unsubscribe');
+    const c = open();
+    expect(c.state.sample()).toBeNull();
+    http.expectOne(url).flush({ data: reading });
+    c.owner.destroy();
+  });
+
+  it('rejects obsolete refreshes and frames across a new acknowledgement', () => {
+    const state = TestBed.runInInjectionContext(() => resourceState('routing.routes'));
+    const url = base + '/routing/routes';
+    http.expectOne(url).flush({ data: reading });
+    const socket = Socket.current;
+    socket.readyState = 1;
+    socket.onopen();
+    const old = { ...socket.sent[0], streamId: 'alpha', subscriptionId: 'a' };
+    socket.receive({ ...old, type: 'subscribed' });
+    state.refresh();
+    const pending = http.expectOne(url);
+    state.refresh();
+    expect(pending.cancelled).toBe(true);
+    http.expectOne(url).flush({ data: { ...reading, sequence: 1 } });
+    expect(state.sample()).toEqual(reading);
+    TestBed.inject(Preferences).set(2);
+    TestBed.tick();
+    const ack = { ...socket.sent[1], subscriptionId: 'b', streamId: 'beta' };
+    socket.receive({ ...ack, type: 'subscribed' });
+    state.refresh();
+    http.expectOne(url).flush({ data: reading });
+    socket.receive({
+      ...old,
+      type: 'update',
+      requestId: null,
+      sequence: 8,
+      collectedAt: reading.collectedAt,
+      data: reading,
+    });
+    expect(state.sample()).toBeNull();
+    const next = { ...reading, streamId: 'beta', sequence: 1 };
+    socket.receive({
+      ...ack,
+      type: 'snapshot',
+      data: next,
+      sequence: 1,
+      collectedAt: next.collectedAt,
+    });
+    state.refresh();
+    const late = http.expectOne(url);
+    socket.receive({
+      ...ack,
+      type: 'update',
+      requestId: null,
+      sequence: 1,
+      collectedAt: next.collectedAt,
+      data: { ...next, reason: 'changed' },
+    });
+    late.flush({ data: next });
+    expect(state.sample()?.reason).toBe('changed');
+  });
+
+  it('compares section revisions independently at an unchanged global sequence', () => {
+    const before = { streamId: 'alpha', sequence: 10, sections: { cpu: reading, memory: reading } };
+    const after = {
+      ...before,
+      sections: { cpu: { ...reading, quality: 'stale' as const }, memory: reading },
+    };
+    expect(shouldReplace(before, after)).toBe(true);
+    expect(shouldReplace(before, { ...before })).toBe(false);
+    expect(
+      shouldReplace(before, {
+        ...before,
+        sections: { ...before.sections, memory: { ...reading, sequence: 9 } },
+      }),
+    ).toBe(true);
+  });
+
+  it('routes journal recovery separately from subscription errors and slow transport', () => {
+    const stream = TestBed.inject(MonitorStream);
+    const recover = vi.fn();
+    const recovery = stream.logRecovery.subscribe(recover);
+    const state = TestBed.runInInjectionContext(() => resourceState('routing.routes'));
+    http.expectOne(base + '/routing/routes').flush({ data: reading });
+    const socket = Socket.current;
+    socket.readyState = 1;
+    socket.onopen();
+    for (const reason of ['LOAD_RECENT_LOGS_VIA_REST', 'JOURNAL_GAP']) {
+      socket.receive({ type: 'resync_required', topic: 'logs', streamId: 'alpha', reason });
+      expect(recover).toHaveBeenCalledWith({ reason, streamId: 'alpha' });
+    }
+    expect(state.failed()).toBeNull();
+    socket.receive({ type: 'error', code: 'INVALID_MESSAGE' });
+    expect(state.failed()).toContain('protocol error');
+    expect(socket.close).not.toHaveBeenCalled();
+    expect(state.sample()).toEqual(reading);
+    socket.receive({ type: 'resync_required', reason: 'SLOW_CLIENT', streamId: 'alpha' });
+    expect(socket.close).toHaveBeenCalledOnce();
+    expect(state.status()).toBe('offline');
+    recovery.unsubscribe();
+  });
+
+  it('isolates a topic error while other subscriptions keep receiving data', () => {
+    const routes = TestBed.runInInjectionContext(() => resourceState('routing.routes'));
+    const disks = TestBed.runInInjectionContext(() => resourceState('system.disks'));
+    http.expectOne(base + '/routing/routes').flush({ data: reading });
+    http
+      .expectOne(base + '/system/disks')
+      .flush({ data: { ...reading, quality: 'unavailable', data: null } });
+    const socket = Socket.current;
+    socket.readyState = 1;
+    socket.onopen();
+    expect(socket.sent).toHaveLength(2);
+    socket.receive({ type: 'error', topic: 'system.disks', code: 'SERIALIZATION_FAILED' });
+    expect(disks.failed()).toContain('protocol error');
+    const ack = { ...socket.sent[0], streamId: 'alpha', subscriptionId: 'a' };
+    socket.receive({ ...ack, type: 'subscribed' });
+    socket.receive({
+      ...ack,
+      type: 'snapshot',
+      data: { ...reading, sequence: 9 },
+      sequence: 9,
+      collectedAt: reading.collectedAt,
+    });
+    expect(routes.sample()?.sequence).toBe(9);
+    expect(routes.failed()).toBeNull();
+    expect(socket.close).not.toHaveBeenCalled();
   });
 
   it('shares one subscription and releases it after the last consumer', () => {

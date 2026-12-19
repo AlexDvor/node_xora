@@ -1,52 +1,25 @@
 <div class="row panel-title">
-  <svg aria-hidden="true" class="icon">
-    <use href="ui/icons.svg#layers"></use>
-  </svg>
-  <h2>Active Services</h2>
-  <app-status-badge class="green">3 running</app-status-badge>
+  <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#activity" /></svg>
+  <h2>Running services</h2>
+  <b class="end">{{ services().data?.runningCount ?? '—' }}</b>
 </div>
-<div class="row list-item">
-  <svg aria-hidden="true" class="icon brand nginx">
-    <use href="ui/icons.svg#nginx"></use>
-  </svg>
-  <div>
-    <b>Nginx</b>
-    <small>Web server (port 80, 443)</small>
-  </div>
-  <span class="end">
-    <span class="green">● Running</span>
-  </span>
-  <svg aria-hidden="true" class="icon">
-    <use href="ui/icons.svg#ellipsis-vertical"></use>
-  </svg>
-</div>
-<div class="row list-item">
-  <svg aria-hidden="true" class="icon brand terminal">
-    <use href="ui/icons.svg#terminal"></use>
-  </svg>
-  <div>
-    <b>SSH</b>
-    <small>Secure shell (port 22)</small>
-  </div>
-  <span class="end">
-    <span class="green">● Running</span>
-  </span>
-  <svg aria-hidden="true" class="icon">
-    <use href="ui/icons.svg#ellipsis-vertical"></use>
-  </svg>
-</div>
-<div class="row list-item">
-  <svg aria-hidden="true" class="icon brand nodedotjs">
-    <use href="ui/icons.svg#nodedotjs"></use>
-  </svg>
-  <div>
-    <b>Node API</b>
-    <small>Home API (port 3000)</small>
-  </div>
-  <span class="end">
-    <span class="green">● Running</span>
-  </span>
-  <svg aria-hidden="true" class="icon">
-    <use href="ui/icons.svg#ellipsis-vertical"></use>
-  </svg>
-</div>
+@if (quality(services()); as label) {
+  <p class="amber">{{ label }}</p>
+}
+@if (services().data; as d) {
+  @for (unit of running(); track unit.scope + unit.name) {
+    <div class="row list-item">
+      <b>{{ unit.name }}</b><small class="end">{{ unit.scope }}</small>
+    </div>
+  } @empty {
+    <p>No running services reported</p>
+  }
+  @if (d.runningCount) {
+    <small
+      >Showing {{ running()?.length }} of {{ d.runningCount }} running ·
+      {{ d.units.length }} loaded</small
+    >
+  }
+}
+
+<a routerLink="/services">View services →</a>

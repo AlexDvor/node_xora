@@ -39,20 +39,28 @@
         : status() === 'offline'
           ? 'Reconnecting…'
           : status() === 'connected'
-            ? 'Live updates'
+            ? failed()
+              ? 'Update failed'
+              : 'Live updates'
             : 'Connecting…'
     }}</span
   >
-  @if (sample(); as s) {
+  @if (sample() || overview(); as s) {
     <small
       >Last reading {{ (s.collectedAt | date: 'medium') || 'unavailable' }} ·
       {{ s.source === 'mock' ? 'Demo data' : 'Linux' }}</small
     >
-    @if (s.quality !== 'ok') {
-      <small class="amber" [title]="s.reason ?? ''">{{ qualityLabels[s.quality] }}</small>
+    @if (sample(); as reading) {
+      @if (reading.quality !== 'ok') {
+        <small class="amber" [title]="reading.reason ?? ''">{{
+          qualityLabels[reading.quality]
+        }}</small>
+      }
     }
   }
-  <small id="interval-scope" class="end">Shared by Routes, Firewall and Storage</small>
+  <small id="interval-scope" class="end"
+    >Shared by Dashboard, Routes, Firewall, Storage and Services</small
+  >
 </div>
 @if (!seconds()) {
   <p>Refresh now takes one reading. Resume or choose an interval to restart automatic updates.</p>
@@ -63,12 +71,12 @@
 @if (failed()) {
   <p role="alert" class="amber">
     Refresh failed. {{ failed() }}
-    @if (sample()) {
+    @if (sample() || overview()) {
       Showing the last valid reading.
     }
   </p>
-} @else if (!sample()) {
+} @else if (!overview() && !sample()) {
   <p role="status">Loading the latest reading…</p>
-} @else if (!sample()?.data) {
+} @else if (!overview() && !sample()?.data) {
   <p>No measurement available.</p>
 }

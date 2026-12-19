@@ -36,7 +36,7 @@
         >
       </div>
       <div class="gateway-list">
-        @for (link of paths(); track link) {
+        @for (link of paths(); track link.key) {
           <div class="gateway-path">
             <b>{{ link.device }}</b><span aria-hidden="true"></span
             ><b class="purple">{{ link.gateway }}</b
@@ -94,12 +94,12 @@
             </tr>
           </thead>
           <tbody>
-            @for (r of rows(); track $index) {
+            @for (r of rows(); track r.rowKey) {
               <tr>
                 <td class="purple">{{ r.family }}</td>
                 <td>{{ r.destination }}</td>
                 <td>
-                  @for (h of r.multipath; track $index) {
+                  @for (h of r.multipath; track h.rowKey) {
                     <div>
                       {{ h.gateway ?? '—' }} · {{ h.interface ?? '—' }} · weight
                       {{ h.weight ?? '—' }}

@@ -20,7 +20,8 @@ export class ResourceHeader {
   };
   readonly titleText = input.required<string>();
   readonly description = input.required<string>();
-  readonly sample = input.required<Sample<unknown> | null>();
+  readonly sample = input<Sample<unknown> | null>(null);
+  readonly overview = input<{ source: string; collectedAt: string | null } | null>(null);
   readonly failed = input.required<string | null>();
   readonly seconds = input.required<number>();
   readonly status = input.required<string>();

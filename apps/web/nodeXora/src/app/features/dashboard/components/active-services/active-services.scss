@@ -1,3 +1,11 @@
-.list-item {
-  min-height: 3.6em;
+.list-item b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+a {
+  display: block;
+  color: var(--color-text-primary);
+  margin: 0.8em 0;
+  text-decoration: underline;
 }

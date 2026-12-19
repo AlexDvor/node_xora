@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { routes } from './app.routes';
 import { MonitorStream } from './core/realtime/monitor-stream';
+import { Socket } from './core/api/socket.fixture.spec-helper';
 import { App } from './app';
 
 describe('App', () => {
@@ -13,6 +14,55 @@ describe('App', () => {
       imports: [App],
       providers: [provideRouter(routes), provideHttpClientTesting()],
     }).compileComponents();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it('releases Storage on exit and subscribes using the interval selected in Settings', async () => {
+    vi.stubGlobal('WebSocket', Socket);
+    TestBed.inject(Preferences).reset();
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    const base = environment.apiBaseUrl;
+    fixture.detectChanges();
+    http.expectOne(base + '/health').flush({ data: { status: 'ok' } });
+    http.expectOne(base + '/system/info').flush(null, { status: 503, statusText: 'Unavailable' });
+    const storage = async () => {
+      await router.navigateByUrl('/storage');
+      fixture.detectChanges();
+      const request = http.expectOne(base + '/system/disks');
+      const socket = Socket.current;
+      socket.readyState = 1;
+      socket.onopen();
+      return { socket, request };
+    };
+    const first = await storage();
+    expect(first.socket.sent[0].intervalSeconds).toBe(5);
+    await router.navigateByUrl('/settings');
+    fixture.detectChanges();
+    expect(first.request.cancelled).toBe(true);
+    expect(first.socket.close).toHaveBeenCalledOnce();
+    expect(TestBed.inject(MonitorStream).status()).toBe('idle');
+    const root: HTMLElement = fixture.nativeElement;
+    const buttons = root.querySelectorAll<HTMLButtonElement>(
+      '[aria-label="Refresh interval"] button',
+    );
+    Array.from(buttons)
+      .find((b) => b.textContent.trim() === '2 s')!
+      .click();
+    fixture.detectChanges();
+    expect(Socket.current).toBe(first.socket);
+    const second = await storage();
+    expect(second.socket).not.toBe(first.socket);
+    expect(second.socket.sent.map((m) => m.intervalSeconds)).toEqual([2]);
+    fixture.destroy();
+    expect(second.request.cancelled).toBe(true);
+    expect(second.socket.close).toHaveBeenCalledOnce();
+    http.verify();
   });
 
   it('renders the four new routes with live delivery paused', async () => {
