@@ -210,6 +210,8 @@ Controllers and API routes must not directly execute Linux commands.
 
 # 5. Repository Structure and Documentation Ownership
 
+The [UI specification](UI_SPEC.md) owns the eight screen layouts, navigation and interaction rules. The [integration review](UI_INTEGRATION.md) maps controls to existing data sources and records proposed extensions. Administrative controls in the mockups remain subject to §15.
+
 The current source repository is organized as follows (generated files omitted):
 
 ```text
