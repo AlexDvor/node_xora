@@ -1,5 +1,12 @@
+#dashboard {
+  gap: min(1em, var(--gap));
+}
+.processes-area,
+app-metric-history {
+  scroll-margin-top: 8rem;
+}
 .overview {
-  grid-template-columns: 1.1fr 1fr 1.08fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 @media (max-width: 1450px) {
   .overview {

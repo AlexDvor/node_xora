@@ -1,19 +1,66 @@
-.process-panel {
-  padding-bottom: 0.85em;
-
-  .panel-title {
-    min-height: 3.5em;
-  }
+.panel-title {
+  min-height: 3.55em;
 }
 .processes {
   grid-template-columns: 23% minmax(0, 1fr);
+  min-height: 14em;
+  --table-height: 13.9em;
+}
+.gauges {
+  border-right: 1px solid var(--color-line);
+  padding-right: var(--gap);
+}
+.memory {
+  border-top: 1px solid var(--color-line);
+  margin-top: 0.85em;
+  padding-top: 0.85em;
+  display: grid;
+  gap: 0.45em;
+}
+.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.expanded {
+  min-height: 65vh;
+}
+.tools button {
+  padding: 0.35em 0.65em;
+}
+.tools [aria-pressed='true'] {
+  background: var(--active);
+  border-color: var(--color-accent);
+}
+.scroll {
+  max-height: var(--table-height, 16em);
+}
+.tabs {
+  max-width: 100%;
+}
+@media (min-width: 851px) {
+  .expanded .processes {
+    --table-height: 50vh;
+  }
 }
 @media (max-width: 850px) {
   .processes {
     grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .gauges {
+    border: 0;
+    padding: 0;
+  }
+  .tabs {
+    order: 3;
+    flex-basis: 100%;
   }
 }
-
-.processes.browse {
-  grid-template-columns: minmax(0, 1fr);
+@media (max-width: 480px) {
+  .tabs button {
+    padding: 0.6em 0.55em;
+    flex: 1;
+  }
+  .tools {
+    gap: 0.4em;
+  }
 }

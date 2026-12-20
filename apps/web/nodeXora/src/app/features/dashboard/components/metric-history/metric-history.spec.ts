@@ -37,6 +37,7 @@ it('cancels the old range, keeps incoming readings and never loops after a 400',
     fixture.detectChanges();
   };
   fixture.componentRef.setInput('seconds', 5);
+  fixture.componentRef.setInput('name', 'cpu');
   update('a', 1);
   const first = request();
   panel.minutes.set(15);

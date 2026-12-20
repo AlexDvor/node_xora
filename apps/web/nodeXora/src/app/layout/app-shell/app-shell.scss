@@ -2,6 +2,7 @@
   display: block;
   color-scheme: dark;
   --rail: var(--sidebar);
+  --shell-surface: linear-gradient(120deg, #151928, #0d111e);
 }
 main {
   padding: calc(var(--header) + 1.25em) 1.5em 1.5em clamp(16px, 1.6vw, 32px);
@@ -9,7 +10,6 @@ main {
 }
 @mixin compact {
   --rail: 70px;
-  --wordmark-size: 0;
   --wordmark-padding: 0;
   --nav-visibility: none;
   --nav-padding: 0;
@@ -24,8 +24,17 @@ main {
   }
 }
 @media (max-width: 720px) {
+  :host {
+    --rail: 46px;
+    --header: 52px;
+  }
   main {
     margin: 0;
     padding: 116px 12px 20px;
+  }
+}
+@media (min-width: 1101px) and (prefers-reduced-motion: no-preference) {
+  main {
+    transition: margin-left var(--control-motion);
   }
 }

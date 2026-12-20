@@ -19,6 +19,7 @@ function valid(value: number) {
 @Injectable({ providedIn: 'root' })
 export class Preferences {
   readonly persistent = signal(true);
+  readonly recovered = signal(false);
   private readonly value = signal(this.read());
   readonly seconds = this.value.asReadonly();
 
@@ -33,19 +34,38 @@ export class Preferences {
     this.set(5);
   }
   private readDisplay(): Display {
+    let stored: string | null;
     try {
-      const raw = JSON.parse(localStorage.getItem(displayKey) ?? 'null');
-      if (raw)
-        return {
-          accent: accents.find((a) => a === raw.accent) ?? defaults.accent,
-          compact: raw.compact === true,
-          lastInterval: intervals.find((value) => value === raw.lastInterval) ?? 5,
-          disconnect: raw.disconnect !== false,
-          recovery: raw.recovery !== false,
-        };
+      stored = localStorage.getItem(displayKey);
     } catch {
       this.persistent.set(false);
+      return defaults;
     }
+    if (stored === null) return defaults;
+    try {
+      const raw: unknown = JSON.parse(stored);
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        const values = raw as Record<string, unknown>;
+        const display = {
+          accent: accents.find((a) => a === values['accent']) ?? defaults.accent,
+          compact: values['compact'] === true,
+          lastInterval:
+            intervals.find((n) => n === values['lastInterval']) ?? defaults.lastInterval,
+          disconnect: values['disconnect'] !== false,
+          recovery: values['recovery'] !== false,
+        };
+        if (
+          Object.entries(display).some(
+            ([field, value]) => field in values && values[field] !== value,
+          )
+        )
+          this.recovered.set(true);
+        return display;
+      }
+    } catch {
+      // Bad JSON does not mean that browser storage is disabled.
+    }
+    this.recovered.set(true);
     return defaults;
   }
   toggleUpdates() {
@@ -65,6 +85,7 @@ export class Preferences {
       localStorage.setItem(key, String(this.seconds()));
       localStorage.setItem(displayKey, JSON.stringify(this.display()));
       this.persistent.set(true);
+      this.recovered.set(false);
     } catch {
       this.persistent.set(false);
     }
@@ -72,7 +93,11 @@ export class Preferences {
   private read() {
     try {
       const raw = localStorage.getItem(key);
-      if (raw?.trim() && valid(Number(raw))) return Number(raw);
+      if (raw !== null) {
+        const seconds = Number(raw);
+        if (String(seconds) === raw && valid(seconds)) return seconds;
+        this.recovered.set(true);
+      }
     } catch {
       this.persistent.set(false);
     }

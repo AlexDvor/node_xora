@@ -1,19 +1,28 @@
 <div class="row panel-title">
-  <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#arrow-down-up" /></svg>
+  <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#wifi" /></svg>
   <h2>Network</h2>
 </div>
 @if (quality(network()); as label) {
   <p class="amber">{{ label }}</p>
 }
-@if (network().data; as d) {
-  <div class="row inset">
-    <div>
-      <small>↓ Receive</small><strong>{{ rate(d.rxBytesPerSecond) }}</strong>
-    </div>
-    <div>
-      <small>↑ Send</small><strong>{{ rate(d.txBytesPerSecond) }}</strong>
-    </div>
+@if (network().data; as data) {
+  <div class="inset">
+    <small>Current IP address</small>
+    @if (data.currentAddress; as address) {
+      <div class="row">
+        <strong>{{ address.address }}</strong>
+        <button class="end" aria-label="Copy LAN address" (click)="copy(address.address)">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#copy" /></svg>
+        </button>
+      </div>
+      <small>{{ name() }} · {{ address.family }}</small>
+      @if (result()?.address === address.address) {
+        <small role="status">{{ result()?.message }}</small>
+      }
+    } @else {
+      <p>{{ data.addressReason || 'No address reported' }}</p>
+    }
   </div>
-  <p [title]="d.addressReason ?? ''">{{ d.currentAddress?.address ?? 'No address reported' }}</p>
-  <small>{{ d.includedInterfaceIds.length }} interfaces included</small>
+  <p>{{ data.includedInterfaceIds.length }} interfaces included</p>
 }
+<a routerLink="/network">Open Network →</a>

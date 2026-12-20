@@ -1,0 +1,14 @@
+@media (min-width: 1101px) {
+  :host(.dashboard-header),
+  :host(.compact-header) {
+    .monitor-line {
+      margin: 0;
+    }
+    .monitor-line p {
+      display: none;
+    }
+    .data-line {
+      padding: 0;
+    }
+  }
+}

@@ -4,7 +4,7 @@
       <h1>Settings</h1>
       <p>Changes apply immediately in this browser only.</p>
     </div>
-    <button class="end" (click)="confirming.set(true)" [attr.aria-expanded]="confirming()">
+    <button #reset class="end" (click)="confirming.set(true)" [attr.aria-expanded]="confirming()">
       Restore defaults…
     </button>
   </div>
@@ -16,13 +16,21 @@
         notifications.
       </p>
       <div class="row monitor-line">
-        <button (click)="confirming.set(false)">Cancel</button
-        ><button (click)="preferences.reset(); confirming.set(false)">Restore defaults</button>
+        <button (click)="confirming.set(false); reset.focus()">Cancel</button
+        ><button (click)="preferences.reset(); confirming.set(false); reset.focus()">
+          Restore defaults
+        </button>
       </div>
     </div>
   }
   @if (!preferences.persistent()) {
-    <p role="alert" class="amber">Browser storage unavailable. Changes may not survive a reload.</p>
+    <p role="alert" class="amber">
+      Session only · Browser storage unavailable. Changes may not survive a reload.
+    </p>
+  } @else if (preferences.recovered()) {
+    <p role="status" class="amber">
+      Some saved settings were invalid. Defaults were used for those values.
+    </p>
   }
   <div class="categories">
     <section class="panel">
@@ -146,13 +154,7 @@
           }}
         </p>
       }
-    </section>
-
-    <section class="panel">
-      <div class="row panel-title">
-        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#bell" /></svg>
-        <h2>Notifications</h2>
-      </div>
+      <h3>Connection notifications</h3>
       <label class="row list-item"
         ><span>Connection lost<small>Show a notice when live updates disconnect.</small></span
         ><input
@@ -171,5 +173,51 @@
       /></label>
       <p>Shown inside NodeXora while a live page is open. No email or desktop alerts.</p>
     </section>
+    <aside class="grid preview">
+      <section class="panel">
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
+          <h2>Live Preview</h2>
+        </div>
+        <p>See how your layout and accent look before you leave Settings.</p>
+        <div class="inset host-card">
+          <div class="row">
+            <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#square-terminal" /></svg
+            >Server
+          </div>
+          <strong>{{ server.host()?.hostname ?? 'Host unavailable' }}</strong>
+          <small
+            >{{ server.host()?.architecture ?? '—' }} ·
+            {{ server.host()?.source ?? 'No reading' }}</small
+          >
+        </div>
+        <div class="row choice">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#activity" /></svg>Dashboard
+        </div>
+        <div class="row list-item">
+          Accent <b class="end purple">{{ display().accent }}</b>
+        </div>
+        <div class="row list-item">
+          Density <b class="end">{{ display().compact ? 'Compact' : 'Comfortable' }}</b>
+        </div>
+        <div class="row list-item">
+          Updates
+          <b class="end">{{
+            preferences.seconds() ? 'Every ' + preferences.seconds() + ' s' : 'Paused'
+          }}</b>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="row panel-title"><h2>Local preferences</h2></div>
+        <p>
+          {{
+            preferences.persistent()
+              ? 'Stored in this browser on this device.'
+              : 'Session only · Reloading may discard changes.'
+          }}
+        </p>
+        <small>Server configuration and collection intervals stay unchanged.</small>
+      </section>
+    </aside>
   </div>
 </div>

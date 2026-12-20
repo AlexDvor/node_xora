@@ -6,6 +6,7 @@ import type { Sample } from '../../../core/api/resources';
   selector: 'app-resource-header',
   imports: [DatePipe],
   templateUrl: './resource-header.html',
+  styleUrl: './resource-header.scss',
 })
 export class ResourceHeader {
   readonly preferences = inject(Preferences);

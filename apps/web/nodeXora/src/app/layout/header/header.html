@@ -1,34 +1,87 @@
 <header>
-  <div class="row wordmark">
-    <svg class="logo" viewBox="0 0 48 32" aria-hidden="true">
-      <path fill="#8766fb" d="M1 1L21 8L24 15L27 8L47 1L42 9L29 14L24 29L19 14L6 9Z" />
-      <path fill="#b39aff" d="M7 12L17 16L22 27L13 21ZM41 12L31 16L26 27L35 21Z" />
+  <a class="row wordmark" routerLink="/dashboard" aria-label="NodeXora home">
+    <svg viewBox="0 0 36 36" aria-hidden="true">
+      <path fill="#7650db" d="M2 7 9 2v28l-4 4-3-2zm25-1 4-4 3 2v25l-7 5z" />
+      <path fill="#aa8aff" d="m2 7 7-5 25 27-7 5z" />
+      <path fill="#9266ff" d="M2 7 27 34 9 10v20l-4 4-3-2z" />
     </svg>
-    NodeXora
-  </div>
+    <span>NodeXora</span>
+  </a>
   <label class="collapse">
-    <svg aria-hidden="true" class="icon">
-      <use href="ui/icons.svg#chevrons-left"></use>
-    </svg>
-    <input type="checkbox" aria-label="Collapse navigation" />
+    <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#chevrons-left" /></svg>
+    <input type="checkbox" aria-label="Collapse navigation" aria-controls="primary" />
   </label>
   <div class="row toolbar">
-    <b class="host">
+    <button
+      class="host"
+      aria-haspopup="dialog"
+      (click)="openInfo()"
+      title="System Info"
+      [attr.aria-label]="
+        'System Info · ' + (server.host()?.hostname ?? 'Server') + ' · Stream ' + stream.label()
+      "
+    >
       <i
-        role="img"
-        [class.green]="stream.label() === 'Live'"
-        [class.amber]="stream.label() !== 'Live'"
-        [attr.aria-label]="'Stream ' + stream.label()"
+        [class.amber]="stream.label() !== 'Live' && stream.label() !== 'Offline'"
+        [class.red]="stream.label() === 'Offline'"
+        aria-hidden="true"
       ></i>
-      <span class="hostname">{{ server.host()?.hostname ?? 'Server' }}</span>
+      <b>{{ server.host()?.hostname ?? 'Server' }}</b>
       <small>{{ stream.label() }}</small>
-    </b>
-    <small class="http">HTTP {{ health() }} {{ server.checkedAt() | date: 'HH:mm:ss' }}</small>
+      <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#chevron-down" /></svg>
+    </button>
     @if (server.host(); as host) {
-      <span class="os">{{ host.os.name }} · {{ host.architecture }} · {{ host.source }}</span>
+      <span class="os">{{ host.os.name ?? 'Unknown OS' }} · {{ host.architecture }}</span>
     }
-    <a class="end" routerLink="/settings" aria-label="Settings"
+    <button
+      class="search"
+      aria-label="Search pages"
+      aria-haspopup="dialog"
+      aria-keyshortcuts="Control+k Meta+k"
+      (click)="openSearch()"
+    >
+      <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#search" /></svg>
+      <span>Search pages</span><kbd>Ctrl / ⌘ K</kbd>
+    </button>
+    <small class="http" [class.red]="server.health() === 'error'"
+      >HTTP {{ server.health() }} <time>{{ server.checkedAt() | date: 'HH:mm:ss' }}</time></small
+    >
+    <a class="settings" routerLink="/settings" aria-label="Settings"
       ><svg class="icon" aria-hidden="true"><use href="ui/icons.svg#settings" /></svg
     ></a>
   </div>
 </header>
+
+<dialog #info aria-labelledby="info-title" (close)="showingInfo.set(false)">
+  <div class="row">
+    <h2 id="info-title">System Info</h2>
+    <button class="end" (click)="info.close()">Close</button>
+  </div>
+  @if (showingInfo()) {
+    <app-system-info />
+  }
+</dialog>
+
+<dialog #search aria-labelledby="search-title" (keydown)="navigate($event)">
+  <div class="row">
+    <h2 id="search-title">Search pages</h2>
+    <button class="end" (click)="search.close()">Close</button>
+  </div>
+  <input
+    autofocus
+    #field
+    class="monitor-search"
+    aria-label="Page name"
+    autocomplete="off"
+    placeholder="Type a page name"
+    (input)="query.set(field.value)"
+  />
+  @for (page of results(); track page.path) {
+    <a #match class="row result" [routerLink]="page.path" (click)="search.close()">
+      <svg class="icon" aria-hidden="true"><use [attr.href]="'ui/icons.svg#' + page.icon" /></svg
+      >{{ page.name }}
+    </a>
+  } @empty {
+    <p role="status">No matching pages.</p>
+  }
+</dialog>

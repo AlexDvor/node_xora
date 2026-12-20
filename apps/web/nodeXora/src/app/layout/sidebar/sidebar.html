@@ -1,98 +1,80 @@
 <aside>
-  <nav>
+  <nav id="primary" aria-label="Main">
     <small>MAIN</small>
-    <a
-      routerLink="/dashboard"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      title="Dashboard"
-    >
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#house"></use>
-      </svg>
-      <span>Dashboard</span>
-    </a>
-    <a routerLink="/network" routerLinkActive="active" ariaCurrentWhenActive="page" title="Network">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#radio"></use>
-      </svg>
-      <span>Network</span>
-    </a>
-    <a
-      routerLink="/routes"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      aria-label="Routes"
-      title="Routes"
-    >
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#git-branch"></use>
-      </svg>
-      <span>Routes</span>
-    </a>
-    <a
-      routerLink="/services"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      title="Services"
-    >
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#layers"></use>
-      </svg>
-      <span>Services</span>
-    </a>
-    <a
-      routerLink="/firewall"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      aria-label="Firewall"
-      title="Firewall"
-    >
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#shield"></use>
-      </svg>
-      <span>Firewall</span>
-    </a>
-    <a routerLink="/logs" routerLinkActive="active" ariaCurrentWhenActive="page" title="Logs">
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#file-text"></use>
-      </svg>
-      <span>Logs</span>
-    </a>
-    <a
-      routerLink="/storage"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      aria-label="Storage"
-      title="Storage"
-    >
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#database"></use>
-      </svg>
-      <span>Storage</span>
-    </a>
-    <a
-      routerLink="/settings"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      aria-label="Settings"
-      title="Settings"
-    >
-      <svg aria-hidden="true" class="icon">
-        <use href="ui/icons.svg#settings"></use>
-      </svg>
-      <span>Settings</span>
-    </a>
+    @for (page of pages; track page.path) {
+      <a
+        [routerLink]="page.path"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        [attr.aria-label]="page.name"
+        [title]="page.name"
+      >
+        <svg aria-hidden="true" class="icon"><use [attr.href]="'ui/icons.svg#' + page.icon" /></svg>
+        <span>{{ page.name }}</span>
+      </a>
+    }
   </nav>
   @if (server.host(); as host) {
     <footer>
-      <div class="row">
-        <b>{{ host.hostname }}</b>
-      </div>
-      <p>{{ host.os.name }} · {{ host.architecture }}</p>
+      @let data = server.readings();
+      <button class="row" aria-haspopup="dialog" title="System Info" (click)="showInfo.emit()">
+        <i
+          [class.amber]="server.health() === 'checking'"
+          [class.red]="server.health() === 'error'"
+          [attr.aria-label]="'HTTP ' + server.health()"
+          role="img"
+        ></i
+        ><b>{{ host.hostname }}</b>
+      </button>
+      @if (data) {
+        <p>Uptime · {{ data.uptime.data ? uptime(data.uptime.data.uptimeSeconds) : '—' }}</p>
+        <small
+          >{{ server.monitoring() ? '' : 'Last snapshot · ' }}{{ quality(data.uptime) }}
+          {{ data.uptime.collectedAt | date: 'HH:mm:ss' }}</small
+        >
+      }
       <hr />
-      <p>{{ host.cpuModel }}</p>
-      <p>{{ host.logicalCpuCount }} logical CPUs</p>
+      <p class="row">
+        <svg class="icon" [class.debian]="host.os.id === 'debian'" aria-hidden="true">
+          <use
+            [attr.href]="host.os.id === 'debian' ? 'ui/icons.svg#debian' : 'ui/icons.svg#server'"
+          /></svg
+        ><span>{{ host.os.name ?? 'Unknown OS' }}</span>
+      </p>
+      <p class="row">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#cpu" /></svg
+        ><span>{{ host.cpuModel ?? 'CPU' }} · {{ host.logicalCpuCount }} logical</span>
+      </p>
+      <p class="row">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#memory-stick" /></svg>
+        @if (data) {
+          <span
+            >{{ bytes(data.memory.data?.totalBytes) }} RAM ·
+            {{ data.memory.collectedAt | date: 'HH:mm:ss' }} {{ quality(data.memory) }}</span
+          >
+        } @else {
+          <span>RAM · See System Info</span>
+        }
+      </p>
+      <svg class="wave" viewBox="0 0 240 72" aria-hidden="true" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="wave" x2="0" y2="1">
+            <stop stop-color="currentColor" stop-opacity=".42" />
+            <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M0 26 Q35 5 80 32 T174 31 T240 5 V72 H0Z" fill="url(#wave)" opacity=".55" />
+        <path
+          d="M0 40 C69 -14 99 84 171 36 Q213 4 240 5"
+          fill="none"
+          stroke="currentColor"
+          opacity=".6"
+        />
+        <path
+          d="M0 26 C92 -12 70 85 168 34 Q214 13 240 24 Q192 12 167 41 C89 92 64 1 0 45Z"
+          fill="url(#wave)"
+        />
+      </svg>
     </footer>
   }
 </aside>

@@ -1,153 +1,206 @@
-<div class="page">
+<div class="page" id="routes">
   <app-resource-header
+    class="compact-header"
     titleText="Routes"
-    description="See where traffic goes when it leaves this server."
+    description="Inspect IPv4 and IPv6 routing tables."
     [sample]="state.sample()"
     [failed]="state.failed()"
     [seconds]="state.seconds()"
     [status]="state.status()"
     (refresh)="state.refresh()"
   />
-
-  @if (state.sample()?.data; as data) {
-    <div>
-      <div class="row panel-title">
-        <h2>Filter routes</h2>
-        <small class="end">Select a card to narrow the table</small>
-      </div>
-      <div class="summary-strip" role="group" aria-label="Filter routing table">
-        @for (card of stats(); track card.label) {
-          <button
-            class="inset"
-            [attr.aria-pressed]="family() === card.label"
-            (click)="family.set(card.label)"
-          >
-            <small>{{ card.caption }}</small><strong>{{ card.value }}</strong>
-          </button>
-        }
-      </div>
+  @if (state.sample()?.data) {
+    <div class="summary-strip" role="group" aria-label="Filter routing table">
+      @for (card of stats(); track card.label) {
+        <button
+          class="inset"
+          [attr.aria-pressed]="family() === card.label"
+          (click)="family.set(card.label); filterChanged()"
+        >
+          <svg aria-hidden="true" class="icon">
+            <use [attr.href]="'ui/icons.svg#' + card.icon" />
+          </svg>
+          <b>{{ card.caption }}</b><strong>{{ card.value }}</strong>
+        </button>
+      }
     </div>
-    <section class="panel">
-      <div class="row panel-title">
-        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#git-branch" /></svg>
-        <h2>Interface → Gateway</h2>
-        <small class="end"
-          >All routes · {{ paths().length }} {{ paths().length === 1 ? 'path' : 'paths' }}</small
-        >
-      </div>
-      <div class="gateway-list">
-        @for (link of paths(); track link.key) {
-          <div class="gateway-path">
-            <b>{{ link.device }}</b><span aria-hidden="true"></span
-            ><b class="purple">{{ link.gateway }}</b
-            ><span aria-hidden="true"></span>
-            <div>
-              {{ link.family }} · {{ link.count }} {{ link.count === 1 ? 'route' : 'routes' }}
-              @if (link.primary) {
-                <small class="green">Default gateway</small>
-              }
-            </div>
-          </div>
-        } @empty {
-          <p>No gateway or default route in this snapshot.</p>
-        }
-      </div>
-    </section>
-    <section class="panel">
-      <div class="row panel-title">
-        <h2>Routing table</h2>
-        <a class="purple" routerLink="/network" [info]="origin" [queryParams]="{ family: family() }"
-          >Open in Network</a
-        >
-        <small class="end" role="status"
-          >Showing {{ rows().length }} of {{ routes().length }}</small
-        >
-      </div>
-      <div class="row table-tools">
-        <input
-          #filter
-          class="monitor-search"
-          type="search"
-          aria-label="Search by destination, interface or gateway"
-          placeholder="Search by destination, interface or gateway"
-          [value]="query()"
-          (input)="query.set(filter.value)"
-        />
-        @if (query() || family() !== 'All') {
-          <button (click)="query.set(''); family.set('All'); filter.focus()">Clear filters</button>
-        }
-      </div>
-      <div class="scroll">
-        <table>
-          <thead>
-            <tr>
-              @for (
-                label of [
-                  'Family',
-                  'Destination',
-                  'Gateway / interface',
-                  'Table',
-                  'Metric',
-                  'Protocol',
-                ];
-                track label
-              ) {
-                <th>{{ label }}</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (r of rows(); track r.rowKey) {
-              <tr [style.background]="r.rowKey === origin?.routeKey ? 'var(--active)' : null">
-                <td class="purple">{{ r.family }}</td>
-                <td>
-                  <a
-                    class="purple"
-                    routerLink="/network"
-                    [queryParams]="{ family: r.family }"
-                    [info]="{ routeKey: r.rowKey, device: r.interface }"
-                    title="Inspect route in Network"
-                    >{{ r.destination }}</a
-                  >
-                </td>
-                <td>
-                  @for (h of r.multipath; track h.rowKey) {
-                    <div>
-                      {{ h.gateway ?? '—' }} · {{ h.interface ?? '—' }} · weight
-                      {{ h.weight ?? '—' }}
-                    </div>
-                  } @empty {
-                    {{ r.gateway ?? '—' }} · {{ r.interface ?? '—' }}
-                  }
-                </td>
-                <td>{{ r.table }}</td>
-                <td>{{ r.metric ?? '—' }}</td>
-                <td>{{ r.protocol ?? '—' }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6">No matching routes.</td>
-              </tr>
+    <div class="grid workspace">
+      <section class="panel">
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#git-branch" /></svg>
+          <h2>Routing table</h2>
+          <small class="end" role="status"
+            >Showing {{ rows().length }} of {{ routes().length }}</small
+          >
+        </div>
+        <div class="row table-tools chart-controls">
+          <input
+            #filter
+            class="monitor-search"
+            type="search"
+            aria-label="Search by destination, interface or gateway"
+            placeholder="Search routes…"
+            [value]="query()"
+            (input)="query.set(filter.value); filterChanged()"
+          />
+          <select
+            aria-label="Filter by interface"
+            #device
+            (change)="via.set(device.value); filterChanged()"
+          >
+            <option value="" [selected]="!via()">All interfaces ({{ interfaces().length }})</option>
+            @if (via() && !interfaces().includes(via())) {
+              <option selected [value]="via()">{{ via() }} · missing</option>
             }
-          </tbody>
-        </table>
-      </div>
-    </section>
+            @for (name of interfaces(); track name) {
+              <option [value]="name" [selected]="via() === name">{{ name }}</option>
+            }
+          </select>
+          <select
+            aria-label="Routing table"
+            #which
+            (change)="table.set(which.value); filterChanged()"
+          >
+            <option value="" [selected]="!table()">All tables</option>
+            @if (table() && !tables().includes(table())) {
+              <option selected [value]="table()">{{ table() }} · missing</option>
+            }
+            @for (name of tables(); track name) {
+              <option [value]="name" [selected]="table() === name">{{ name }}</option>
+            }
+          </select>
+          @if (filtered()) {
+            <button (click)="clear(); filter.focus()">Clear filters</button>
+          }
+        </div>
+        <div #list class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Destination</th>
+                <th>Gateway</th>
+                <th>Interface</th>
+                <th>Metric</th>
+                <th>Protocol</th>
+                <th>Table</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows(); track r.rowKey) {
+                <tr [class.chosen]="selected() === r" (click)="select(r)">
+                  <td>
+                    <button
+                      class="destination"
+                      [attr.aria-pressed]="selected() === r"
+                      (click)="select(r); $event.stopPropagation()"
+                    >
+                      {{ r.destination }}</button><small>{{ r.family }}</small>
+                  </td>
+                  <td>
+                    @for (h of r.multipath; track h.rowKey) {
+                      <div>{{ h.gateway ?? 'On-link' }}</div>
+                    } @empty {
+                      {{ r.gateway ?? 'On-link' }}
+                    }
+                  </td>
+                  <td>
+                    @for (h of r.multipath; track h.rowKey) {
+                      <div>{{ h.interface ?? r.interface ?? '—' }}</div>
+                    } @empty {
+                      {{ r.interface ?? '—' }}
+                    }
+                  </td>
+                  <td>{{ r.metric ?? '—' }}</td>
+                  <td>{{ r.protocol ?? '—' }}</td>
+                  <td>{{ r.table }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6">No matching routes.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel inspector" aria-labelledby="detail-title">
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#info" /></svg>
+          <h2 id="detail-title">Route Details</h2>
+          @if (selected(); as r) {
+            <small class="end">{{ isDefault(r.destination) ? 'Default route' : r.family }}</small>
+          }
+        </div>
+        @if (selected(); as r) {
+          <dl>
+            <dt>Destination</dt>
+            <dd class="address">{{ r.destination }}</dd>
+            <dt>Address family</dt>
+            <dd>{{ r.family }}</dd>
+            <dt>Table</dt>
+            <dd>{{ r.table }}</dd>
+            <dt>Metric</dt>
+            <dd>{{ r.metric ?? '—' }}</dd>
+            <dt>Protocol</dt>
+            <dd>{{ r.protocol ?? '—' }}</dd>
+          </dl>
+          <b>Next hops · {{ hops().length }}</b>
+          <div class="hops">
+            @for (h of hops(); track $index) {
+              <div class="row list-item">
+                <span>{{ h.device ?? 'Unknown interface' }}</span><b class="end">{{
+                  h.gateway ?? 'On-link'
+                }}</b>
+                @if (h.weight !== null) {
+                  <small>Weight {{ h.weight }}</small>
+                }
+              </div>
+            }
+          </div>
+          <div class="row controls">
+            <button (click)="copy(r)">
+              <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#copy" /></svg>Copy
+              destination
+            </button>
+            <a routerLink="/network" [queryParams]="{ family: family() }" [info]="context()"
+              >Open in Network →</a
+            >
+          </div>
+          @if (copied()) {
+            <small role="status">{{ copied() }}</small>
+          }
+        } @else if (missing()) {
+          <p role="status" class="amber">Route no longer listed. Select another destination.</p>
+        } @else {
+          <p>Select a destination to inspect its next hops.</p>
+        }
+      </section>
+    </div>
+    @if (selected(); as route) {
+      <section class="panel">
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
+          <h2>Routing Path</h2>
+          <small class="end">Configured paths · reachability not tested</small>
+        </div>
+        <app-route-path
+          [hostname]="host()?.hostname ?? 'Server'"
+          [branches]="hops()"
+          [destination]="route.destination"
+        />
+      </section>
+    }
   }
   <details class="guide">
     <summary>How do I read a route?</summary>
     <p>
-      <b>Destination</b> is the network a route covers. A <b>default route</b> is used when no more
-      specific route matches in the selected table.
+      Select a destination to inspect all next hops. A default route applies when no more specific
+      route matches in the selected table. A lower metric generally takes priority among equivalent
+      routes. On-link means no gateway is listed.
     </p>
     <p>
-      The <b>interface</b> sends the traffic. A <b>gateway</b> is the next router. On-link
-      destinations can be reached directly. A lower <b>metric</b> generally has priority among
-      otherwise equivalent routes.
-    </p>
-    <p>
-      Filters only change this table. The gateway diagram always shows all paths. You cannot change
-      server routes here.
+      Counts cover the full snapshot. Filters narrow the list. These paths describe configuration,
+      not measured connectivity.
     </p>
   </details>
 </div>

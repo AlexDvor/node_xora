@@ -1,10 +1,9 @@
 aside {
   position: fixed;
   z-index: 2;
-  background: linear-gradient(120deg, #151928, #0d111e);
-  border-bottom: 1px solid var(--color-border);
   inset: var(--header) auto 0 0;
   width: var(--rail);
+  background: var(--shell-surface);
   border-right: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
@@ -12,48 +11,29 @@ aside {
   overflow: auto;
 }
 nav {
-  padding: 0.8em;
+  padding: 0.75em;
   small {
-    margin: 0.8em 1em 1.2em;
+    margin: 0.9em 1.15em 1em;
   }
-  a,
-  button {
+  a {
     display: flex;
     align-items: center;
     gap: 1em;
-    width: 100%;
     height: 44px;
-    background: none;
-    border: 0;
-    padding: var(--nav-padding, 0 1.1em);
-    font-size: 1.1em;
+    padding: var(--nav-padding, 0 1.25em);
+    font-size: 1.08em;
     justify-content: var(--nav-align, flex-start);
-    border-radius: 9px;
-    margin-bottom: 2px;
-  }
-  a.active {
-    background: var(--active);
-    font-weight: 650;
-  }
-  .icon {
-    color: #d5dcf4;
-  }
-}
-footer {
-  padding: 1em 1em 0;
-  font-size: 0.92em;
-  > .row,
-  p {
-    padding: 0.35em 0.6em;
-  }
-  p {
-    font-size: 0.9em;
-  }
-  border-top: 1px solid #252c40;
-  > svg {
-    display: block;
-    width: calc(100% + 2em);
-    margin: 1em -1em 0;
+    border-radius: var(--radius-control);
+    &:hover {
+      background-color: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    }
+    &.active {
+      background: var(--active);
+      font-weight: 650;
+    }
+    &:not(.active) .icon {
+      color: #d5dcf4;
+    }
   }
 }
 nav span,
@@ -61,20 +41,67 @@ nav small,
 footer {
   display: var(--nav-visibility, block);
 }
+footer {
+  margin: 1em 1.15em 0;
+  padding-top: 0.9em;
+  font-size: 0.94em;
+  border-top: 1px solid var(--color-line);
+  button {
+    background: none;
+    border: 0;
+    cursor: pointer;
+    width: 100%;
+    justify-content: flex-start;
+    font: inherit;
+    &:hover {
+      background-color: var(--color-line);
+    }
+  }
+  b,
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  b {
+    font-size: 1.12em;
+  }
+  .row,
+  p,
+  small {
+    padding: 0.32em 0.7em;
+  }
+  p.row {
+    font-size: 0.92em;
+    gap: 0.9em;
+  }
+  .wave {
+    display: block;
+    width: calc(100% + 2.3em);
+    height: 5.25em;
+    margin: 1em -1.15em 0;
+    color: var(--color-accent);
+  }
+}
+@media (min-width: 1101px) and (prefers-reduced-motion: no-preference) {
+  aside {
+    transition: width var(--control-motion);
+  }
+}
 @media (max-width: 720px) {
   aside {
-    inset: 52px 0 auto;
+    inset: var(--header) 0 auto;
     width: auto;
     height: 50px;
     border-right: none;
+    border-bottom: 1px solid var(--color-border);
   }
   nav {
-    display: flex;
-    padding: 3px;
-    justify-content: space-around;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    padding: 2px 3px;
   }
-  nav a,
-  nav button {
-    min-width: 38px;
+  nav a:focus-visible {
+    outline-offset: -2px;
   }
 }

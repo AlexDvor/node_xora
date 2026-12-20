@@ -384,4 +384,110 @@ describe('Monitoring integration', () => {
     prefs.set(7);
     expect(new Preferences().seconds()).toBe(0);
   });
+
+  it('coalesces slow-client recovery and cancels pending retries on pause or final exit', () => {
+    vi.useFakeTimers();
+    try {
+      const prefs = TestBed.inject(Preferences);
+      const stream = TestBed.inject(MonitorStream);
+      TestBed.tick();
+      const timers = vi.getTimerCount();
+      const a = stream.watch('network.interfaces').subscribe();
+      const b = stream.watch('network.connections').subscribe();
+      const first = Socket.current;
+      first.readyState = 1;
+      first.onopen();
+      first.receive({ type: 'resync_required', reason: 'SLOW_CLIENT' });
+      expect(first.close).toHaveBeenCalledOnce();
+      first.onclose();
+      first.onclose();
+      expect(vi.getTimerCount()).toBe(timers + 1);
+      prefs.set(10);
+      TestBed.tick();
+      vi.advanceTimersByTime(1600);
+      const second = Socket.current;
+      expect(second).not.toBe(first);
+      second.readyState = 1;
+      second.onopen();
+      expect(second.sent.map((m) => m.intervalSeconds)).toEqual([10, 10]);
+      second.onclose();
+      prefs.set(0);
+      TestBed.tick();
+      vi.advanceTimersByTime(60000);
+      expect(Socket.current).toBe(second);
+      expect(stream.status()).toBe('idle');
+      prefs.set(5);
+      TestBed.tick();
+      const third = Socket.current;
+      third.onclose();
+      a.unsubscribe();
+      b.unsubscribe();
+      vi.advanceTimersByTime(60000);
+      expect(Socket.current).toBe(third);
+      expect(vi.getTimerCount()).toBe(timers);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the journal independent of metric interval changes and stays idle after paused disconnect', () => {
+    const stream = TestBed.inject(MonitorStream);
+    const prefs = TestBed.inject(Preferences);
+    const journal = stream.watch('logs').subscribe();
+    const metrics = stream.watch('metrics.current').subscribe();
+    const socket = Socket.current;
+    socket.readyState = 1;
+    socket.onopen();
+    prefs.set(2);
+    TestBed.tick();
+    expect(socket.sent.map((m) => m.topic)).toEqual(['logs', 'metrics.current', 'metrics.current']);
+    prefs.set(0);
+    TestBed.tick();
+    expect(socket.sent.slice(-2).map((m) => m.type)).toEqual(['unsubscribe', 'unsubscribe']);
+    expect(socket.close).not.toHaveBeenCalled();
+    socket.onclose();
+    expect(stream.status()).toBe('idle');
+    metrics.unsubscribe();
+    journal.unsubscribe();
+  });
+
+  it('recovers corrupt preferences without treating invalid JSON as denied storage', () => {
+    localStorage.setItem('nodexora.display', '{broken');
+    localStorage.setItem('nodexora.refreshSeconds', '0xA');
+    const prefs = new Preferences();
+    expect(prefs.seconds()).toBe(5);
+    expect(prefs.recovered()).toBe(true);
+    expect(prefs.persistent()).toBe(true);
+    prefs.reset();
+    expect(prefs.recovered()).toBe(false);
+    localStorage.setItem(
+      'nodexora.display',
+      JSON.stringify({ accent: 'Mint', compact: 'yes', lastInterval: 7, recovery: false }),
+    );
+    const repaired = new Preferences();
+    expect(repaired.options()).toMatchObject({
+      accent: 'Mint',
+      compact: false,
+      lastInterval: 5,
+      recovery: false,
+    });
+    expect(repaired.recovered()).toBe(true);
+  });
+
+  it('retains the in-memory interval when saving fails and retries on the next change', () => {
+    const prefs = new Preferences();
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+      throw new Error('quota');
+    });
+    try {
+      prefs.set(30);
+      expect(prefs.seconds()).toBe(30);
+      expect(prefs.persistent()).toBe(false);
+      prefs.update({ accent: 'Ocean' });
+      expect(prefs.persistent()).toBe(true);
+      expect(new Preferences().seconds()).toBe(30);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

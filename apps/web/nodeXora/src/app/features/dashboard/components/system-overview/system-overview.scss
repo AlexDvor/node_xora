@@ -1,4 +1,37 @@
 .metrics {
+  [label='Temperature'] {
+    --trend-color: var(--green);
+  }
+  app-metric-card {
+    position: relative;
+    padding-block: 0.65em;
+    gap: 0.15em;
+    &:has(.hit:hover) {
+      border-color: var(--color-accent);
+    }
+  }
+  .hit {
+    position: absolute;
+    inset: 0;
+    background: transparent;
+    border: 0;
+    border-radius: inherit;
+    cursor: pointer;
+  }
+  .traffic {
+    flex-wrap: wrap;
+    gap: 0.45em;
+  }
+  .traffic button {
+    padding: 0.35em 0;
+    gap: 0.3em;
+    border: 0;
+    background: none;
+    font-weight: 650;
+  }
+  .traffic button:hover {
+    text-decoration: underline;
+  }
   grid-template-columns: repeat(4, minmax(0, 1fr));
   row-gap: 0.8em;
   strong {
@@ -27,7 +60,7 @@
     font-size: 13px;
   }
 }
-@media (max-width: 1280px) {
+@media (max-width: 1200px) {
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

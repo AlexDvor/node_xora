@@ -1,31 +1,106 @@
-<section class="panel process-panel">
+<section class="panel process-panel" [class.expanded]="expanded()" (keydown.escape)="collapse()">
   <div class="row panel-title">
     <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#monitor" /></svg>
     <h2>Processes</h2>
     <div class="row tabs" role="group" aria-label="Process view">
-      <button [attr.aria-pressed]="!browse()" (click)="browse.set(false)">Top 10 by CPU</button>
-      <button [attr.aria-pressed]="browse()" (click)="browse.set(true)">All processes</button>
+      @for (tab of tabs; track tab) {
+        <button [attr.aria-pressed]="view() === tab" (click)="view.set(tab)">
+          {{ tab }}
+          @if (tab === 'Users' && quality(sessions())) {
+            <span class="amber">{{ quality(sessions()) }}</span>
+          }
+        </button>
+      }
     </div>
-    <span class="end">RAM {{ percent(memory().data?.usedPercent) }} {{ quality(memory()) }}</span>
+    <div class="row end tools">
+      <button [attr.aria-pressed]="compact()" (click)="compact.set(!compact())">Compact</button>
+      <button
+        #expand
+        [attr.aria-label]="expanded() ? 'Restore processes' : 'Expand processes'"
+        (click)="expanded.set(!expanded())"
+      >
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#maximize" /></svg>
+      </button>
+    </div>
   </div>
-  <div class="grid processes" [class.browse]="browse()">
-    @if (!browse()) {
-      <app-cpu-cores [cpu]="cpu()" />
+  <div class="grid processes" [class.wide]="compact() || expanded()">
+    @if (!compact() && !expanded()) {
+      <div class="gauges">
+        <app-cpu-cores [cpu]="cpu()" />
+        <div class="memory">
+          <b>RAM {{ percent(memory().data?.usedPercent) }}</b>
+          <small
+            >{{ bytes(memory().data?.usedBytes) }} / {{ bytes(memory().data?.totalBytes) }}
+            {{ quality(memory()) }}</small
+          >
+          @if (memory().data?.usedPercent != null) {
+            <app-progress-bar [value]="memory().data?.usedPercent + ''" />
+          }
+        </div>
+      </div>
     }
     <div>
-      @if (!browse()) {
-        @if (quality(processes()); as label) {
+      @if (view() === 'Users') {
+        @if (quality(sessions()); as label) {
           <p class="amber">{{ label }}</p>
         }
-        @if (processes().data?.skipped) {
-          <p>Skipped processes · {{ processes().data?.skipped }}</p>
+        @if (sessions().data; as data) {
+          <p>
+            {{ data.connectedUsersCount }} connected users · {{ data.sessionsCount }} sessions ·
+            {{ data.scope }} {{ data.partial ? '· Partial data' : '' }}
+          </p>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Session</th>
+                  <th>UID</th>
+                  <th>User</th>
+                  <th>State</th>
+                  <th>Type</th>
+                  <th>Started</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (user of data.sessions; track user.sessionId) {
+                  <tr>
+                    <td>{{ user.sessionId }}</td>
+                    <td>{{ user.uid }}</td>
+                    <td>{{ user.username ?? '—' }}</td>
+                    <td>{{ user.state ?? '—' }}</td>
+                    <td>{{ user.type ?? '—' }}</td>
+                    <td>
+                      {{
+                        user.startedAt && parseTime(user.startedAt)
+                          ? (user.startedAt | date: 'medium')
+                          : '—'
+                      }}
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="6">No sessions reported</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         }
+      } @else {
+        @if (!browse()) {
+          @if (quality(processes()); as label) {
+            <p class="amber">{{ label }}</p>
+          }
+          @if (processes().data?.skipped) {
+            <p>Skipped processes · {{ processes().data?.skipped }}</p>
+          }
+        }
+        <app-processes-table
+          [browse]="browse()"
+          [rows]="browse() ? empty : top()"
+          [available]="!!processes().data"
+        />
       }
-      <app-processes-table
-        [browse]="browse()"
-        [rows]="browse() ? empty : top()"
-        [available]="!!processes().data"
-      />
     </div>
   </div>
 </section>

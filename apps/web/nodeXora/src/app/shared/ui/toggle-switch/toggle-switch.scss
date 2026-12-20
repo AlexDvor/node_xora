@@ -7,7 +7,7 @@ input[type='checkbox'] {
   height: 21px;
   border-radius: 20px;
   margin: 0;
-  background: #363d51;
+  background: var(--color-track);
   padding: 2px;
   opacity: 1;
   flex: none;
@@ -17,12 +17,14 @@ input[type='checkbox'] {
     width: 17px;
     height: 17px;
     border-radius: 50%;
-    background: white;
+    background: var(--color-text-primary);
+    transition: transform var(--control-motion);
   }
   &:checked {
-    background: linear-gradient(90deg, #4c44fe, #836aff);
+    background: var(--color-accent);
     &::before {
-      margin-left: auto;
+      transform: translateX(18px);
+      background: var(--color-inset);
     }
   }
 }

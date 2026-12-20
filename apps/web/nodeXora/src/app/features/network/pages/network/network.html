@@ -1,5 +1,6 @@
 <div class="page" id="network">
   <app-resource-header
+    class="compact-header"
     titleText="Network & Routing"
     description="Inspect network interfaces, routes and sockets."
     [sample]="state.sample()"
@@ -27,7 +28,7 @@
         <button class="copy" (click)="copy(address.address)" title="Copy LAN address">
           {{ address.address }}
           <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#copy" /></svg></button
-        ><small>{{ address.family }} · API selection</small>
+        ><small>{{ address.family }} · {{ lanDevice() ?? 'API selection' }}</small>
       } @else {
         <strong>—</strong><small>{{ data()?.addressReason ?? 'No address available' }}</small>
       }
@@ -35,9 +36,15 @@
     <section class="panel">
       <h2>
         <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#router" /></svg>
-        {{ focusRoute() ? 'Selected gateway' : 'Default gateway' }}
+        {{ routeKey() ? 'Selected gateway' : 'Default gateway' }}
       </h2>
-      <strong>{{ gateways().length ? (gateways()[0].gateway ?? 'On-link') : '—' }}</strong>
+      <strong>{{
+        gateways().length > 1
+          ? 'Multiple gateways'
+          : gateways().length
+            ? (gateways()[0].gateway ?? 'On-link')
+            : '—'
+      }}</strong>
       <small
         >{{ routing.sample()?.data ? gateways().length : '—' }} visible
         {{ gateways().length === 1 ? 'path' : 'paths' }} ·
@@ -88,12 +95,13 @@
   @if (copied()) {
     <small role="status">{{ copied() }}</small>
   }
-  <div class="grid pair">
+  <div class="grid pair topology">
     <section class="panel">
       <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#git-branch" /></svg>
         <h2>Routing table</h2>
         <div class="row tabs">
-          @for (f of ['All', 'IPv4', 'IPv6']; track f) {
+          @for (f of ['All', 'IPv4', 'IPv6', 'Default']; track f) {
             <button [attr.aria-pressed]="family() === f" (click)="filterRoutes(f)">
               {{ f }}
             </button>
@@ -103,7 +111,7 @@
           class="end"
           routerLink="/routes"
           [queryParams]="{ family: family() }"
-          [info]="{ routeKey: focusRoute()?.rowKey, device: selected()?.name }"
+          [info]="returnContext()"
           >View Routes →</a
         >
       </div>
@@ -119,7 +127,7 @@
           @if (routeKey() && !focusRoute()) {
             <p class="amber">Route no longer listed</p>
           }
-          <div class="scroll">
+          <div #list class="scroll">
             <table>
               <thead>
                 <tr>
@@ -127,6 +135,7 @@
                   <th>Gateway · Interface</th>
                   <th>Table</th>
                   <th>Metric</th>
+                  <th>Protocol</th>
                 </tr>
               </thead>
               <tbody>
@@ -153,10 +162,11 @@
                     </td>
                     <td>{{ r.table }}</td>
                     <td>{{ r.metric ?? '—' }}</td>
+                    <td>{{ r.protocol ?? '—' }}</td>
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="4">No matching routes</td>
+                    <td colspan="5">No matching routes</td>
                   </tr>
                 }
               </tbody>
@@ -169,32 +179,32 @@
     </section>
     <section class="panel">
       <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
         <h2>Network topology</h2>
-        <small class="end">{{ focusRoute()?.destination ?? 'Default routes' }}</small>
+        <small class="end">{{
+          focusRoute()?.destination ?? (routeKey() ? 'Selection unavailable' : 'Default routes')
+        }}</small>
       </div>
-      <div class="paths">
-        @for (h of gateways(); track $index) {
-          <div class="path">
-            <b>{{ host()?.hostname ?? 'Server' }}</b><span>→</span><b>{{ h.device ?? '—' }}</b
-            ><span>→</span><b>{{ h.gateway ?? 'On-link' }}</b>
-          </div>
-          <small>{{ h.family }} · Table {{ h.table }}</small>
-        } @empty {
-          <p>
-            {{
-              routing.sample()?.data
-                ? 'No default route in this snapshot.'
-                : 'Waiting for routing data.'
-            }}
-          </p>
-        }
-      </div>
-      <p>Configured paths · reachability not tested</p>
+      @if (gateways().length) {
+        <app-route-path [hostname]="host()?.hostname ?? 'Server'" [branches]="gateways()" />
+      } @else {
+        <p>
+          {{
+            !routing.sample()?.data
+              ? 'Waiting for routing data.'
+              : routeKey()
+                ? 'Selected path unavailable.'
+                : 'No default route in this selection.'
+          }}
+        </p>
+      }
+      <small>Configured paths · reachability not tested</small>
     </section>
   </div>
   <div class="grid pair">
     <section class="panel">
       <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#network" /></svg>
         <h2>Connections & listeners</h2>
         <div class="row tabs">
           @for (p of ['All', 'TCP', 'UDP']; track p) {
@@ -271,6 +281,7 @@
     </section>
     <section class="panel">
       <div class="row panel-title chart-controls">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#activity" /></svg>
         <h2>Interface traffic</h2>
         <select #device aria-label="Interface" class="end" (change)="selectedId.set(device.value)">
           @if (!selected()) {
@@ -291,6 +302,16 @@
         @if (link.rxBytesPerSecond === null || link.txBytesPerSecond === null) {
           <p>Rate unavailable · waiting for comparable readings</p>
         }
+
+        @if (historyAvailable() && state.sample()?.collectedAt) {
+          <app-bandwidth
+            [(minutes)]="minutes"
+            [sample]="state.sample()!"
+            [seconds]="state.seconds()"
+          />
+        } @else {
+          <p>No bandwidth history for this interface.</p>
+        }
         <details>
           <summary>Addresses & counters · {{ link.name }}</summary>
           @for (a of link.addresses; track $index) {
@@ -303,11 +324,6 @@
           }
           <p>RX {{ link.rxBytes }} B · TX {{ link.txBytes }} B</p>
         </details>
-        @if (historyAvailable() && state.sample()?.collectedAt) {
-          <app-bandwidth [sample]="state.sample()!" [seconds]="state.seconds()" />
-        } @else {
-          <p>No bandwidth history for this interface.</p>
-        }
       } @else if (data()) {
         <p>
           {{

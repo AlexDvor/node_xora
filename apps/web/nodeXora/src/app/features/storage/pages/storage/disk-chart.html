@@ -1,0 +1,70 @@
+@if (points()[index()]; as point) {
+  <div class="row legend">
+    @for (line of series(); track line.key) {
+      <b [class]="line.key">{{ line.label }} {{ rate(point[line.key]) }}</b>
+    }
+    <small class="end"
+      >{{ point.time | date: 'HH:mm:ss' }} · {{ point.window.toFixed(1) }} s window</small
+    >
+  </div>
+  <div
+    class="plot"
+    (pointermove)="inspect($event)"
+    (pointerdown)="inspect($event)"
+    (pointerleave)="cursor.set(null)"
+  >
+    @for (line of series(); track line.key) {
+      <svg
+        aria-hidden="true"
+        [attr.class]="line.key"
+        viewBox="0 0 1000 100"
+        preserveAspectRatio="none"
+      >
+        <path [attr.d]="line.area" fill="currentColor" opacity=".13" />
+        <path
+          [attr.d]="line.path"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          vector-effect="non-scaling-stroke"
+        />
+      </svg>
+      @if (line.marks[index()]; as mark) {
+        <span [class]="line.key" [style.left.%]="mark.x / 10" [style.top.%]="mark.y"></span>
+      }
+    }
+    <input
+      type="range"
+      min="0"
+      [max]="points().length - 1"
+      [value]="index()"
+      aria-label="Inspect disk readings"
+      [attr.aria-valuetext]="
+        (point.time | date: 'HH:mm:ss') +
+        ' Read ' +
+        rate(point.read) +
+        ' Write ' +
+        rate(point.write)
+      "
+      #slider
+      (input)="cursor.set(points().at(slider.valueAsNumber)?.time ?? null)"
+      (blur)="cursor.set(null)"
+      (pointerdown)="$event.preventDefault(); slider.focus()"
+    />
+  </div>
+  <div class="row axis">
+    <small>{{ from() | date: 'HH:mm:ss' }}</small><small>0 – {{ rate(series()[0].max) }}</small
+    ><small>{{ to() | date: 'HH:mm:ss' }}</small>
+  </div>
+  <div class="row peaks">
+    @for (line of series(); track line.key) {
+      <small
+        >{{ line.label }} peak <b>{{ rate(line.peak) }}</b></small
+      >
+    }
+    <small class="end"
+      >{{ points().length }} {{ points().length === 1 ? 'sample' : 'samples' }}</small
+    >
+  </div>
+}

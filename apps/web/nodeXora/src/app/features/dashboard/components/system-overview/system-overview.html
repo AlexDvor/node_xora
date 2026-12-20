@@ -8,17 +8,20 @@
       @if (cpu().data; as d) {
         <div class="row">
           <strong class="value">{{ percent(d.totalPercent) }}</strong>
-          @if (d.totalPercent !== null) {
-            <app-progress-bar [value]="d.totalPercent + ''" />
-          }
+          <app-mini-trend
+            [sample]="cpu()"
+            [value]="d.totalPercent"
+            unit="%"
+            [seconds]="seconds()"
+          />
         </div>
         <small>Logical CPUs · {{ d.cores.length }}</small>
       }
       @if (quality(cpu()); as label) {
         <small class="amber">{{ label }}</small>
       }
-    </div></app-metric-card
-  >
+      <button class="hit" aria-label="CPU history" (click)="history.emit('cpu')"></button></div
+  ></app-metric-card>
   <app-metric-card
     label="RAM"
     icon="ui/icons.svg#memory-stick"
@@ -37,8 +40,8 @@
       @if (quality(memory()); as label) {
         <small class="amber">{{ label }}</small>
       }
-    </div></app-metric-card
-  >
+      <button class="hit" aria-label="RAM history" (click)="history.emit('memory')"></button></div
+  ></app-metric-card>
   <app-metric-card
     label="Swap"
     icon="ui/icons.svg#arrow-right-left"
@@ -49,10 +52,11 @@
         @if (!d.enabled) {
           <strong>Disabled</strong>
         } @else {
+          <button class="hit" aria-label="Swap history" (click)="history.emit('swap')"></button>
           <div class="row">
             <strong class="value">{{ percent(d.usedPercent) }}</strong>
             @if (d.usedPercent !== null) {
-              <app-progress-bar [value]="d.usedPercent + ''" />
+              <app-progress-bar class="blue" [value]="d.usedPercent + ''" />
             }
           </div>
           <small>{{ bytes(d.usedBytes) }} / {{ bytes(d.totalBytes) }}</small>
@@ -73,7 +77,7 @@
         <div class="row">
           <strong class="value">{{ percent(d.usedPercent) }}</strong>
           @if (d.usedPercent !== null) {
-            <app-progress-bar [value]="d.usedPercent + ''" />
+            <app-progress-bar class="green" [value]="d.usedPercent + ''" />
           }
         </div>
         <small>{{ bytes(d.usedBytes) }} / {{ bytes(d.totalBytes) }}</small>
@@ -81,8 +85,25 @@
       @if (quality(disks()); as label) {
         <small class="amber">{{ label }}</small>
       }
-    </div></app-metric-card
+      <a class="hit" aria-label="Open root storage" routerLink="/storage"></a></div
+  ></app-metric-card>
+  <app-metric-card
+    label="Network (total)"
+    icon="ui/icons.svg#arrow-down-up"
+    [detail]="(network().collectedAt | date: 'HH:mm:ss') || '—'"
   >
+    <div class="reading">
+      <div class="row traffic">
+        <button aria-label="Receive history" (click)="history.emit('rx')">
+          <span class="green">↓ RX</span>{{ rate(network().data?.rxBytesPerSecond) }}
+        </button>
+        <button aria-label="Send history" (click)="history.emit('tx')">
+          <span class="purple">↑ TX</span>{{ rate(network().data?.txBytesPerSecond) }}
+        </button>
+      </div>
+      <small>{{ quality(network()) || interfaces() }}</small>
+    </div>
+  </app-metric-card>
   <app-metric-card
     label="Uptime"
     icon="ui/icons.svg#clock"
@@ -91,14 +112,14 @@
     <div class="reading" [title]="uptime().reason ?? ''">
       @if (uptime().data; as d) {
         <strong>{{ duration(d.uptimeSeconds) }}</strong><small
-          >Since {{ d.bootTime | date: 'mediumDate' }}</small
+          >Since {{ d.bootTime | date: 'medium' }}</small
         >
       }
       @if (quality(uptime()); as label) {
         <small class="amber">{{ label }}</small>
       }
-    </div></app-metric-card
-  >
+      <button class="hit" aria-label="Uptime and System Info" (click)="info.open()"></button></div
+  ></app-metric-card>
   <app-metric-card
     label="Temperature"
     icon="ui/icons.svg#thermometer"
@@ -107,10 +128,25 @@
     <div class="reading" [title]="temperature().reason ?? ''">
       @if (temperature().data; as d) {
         @if (hottest(); as sensor) {
-          <strong>{{ sensor.celsius }} °C</strong
-          ><small>Highest · {{ sensor.label || sensor.chip }}</small>
+          <div class="row">
+            <strong class="green">{{ sensor.celsius }} °C</strong>
+            <app-mini-trend
+              [sample]="temperature()"
+              [value]="sensor.celsius"
+              unit="°C"
+              [seconds]="seconds()"
+              [series]="sensor.id"
+            />
+          </div>
+          <small>Highest · {{ sensor.label || sensor.chip }}</small>
+          <button
+            class="hit"
+            aria-label="Temperature history"
+            (click)="sensorHistory(sensor.id)"
+          ></button>
         } @else {
-          <strong>Sensor unavailable</strong>
+          <strong>Sensor unavailable</strong
+          ><small>{{ temperature().reason || d.sensors[0]?.reason || 'No sensor reading' }}</small>
         }
       }
       @if (quality(temperature()); as label) {
@@ -119,7 +155,7 @@
     </div></app-metric-card
   >
   <app-metric-card
-    label="Load average"
+    label="Load Average"
     icon="ui/icons.svg#activity"
     [detail]="(load().collectedAt | date: 'HH:mm:ss') || '—'"
   >
@@ -131,21 +167,6 @@
       @if (quality(load()); as label) {
         <small class="amber">{{ label }}</small>
       }
-    </div></app-metric-card
-  >
-  <app-metric-card
-    label="Sessions"
-    icon="ui/icons.svg#monitor"
-    [detail]="(sessions().collectedAt | date: 'HH:mm:ss') || '—'"
-  >
-    <div class="reading" [title]="sessions().reason ?? ''">
-      @if (sessions().data; as d) {
-        <strong>Logins · {{ d.sessionsCount }}</strong
-        ><small>Connected users · {{ d.connectedUsersCount }}</small>
-      }
-      @if (quality(sessions()); as label) {
-        <small class="amber">{{ label }}</small>
-      }
-    </div></app-metric-card
-  >
+      <button class="hit" aria-label="Go to processes" (click)="processes.emit()"></button></div
+  ></app-metric-card>
 </div>

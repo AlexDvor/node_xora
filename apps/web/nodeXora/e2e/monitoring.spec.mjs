@@ -61,7 +61,7 @@ test('direct Routes entry, filters, manual refresh and persisted pause', async (
   await expect(rows).toContainText('2001:db8');
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(rows).toHaveCount(2);
-  await page.getByRole('combobox').selectOption('10');
+  await page.locator('app-resource-header').getByRole('combobox').selectOption('10');
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect.poll(() => audit.frames.some((m) => m.type === 'unsubscribed')).toBe(true);
   expect(getCount()).toBe(1);
@@ -79,7 +79,7 @@ test('direct Routes entry, filters, manual refresh and persisted pause', async (
   expect(audit.sockets).toHaveLength(1);
   await page.getByRole('button', { name: /Resume.*10 s/ }).click();
   await expect(page.getByText('Live updates', { exact: true })).toBeVisible();
-  await expect(page.getByRole('combobox')).toHaveValue('10');
+  await expect(page.locator('app-resource-header').getByRole('combobox')).toHaveValue('10');
   expect(getCount()).toBe(4);
   expect(audit.sockets).toHaveLength(2);
   console.log(
@@ -151,6 +151,104 @@ test('invalid resource is rejected, empty, stale and denied states are distinct'
     await page.getByRole('button', { name: 'Refresh now' }).click();
     await expect(page.locator('main')).toContainText(text);
   }
+});
+
+test('Storage separates reserve, range, missing I/O and a replacement device', async ({
+  page,
+  audit,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('nodexora.refreshSeconds', '0'));
+  let reads = 0;
+  const gib = 1024 ** 3;
+  await page.route('**/api/v1/system/disks', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const index = reads++;
+    const changed = index >= 22;
+    const status = index === 0 || index === 21 ? 'unavailable' : index === 22 ? 'warming_up' : 'ok';
+    const sample = json.data;
+    sample.sequence = 1000 + index;
+    sample.collectedAt = new Date(Date.UTC(2026, 1, 1, 10, 0, index * 10)).toISOString();
+    sample.data = {
+      device: changed ? '/dev/test2' : '/dev/test1',
+      blockDevice: changed ? 'test2' : 'test1',
+      model: 'Demo volume',
+      filesystem: 'ext4',
+      mountPoint: '/',
+      readOnly: changed,
+      totalBytes: 240 * gib,
+      usedBytes: 96 * gib,
+      freeBytes: 144 * gib,
+      availableBytes: 132 * gib,
+      usedPercent: 40,
+      io: {
+        status,
+        windowSeconds: status === 'ok' ? 10 : null,
+        readBytesPerSecond:
+          status === 'ok'
+            ? (changed ? 0 : Math.round(65 + 30 * Math.sin(index) + index * 2)) * 1024 ** 2
+            : null,
+        writeBytesPerSecond:
+          status === 'ok' ? Math.round(24 + 15 * Math.cos(index)) * 1024 ** 2 : null,
+      },
+    };
+    await route.fulfill({ response, json });
+  });
+  await page.goto('/storage');
+  const main = page.locator('app-storage');
+  await expect(main).toContainText('Current I/O unavailable');
+  await expect(main).not.toContainText('Healthy');
+  await expect(main.locator('tbody td').nth(5)).toHaveText('144 GiB');
+  await expect(main.locator('tbody td').nth(6)).toHaveText('132 GiB');
+  await page.getByRole('button', { name: 'Mount details for /' }).press('Enter');
+  await expect(page.locator('#mount-details')).toContainText('12 GiB');
+  await expect(page.locator('#mount-details')).toContainText('test1');
+  const refresh = async () => {
+    const next = reads + 1;
+    await page.getByRole('button', { name: 'Refresh now' }).click();
+    await expect.poll(() => reads).toBe(next);
+    await expect(page.getByRole('button', { name: 'Refresh now' })).toBeEnabled();
+  };
+  for (let i = 1; i <= 20; i++) {
+    await refresh();
+    await expect(main.locator('.peaks')).toContainText(i + ' sample');
+  }
+  const selectRange = async (minutes) =>
+    page.getByRole('button', { name: minutes + ' min', exact: true }).click();
+  await selectRange(1);
+  await expect(main.locator('.peaks')).toContainText('7 samples');
+  const slider = page.getByRole('slider', { name: 'Inspect disk readings' });
+  await slider.press('Home');
+  await expect(slider).toHaveValue('0');
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('1');
+  await selectRange(5);
+  await expect(main.locator('.peaks')).toContainText('20 samples');
+  expect(reads).toBe(21);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [1672, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 941 });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await page.screenshot({
+      path: 'tmp/design-system/storage-populated-' + width + '.png',
+      fullPage: true,
+    });
+  }
+  await refresh();
+  await expect(main).toContainText('Showing earlier readings');
+  await refresh();
+  await expect(main).toContainText('Waiting for the next measurement');
+  await expect(main).toContainText('Read only');
+  await expect(main.locator('app-disk-chart')).toHaveCount(0);
+  await expect(page.locator('#mount-details')).toContainText('test2');
+  await refresh();
+  await expect(main.locator('.peaks')).toContainText('1 sample');
+  await expect(main.locator('.legend')).toContainText('Read 0 B/s');
+  expect(audit.sockets).toHaveLength(0);
+  expect(audit.gets.some((p) => p.endsWith('/metrics/history'))).toBe(false);
 });
 
 test('Storage releases the socket and uses the new Settings interval on return', async ({
@@ -253,7 +351,6 @@ test('Dashboard shares a single current snapshot and stream across widgets', asy
   expect(audit.gets.slice().sort()).toEqual([
     '/api/v1/health',
     '/api/v1/metrics/current',
-    '/api/v1/metrics/history',
     '/api/v1/system/info',
   ]);
   await page.setViewportSize({ width: 1360, height: 900 });
@@ -384,6 +481,7 @@ test('Dashboard handles late REST, section quality changes, loss and restart', a
     'example.service',
   ])
     await expect(page.locator('#dashboard')).toContainText(label);
+  await page.getByRole('button', { name: 'RAM history' }).click();
   sendUpdate();
   await expect(ram).toContainText('Last known values');
   await expect.poll(() => histories).toBe(1);
@@ -405,6 +503,12 @@ for (const interval of [2, 30]) {
       );
       await page.goto('/dashboard');
       await expect(page.getByText('Live updates', { exact: true })).toBeVisible();
+      const pause = page.getByRole('button', { name: 'Pause', exact: true });
+      await pause.focus();
+      await page.evaluate(() => document.fonts.ready);
+      const card = page.locator('app-metric-card').first();
+      await expect(card.locator('.value')).toBeVisible();
+      const position = await card.boundingBox();
       await page.evaluate(() => {
         const host = document.querySelector('#dashboard');
         window.delivery = { longTasks: 0, patches: 0 };
@@ -420,9 +524,11 @@ for (const interval of [2, 30]) {
         .poll(() => audit.frames.some((m) => m.type === 'update'), { timeout: 40000 })
         .toBe(true);
       const frames = audit.frames.filter((m) => m.type === 'update' || m.type === 'snapshot');
+      await expect(pause).toBeFocused();
+      expect(await card.boundingBox()).toEqual(position);
       expect(audit.sockets).toHaveLength(1);
-      expect(audit.gets.filter((p) => p.endsWith('/metrics/history'))).toHaveLength(1);
-      expect(audit.gets).toHaveLength(4);
+      expect(audit.gets.filter((p) => p.endsWith('/metrics/history'))).toHaveLength(0);
+      expect(audit.gets).toHaveLength(3);
       expect(
         audit.frames.filter((m) => m.type === 'subscribed').map((m) => m.intervalSeconds),
       ).toEqual([interval]);
@@ -449,6 +555,7 @@ test('Dashboard history switches ranges and metrics independently of delivery', 
     if (url.pathname.endsWith('/metrics/history')) queries.push(url.searchParams);
   });
   await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'CPU history' }).click();
   const panel = page.locator('app-metric-history');
   await expect(panel.getByRole('slider')).toBeVisible();
   const chart = panel.getByRole('slider');
@@ -498,6 +605,7 @@ test('Dashboard shows no readings when both current RX and its history are missi
     await route.fulfill({ response, json });
   });
   await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'CPU history' }).click();
   const panel = page.locator('app-metric-history');
   await expect(panel.getByRole('slider')).toBeVisible();
   await panel.getByRole('combobox').selectOption('rx');
@@ -537,10 +645,13 @@ test('History draws measured timestamps and leaves a break at missing values', a
   });
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'CPU history' }).click();
   const panel = page.locator('app-metric-history');
   const chart = panel.getByRole('slider');
   await expect(chart).toHaveAttribute('aria-valuemax', '145');
-  const d = await chart.locator('path').getAttribute('d');
+  const d = await chart.locator('svg:not(.area) path').getAttribute('d');
+  const area = await chart.locator('.area path').getAttribute('d');
+  expect(area.match(/Z/g)).toHaveLength(2);
   expect(d.match(/M/g)).toHaveLength(2);
   await chart.focus();
   await page.keyboard.press('Home');
@@ -629,7 +740,7 @@ test('Services distinguishes unit scope, running and active and loads only expan
   await group.getByRole('button', { name: /^Running/ }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('system');
-  await group.getByRole('button', { name: /Active, not running/ }).click();
+  await page.getByRole('button', { name: /Active, not running/ }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('user');
   await page.getByRole('button', { name: 'Clear filters' }).click();
@@ -637,6 +748,15 @@ test('Services distinguishes unit scope, running and active and loads only expan
   await expand.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('app-unit-detail')).toContainText('222');
+  await page.getByRole('searchbox').fill('worker');
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Services' }).locator('.chosen')).toContainText(
+    'user',
+  );
+  await expect(page.getByRole('searchbox')).toHaveValue('worker');
+  await page.getByRole('button', { name: 'Cards', exact: true }).click();
+  await expect(page.locator('article.chosen')).toContainText('user');
+  await page.getByRole('searchbox').clear();
   await page.locator('app-services').screenshot({ path: 'tmp/f4-services.png' });
   await page.getByRole('button', { name: 'Details for system worker@1.service' }).click();
   await expect(page.locator('app-unit-detail')).toContainText('111');
@@ -689,7 +809,8 @@ test('Process browser preserves its page across live updates and resets filters 
   await page.getByRole('button', { name: 'All processes' }).click();
   const panel = page.locator('app-processes-panel');
   const row = panel.locator('tbody tr');
-  await expect(row).toContainText('UID 0');
+  await expect(panel.getByRole('columnheader').nth(1)).toHaveText('UID');
+  await expect(row.getByRole('cell').nth(1)).toHaveText('0');
   await expect(row).toContainText('Waiting');
   await panel.getByRole('searchbox').fill('worker');
   await panel.getByRole('textbox', { name: 'User ID' }).fill('0');
@@ -760,7 +881,8 @@ test('Network shares traffic, follows interfaces and carries route and listener 
   await page.getByRole('button', { name: 'IPv6', exact: true }).click();
   await page.getByRole('link', { name: /View Routes/ }).click();
   await expect(page.locator('tbody tr')).toHaveCount(1);
-  await page.getByRole('link', { name: '2001:db8::/64' }).click();
+  await page.getByRole('button', { name: '2001:db8::/64' }).click();
+  await page.getByRole('link', { name: /Open in Network/ }).click();
   await expect(page.locator('.chosen')).toContainText('2001:db8');
   await page.locator('main a[href="/firewall"]').click();
   await page.getByRole('link', { name: 'Open in Network' }).click();
@@ -816,6 +938,212 @@ test('Network isolates missing addresses, truncated sockets and multipath during
   await expect(page.locator('app-bandwidth')).toBeVisible();
   expect(audit.sockets).toHaveLength(0);
 });
+test('Route inspector preserves multipath selection across Network and browser Back', async ({
+  page,
+  audit,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('nodexora.refreshSeconds', '0');
+    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+  });
+  let removed = false;
+  await page.route('**/routing/routes', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const data = json.data.data;
+    if (removed) json.data.sequence += 100;
+    else
+      data.routes.push({
+        ...data.routes[0],
+        table: '100',
+        destination: '10.0.0.0/8',
+        multipath: [
+          { interface: 'demo0', gateway: '192.0.2.1', weight: 2 },
+          { interface: 'bridge1', gateway: '192.0.2.2', weight: 3 },
+        ],
+      });
+    await route.fulfill({ response, json });
+  });
+  await page.goto('/routes');
+  await page.getByRole('button', { name: /IPv4 routes/ }).click();
+  await page.getByLabel('Routing table', { exact: true }).selectOption('100');
+  const destination = page.getByRole('button', { name: '10.0.0.0/8' });
+  await destination.press('Enter');
+  await expect(page.locator('.hops')).toContainText('Weight 3');
+  await page.getByRole('button', { name: 'Copy destination' }).click();
+  await expect(page.getByText(/Copy unavailable/)).toBeVisible();
+  await page.getByRole('link', { name: /Open in Network/ }).click();
+  await expect(page.locator('.chosen')).toContainText('10.0.0.0/8');
+  await expect(page.locator('app-route-path .path')).toHaveCount(2);
+  await expect(page.locator('app-bandwidth h3 small')).toHaveCount(2);
+  expect(page.url()).not.toContain('10.0.0.0');
+  await page.getByRole('link', { name: /View Routes/ }).click();
+  await expect(page.getByLabel('Routing table', { exact: true })).toHaveValue('100');
+  await expect(page.getByRole('button', { name: /IPv4 routes/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(destination).toHaveAttribute('aria-pressed', 'true');
+  await page.goBack();
+  await expect(page.locator('.chosen')).toContainText('10.0.0.0/8');
+  await page.goBack();
+  await expect(destination).toBeFocused();
+  removed = true;
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(page.getByText(/Route no longer listed/)).toBeVisible();
+  await expect(page.locator('app-route-path')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Open in Network/ })).toHaveCount(0);
+  expect(audit.sockets).toHaveLength(0);
+});
+
+test('Services limits journal access to the matching user unit', async ({ page, audit }) => {
+  await page.addInitScript(() => localStorage.setItem('nodexora.refreshSeconds', '0'));
+  const units = [
+    'nginx',
+    'ssh',
+    'docker',
+    'postgresql',
+    'nodexora-api',
+    'nodexora-api',
+    'backup',
+  ].map((name, i) => ({
+    scope: i === 5 ? 'user' : 'system',
+    name: name + '.service',
+    description: [
+      'Web server',
+      'Secure shell',
+      'Container runtime',
+      'Database server',
+      'System instance',
+      'NodeXora API',
+      'Scheduled backup',
+    ][i],
+    loadState: 'loaded',
+    activeState: i === 6 ? 'failed' : 'active',
+    subState: i === 6 ? 'failed' : 'running',
+    mainPid: null,
+  }));
+  await page.route('**/api/v1/services', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.data.data = { scope: 'mock', units, runningCount: 6 };
+    await route.fulfill({ response, json });
+  });
+  await page.route('**/api/v1/services/*', async (route) => {
+    const url = new URL(route.request().url());
+    const data = units.find(
+      (unit) =>
+        unit.name === url.pathname.split('/').at(-1) &&
+        unit.scope === url.searchParams.get('scope'),
+    );
+    await route.fulfill({ json: { data: { ...data, mainPid: 321 } } });
+  });
+  await page.goto('/services');
+  await expect(page.locator('article')).toHaveCount(6);
+  const journalRequests = [];
+  await page.route('**/api/v1/logs?*', (route) => {
+    journalRequests.push(new URL(route.request().url()).searchParams.get('limit'));
+    return route.fulfill({
+      json: {
+        data: {
+          scope: 'mock NodeXora journal',
+          direction: 'forward',
+          hasMore: false,
+          gaps: null,
+          nextCursor: null,
+          entries: ['Configuration loaded', 'Listening on local socket', 'Health check passed'].map(
+            (message, i) => ({
+              cursor: 's=' + i,
+              unit: 'nodexora-api.service',
+              timestamp: new Date(Date.UTC(2026, 1, 1, 10, 0, i)).toISOString(),
+              priority: 6,
+              pid: 321,
+              identifier: 'NodeXora',
+              bootId: null,
+              message,
+            }),
+          ),
+        },
+      },
+    });
+  });
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await expect(page.locator('article')).toHaveCount(7);
+  await page.getByRole('button', { name: /Inspect failed/ }).click();
+  await expect(page.locator('#unit-details')).toContainText('backup.service');
+  await page.getByRole('button', { name: 'Details for system nodexora-api.service' }).click();
+  await expect(page.locator('app-unit-detail')).toContainText('System instance');
+  expect(audit.gets.filter((p) => p.endsWith('/logs'))).toHaveLength(0);
+  expect(journalRequests).toEqual([]);
+  await page.getByRole('button', { name: 'Details for user nodexora-api.service' }).click();
+  await expect(page.locator('app-service-journal')).toContainText('mock NodeXora journal');
+  await expect(page.locator('app-service-journal .list-item')).toHaveCount(3);
+  await expect(page.locator('app-service-journal')).toContainText('Health check passed');
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await page.getByRole('button', { name: 'Cards', exact: true }).click();
+  expect(journalRequests).toEqual(['3']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [1672, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 941 });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    if (width > 720) {
+      const rail = await page.locator('app-sidebar aside').boundingBox();
+      expect((await page.locator('h1').boundingBox()).x).toBeGreaterThanOrEqual(
+        rail.x + rail.width,
+      );
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await page.screenshot({
+      path: 'tmp/design-system/services-populated-' + width + '.png',
+      fullPage: true,
+    });
+  }
+  await page.getByRole('link', { name: /View Logs/ }).click();
+  await expect(page.locator('app-logs')).toContainText(
+    'Current user journal · nodexora-api.service',
+  );
+});
+
+test('Firewall follows an IPv6 listener and clears details when it disappears', async ({
+  page,
+  audit,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('nodexora.refreshSeconds', '0'));
+  let removed = false;
+  await page.route('**/network/connections', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const data = json.data.data;
+    data.truncated = true;
+    if (removed) json.data.sequence += 100;
+    else
+      data.connections.push({
+        ...data.connections[0],
+        localAddress: '::',
+        protocol: 'tcp6',
+        inode: '12345',
+      });
+    await route.fulfill({ response, json });
+  });
+  await page.goto('/firewall');
+  const port = page.getByRole('button', { name: /Inspect tcp6/ });
+  await port.press('Enter');
+  await expect(page.locator('dd')).toContainText(['IPv6', '::', 'Wildcard']);
+  await expect(page.getByText(/Partial socket list/)).toBeVisible();
+  await page.getByRole('link', { name: 'Open in Network' }).click();
+  await expect(page.getByRole('button', { name: /Clear filter/ })).toContainText('[::]:8080');
+  await expect(page.locator('tbody').last().locator('tr')).toHaveCount(1);
+  await page.locator('nav a[href="/firewall"]').click();
+  await port.click();
+  removed = true;
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(page.getByText(/Socket no longer listed/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open in Network' })).toHaveCount(0);
+  expect(audit.sockets).toHaveLength(0);
+});
+
 test('Network releases all live resources between visits', async ({ page, audit, request }) => {
   const [interfaces, traffic] = await Promise.all(
     ['interfaces', 'traffic'].map(
@@ -854,4 +1182,629 @@ test('Network releases all live resources between visits', async ({ page, audit,
   }
   console.log('Network after GC', snapshots);
   await session.detach();
+});
+
+test('Logs uses the local journal and releases it on pause, explorer and exit', async ({
+  page,
+  audit,
+}) => {
+  await page.goto('/logs');
+  await expect(page.getByText('No journal entries in this window.')).toBeVisible();
+  expect(audit.frames.filter((m) => m.topic === 'logs' && m.type === 'subscribed')).toHaveLength(1);
+  expect(audit.gets.filter((p) => p.endsWith('/logs'))).toHaveLength(1);
+  await expect(page.locator('main')).not.toContainText('Terminal');
+  await page.getByLabel('Auto-scroll').uncheck();
+  await page.getByRole('button', { name: /Jump to latest/ }).click();
+  await expect(page.getByLabel('Auto-scroll')).toBeChecked();
+  const closed = audit.sockets[0].waitForEvent('close');
+  await page.getByRole('button', { name: 'Pause stream' }).click();
+  await closed;
+  await page.getByRole('button', { name: 'Resume stream' }).click();
+  await expect.poll(() => audit.gets.filter((p) => p.endsWith('/logs')).length).toBe(2);
+  const second = audit.sockets[1].waitForEvent('close');
+  await page.getByRole('button', { name: 'Log Explorer' }).click();
+  await second;
+  await page.getByLabel('Since (local)').fill('2026-04-14T12:00');
+  await page.getByLabel('Until (local)').fill('2026-04-14T10:00');
+  await page.getByRole('button', { name: 'Apply dates' }).click();
+  await expect(page.getByRole('alert')).toContainText('Start time');
+  await page.getByRole('button', { name: 'Live Logs' }).click();
+  await expect(page.getByText('No journal entries in this window.')).toBeVisible();
+  const final = audit.sockets.at(-1).waitForEvent('close');
+  await page.locator('nav a[href="/settings"]').click();
+  await final;
+});
+
+test('Logs handles overlapping reads, safe text, selection, gaps and reconnect', async ({
+  page,
+  audit,
+}, testInfo) => {
+  const entry = (id) => ({
+    cursor: 's=' + id,
+    unit: 'nodexora-api.service',
+    timestamp: new Date(Date.UTC(2026, 1, 1, 10, 0, id)).toISOString(),
+    priority: id === 24 ? null : id % 5 === 0 ? 3 : id % 4 === 0 ? 4 : 6,
+    pid: 300,
+    identifier: 'NodeXora',
+    bootId: null,
+    message:
+      id === 24 ? '<img src=x onerror=alert(1)>' : 'Request ' + id + ' · GET /api/v1/system/info',
+  });
+  const data = (entries) => ({
+    scope: 'Isolated test journal',
+    entries,
+    nextCursor: entries.at(-1)?.cursor ?? null,
+    hasMore: false,
+    direction: 'forward',
+    gaps: null,
+  });
+  let release;
+  const delayed = new Promise((resolve) => (release = resolve));
+  let send,
+    disconnect,
+    reads = 0,
+    connections = 0;
+  await page.route('**/logs?*', async (route) => {
+    if (++reads === 1) await delayed;
+    await route.fulfill({
+      json: { data: data(Array.from({ length: 24 }, (_, i) => entry(i + 1))) },
+    });
+  });
+  await page.routeWebSocket('**/api/v1/ws', (ws) => {
+    const streamId = 'stream' + ++connections;
+    disconnect = () => ws.close();
+    ws.onMessage((raw) => {
+      const msg = JSON.parse(raw);
+      if (msg.type !== 'subscribe') return;
+      send = (frame) =>
+        ws.send(
+          JSON.stringify({
+            protocolVersion: 1,
+            streamId,
+            topic: 'logs',
+            subscriptionId: 'active',
+            ...frame,
+          }),
+        );
+      send({ type: 'subscribed', requestId: msg.requestId });
+      send({ type: 'resync_required', reason: 'LOAD_RECENT_LOGS_VIA_REST' });
+      send({
+        type: 'update',
+        sequence: 1,
+        collectedAt: null,
+        requestId: null,
+        data: data([entry(24), entry(25)]),
+      });
+    });
+  });
+  await page.goto('/logs');
+  await expect.poll(() => reads).toBe(1);
+  release();
+  const rows = page.locator('tbody tr');
+  await expect(rows).toHaveCount(25);
+  await expect(page.locator('tbody img')).toHaveCount(0);
+  await page.getByLabel('Severity or higher').selectOption('unknown');
+  await expect(rows).toHaveCount(1);
+  await rows.getByRole('button').press('Enter');
+  await expect(page.locator('pre')).toContainText('<img');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByLabel('Search loaded entries').fill('Request 12');
+  await expect(rows).toHaveCount(1);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByLabel('Auto-scroll').uncheck();
+  send({
+    type: 'update',
+    sequence: 2,
+    collectedAt: null,
+    requestId: null,
+    data: data([entry(26)]),
+  });
+  await expect(rows).toHaveCount(26);
+  await expect(page.locator('pre')).toContainText('<img');
+  for (const width of [1672, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 941 });
+    await page.screenshot({ path: testInfo.outputPath('logs-' + width + '.png'), fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  send({ type: 'resync_required', reason: 'JOURNAL_GAP' });
+  await expect(page.getByText(/Journal gap/)).toBeVisible();
+  await expect.poll(() => reads).toBe(2);
+  expect(connections).toBe(1);
+  disconnect();
+  await expect.poll(() => reads).toBe(3);
+  await expect(rows).toHaveCount(25);
+  expect(connections).toBe(2);
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Request 12');
+});
+
+test('Logs distinguishes access denied from an empty journal and retries', async ({
+  page,
+  audit,
+}) => {
+  let denied = true;
+  await page.route('**/logs?*', async (route) => {
+    if (denied) await route.fulfill({ status: 403, json: {} });
+    else await route.continue();
+  });
+  await page.goto('/logs');
+  await expect(page.getByRole('alert')).toContainText('Access denied');
+  // Edge reports the intentionally rejected request to the console.
+  expect(audit.errors.shift()).toMatch(/^Failed to load resource: .*403 \(Forbidden\)$/);
+  await expect(page.locator('main')).not.toContainText('No journal entries');
+  denied = false;
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByText('No journal entries in this window.')).toBeVisible();
+});
+test('Logs respects a paused start and releases subscriptions on repeated navigation', async ({
+  page,
+  audit,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('nodexora.refreshSeconds', '0'));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/logs');
+  await expect(page.getByText('No journal entries in this window.')).toBeVisible();
+  expect(audit.sockets).toHaveLength(0);
+  await page.getByRole('button', { name: 'Resume all updates' }).click();
+  const session = await page.context().newCDPSession(page);
+  for (let visit = 1; visit <= 5; visit++) {
+    if (visit > 1) await page.locator('nav a[href="/logs"]').click();
+    await expect
+      .poll(() => audit.frames.filter((m) => m.topic === 'logs' && m.type === 'subscribed').length)
+      .toBe(visit);
+    await expect(page.getByText('No journal entries in this window.')).toBeVisible();
+    expect(audit.sockets).toHaveLength(visit);
+    const close = audit.sockets.at(-1).waitForEvent('close');
+    await page.locator('nav a[href="/settings"]').click();
+    await close;
+    if (visit === 3 || visit === 5) {
+      await session.send('HeapProfiler.collectGarbage');
+      const { usedSize } = await session.send('Runtime.getHeapUsage');
+      console.log('Logs after GC', visit, usedSize, await session.send('Memory.getDOMCounters'));
+    }
+  }
+  expect(audit.gets.filter((p) => p.endsWith('/logs'))).toHaveLength(6);
+  await session.detach();
+});
+
+test('Settings previews changes without subscriptions, persists interval and resets local options', async ({
+  page,
+  audit,
+}, testInfo) => {
+  await page.goto('/settings');
+  const preview = page.locator('.preview');
+  await expect(preview).toContainText('mock-host');
+  const initial = [...audit.gets];
+  await page.getByRole('button', { name: 'Ocean' }).press('Enter');
+  await page.getByRole('checkbox', { name: /Compact layout/ }).check();
+  await page.getByRole('button', { name: '10 s', exact: true }).click();
+  await page.getByRole('checkbox', { name: /Connection lost/ }).uncheck();
+  await expect(preview).toContainText('Compact');
+  await expect(preview).toContainText('Ocean');
+  await expect(preview).toContainText('Every 10 s');
+  expect(audit.gets).toEqual(initial);
+  expect(audit.sockets).toHaveLength(0);
+  await page.reload();
+  await expect(preview).toContainText('Every 10 s');
+  await expect(page.getByRole('checkbox', { name: /Connection lost/ })).not.toBeChecked();
+  for (const width of [1672, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 941 });
+    await page.screenshot({
+      path: testInfo.outputPath('settings-' + width + '.png'),
+      fullPage: true,
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  const reset = page.getByRole('button', { name: 'Restore defaults…', exact: true });
+  await reset.click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(reset).toBeFocused();
+  await expect(preview).toContainText('Ocean');
+  await reset.click();
+  await page.getByRole('button', { name: 'Restore defaults', exact: true }).click();
+  await expect(preview).toContainText('Every 5 s');
+  await expect(preview).toContainText('Comfortable');
+  await expect(preview).toContainText('Violet');
+  await expect(page.getByRole('checkbox', { name: /Connection lost/ })).toBeChecked();
+  expect(audit.sockets).toHaveLength(0);
+});
+
+test('Settings survives disabled storage and preserves session changes across routes', async ({
+  page,
+  audit,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('disabled', 'SecurityError');
+      },
+    });
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/settings');
+  await expect(page.getByRole('alert')).toContainText('Session only');
+  await page.getByRole('button', { name: 'Mint' }).click();
+  await page.getByRole('button', { name: '30 s', exact: true }).click();
+  await page.locator('nav a[href="/network"]').click();
+  await expect
+    .poll(() => audit.frames.filter((m) => m.type === 'subscribed').map((m) => m.intervalSeconds))
+    .toEqual([30, 30, 30]);
+  await page.locator('nav a[href="/settings"]').click();
+  await expect(page.locator('.preview')).toContainText('Mint');
+  await expect(page.locator('.preview')).toContainText('Every 30 s');
+  await page.reload();
+  await expect(page.locator('.preview')).toContainText('Every 5 s');
+});
+
+test('Settings and all live routes discard reconnects after navigation during 1013', async ({
+  page,
+}) => {
+  const visits = [];
+  await page.routeWebSocket('**/api/v1/ws', (ws) => {
+    const topics = [];
+    visits.push(topics);
+    ws.onMessage((raw) => {
+      const msg = JSON.parse(raw);
+      if (msg.type !== 'subscribe') return;
+      topics.push(msg.topic);
+      if (topics[0] !== 'network.interfaces' || topics.length === 3)
+        ws.close({ code: 1013, reason: 'slow client' });
+    });
+  });
+  await page.goto('/settings');
+  for (const route of [
+    'dashboard',
+    'network',
+    'routes',
+    'services',
+    'firewall',
+    'logs',
+    'storage',
+  ]) {
+    // The previous page can still show Offline while the next lazy route loads.
+    const visit = visits.length;
+    await page.locator('nav a[href="/' + route + '"]').click();
+    await expect.poll(() => visits[visit]?.length).toBe(route === 'network' ? 3 : 1);
+    await expect(page.locator('header')).toContainText('Offline');
+  }
+  await page.locator('nav a[href="/settings"]').click();
+  await expect(page.locator('header')).toContainText('Idle');
+  await page.waitForTimeout(1700);
+  expect(visits).toHaveLength(7);
+  expect(visits.flat()).toEqual([
+    'metrics.current',
+    'network.interfaces',
+    'routing.routes',
+    'network.connections',
+    'routing.routes',
+    'services',
+    'network.connections',
+    'logs',
+    'system.disks',
+  ]);
+});
+
+const capture = process.env.NX_DESIGN_CAPTURE;
+if (capture === 'before' || capture === 'after') {
+  test('Design System comparison on a paused mock snapshot', async ({ page, audit }) => {
+    const folder = 'tmp/design-system';
+    const har = folder + '/mock.har';
+    await page.routeFromHAR(har, {
+      url: '**/api/**',
+      update: capture === 'before',
+      updateContent: 'embed',
+    });
+    await page.addInitScript(() => localStorage.setItem('nodexora.refreshSeconds', '0'));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const route of [
+      'dashboard',
+      'network',
+      'routes',
+      'services',
+      'firewall',
+      'logs',
+      'storage',
+      'settings',
+    ]) {
+      await page.goto('/' + route);
+      await page.locator('h1').waitFor();
+      await page.waitForLoadState('networkidle');
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [1672, 820, 390, 320]) {
+        await page.setViewportSize({ width, height: 941 });
+        await page.screenshot({
+          path: folder + '/' + capture + '/' + route + '-' + width + '.png',
+          fullPage: true,
+        });
+        if (capture === 'after')
+          expect
+            .soft(await page.evaluate(() => document.documentElement.scrollWidth), route)
+            .toBeLessThanOrEqual(width);
+      }
+    }
+    expect(audit.sockets).toHaveLength(0);
+  });
+}
+
+test('Design System keeps the active theme, keyboard focus and density across pages', async ({
+  page,
+}) => {
+  const colors = new Set();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/settings');
+  for (const name of ['Violet', 'Ocean', 'Mint']) {
+    await page.getByRole('button', { name }).press('Enter');
+    const density = page.getByRole('checkbox', { name: /Compact layout/ });
+    let regular;
+    for (const compact of [false, true]) {
+      await density.setChecked(compact);
+      await page.locator('nav a[href="/routes"]').click();
+      const cards = page.locator('.summary-strip button');
+      await cards.first().focus();
+      await page.keyboard.press('Tab');
+      await expect(cards.nth(1)).toBeFocused();
+      await page.keyboard.press('Space');
+      const card = cards.nth(1);
+      await expect(card).toHaveAttribute('aria-pressed', 'true');
+      await expect(card).toHaveCSS('outline-style', 'solid');
+      await expect(card).toHaveCSS('transition-duration', '0s');
+      const accent = await card.evaluate((el) => getComputedStyle(el).outlineColor);
+      await expect(card).toHaveCSS('border-top-color', accent);
+      colors.add(accent);
+      const padding = await page
+        .locator('tbody td')
+        .first()
+        .evaluate((el) => parseFloat(getComputedStyle(el).paddingTop));
+      if (!compact) regular = padding;
+      else expect(padding).toBeLessThan(regular);
+      await page.keyboard.press('Shift+Tab');
+      await expect(cards.first()).toBeFocused();
+      await page.locator('nav a[href="/dashboard"]').click();
+      await expect(page.locator('app-metric-card .icon').first()).toHaveCSS('color', accent);
+      await expect(page.locator('app-progress-bar').first()).toHaveCSS('color', accent);
+      await page.getByRole('button', { name: 'CPU history' }).click();
+      await expect(page.getByRole('slider').first().locator('svg').last()).toHaveCSS(
+        'color',
+        accent,
+      );
+      await page.locator('nav a[href="/settings"]').click();
+    }
+  }
+  expect(colors.size).toBe(3);
+});
+
+test('Shell search supports keyboard navigation and returns focus on Escape', async ({
+  page,
+  audit,
+}) => {
+  await page.goto('/settings');
+  const search = page.getByRole('button', { name: 'Search pages' });
+  await search.focus();
+  await page.keyboard.press('Control+k');
+  const dialog = page.getByRole('dialog', { name: 'Search pages' });
+  const field = dialog.getByRole('textbox');
+  await expect(field).toBeFocused();
+  await expect(dialog.getByRole('link')).toHaveCount(8);
+  await page.screenshot({ path: 'tmp/design-system/search.png', animations: 'disabled' });
+  await field.fill('unknown');
+  await expect(dialog.getByRole('status')).toContainText('No matching');
+  await page.keyboard.press('Escape');
+  await expect(search).toBeFocused();
+  await search.click();
+  await field.fill('  sE');
+  await field.press('ArrowDown');
+  await expect(dialog.getByRole('link', { name: 'Services' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(dialog.getByRole('link', { name: 'Settings' })).toBeFocused();
+  expect(audit.sockets).toHaveLength(0);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/services$/);
+  await page.keyboard.press('Meta+k');
+  await field.fill('fire');
+  await field.press('Enter');
+  await expect(page).toHaveURL(/\/firewall$/);
+  await page.getByRole('link', { name: 'NodeXora home' }).click();
+  await expect(page.locator('nav [aria-current=page]')).toHaveText('Dashboard');
+});
+
+test('Shell shares Dashboard readings and releases the stream on exit', async ({ page, audit }) => {
+  await page.goto('/dashboard');
+  const host = page.locator('header .host');
+  await expect(host).toContainText('Live');
+  await expect(page.locator('aside footer')).toContainText('GiB RAM');
+  await host.click();
+  const info = page.getByRole('dialog', { name: 'System Info' });
+  await expect(info).toContainText('GiB');
+  await expect(info).toContainText('Live stream');
+  await page.screenshot({ path: 'tmp/design-system/system-info.png', animations: 'disabled' });
+  await expect(info).toContainText('HTTP');
+  expect(audit.gets.filter((p) => p.endsWith('/metrics/current'))).toHaveLength(1);
+  await page.keyboard.press('Escape');
+  await expect(host).toBeFocused();
+  await page.locator('nav a[href="/settings"]').click();
+  await expect(host).toContainText('Idle');
+  await page.locator('app-sidebar footer button').click();
+  await expect.poll(() => audit.gets.filter((p) => p.endsWith('/metrics/current')).length).toBe(2);
+  await expect(info).not.toContainText('Reading metrics');
+  await info.getByRole('button', { name: 'Close' }).click();
+  expect(audit.sockets).toHaveLength(1);
+  expect(audit.sockets[0].isClosed()).toBe(true);
+});
+
+test('Shell keeps long hostnames and all navigation reachable on narrow displays', async ({
+  page,
+}) => {
+  const hostname = 'server-' + 'long-name-'.repeat(20) + 'local';
+  await page.route('**/system/info', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.data.hostname = hostname;
+    await route.fulfill({ response, json });
+  });
+  await page.goto('/settings');
+  await expect(page.locator('header .host')).toContainText(hostname);
+  const links = page.locator('nav a');
+  await expect(links).toHaveCount(8);
+  await page.getByRole('checkbox', { name: 'Collapse navigation' }).press('Space');
+  await expect(page.locator('app-sidebar aside')).toHaveCSS('width', '70px');
+  await page.getByRole('checkbox', { name: 'Collapse navigation' }).uncheck();
+  for (const width of [1672, 1101, 820, 721, 480, 390, 320]) {
+    await page.setViewportSize({ width, height: 520 });
+    await expect
+      .poll(() => page.locator('header').evaluate((el) => el.scrollWidth <= el.clientWidth))
+      .toBe(true);
+    await expect(page.locator('header .settings')).toBeInViewport();
+    await expect(page.locator('header .search')).toBeInViewport();
+  }
+  await page.locator('header .host').click();
+  const info = page.getByRole('dialog');
+  await expect(info).toContainText(hostname);
+  expect(await info.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.keyboard.press('Escape');
+  for (const link of await links.all()) {
+    await expect(link).toBeInViewport();
+    await link.press('Enter');
+    await expect(link).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('nav [aria-current]')).toHaveCount(1);
+  }
+});
+
+test('Dashboard cards open history on demand, restore focus and link to server tools', async ({
+  page,
+  audit,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('nodexora.refreshSeconds', '0');
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async () => {
+          throw new Error('Denied');
+        },
+      },
+    });
+  });
+  await page.goto('/dashboard');
+  const main = page.locator('#dashboard');
+  const history = main.locator('app-metric-history');
+  await expect(history).toHaveCount(0);
+  for (const [button, series] of [
+    ['RAM', 'memory'],
+    ['Send', 'tx'],
+    ['Receive', 'rx'],
+    ['Temperature', 'temperature:mock-sensor'],
+    ['Swap', 'swap'],
+  ]) {
+    const card = main.getByRole('button', { name: button + ' history', exact: true });
+    await card.press('Enter');
+    await expect(history.getByRole('combobox')).toHaveValue(series);
+    await expect(history).toBeFocused();
+    await history.getByRole('button', { name: 'Close history' }).click();
+    await expect(card).toBeFocused();
+  }
+  await main.getByRole('button', { name: 'Copy LAN address' }).click();
+  await expect(main).toContainText('Clipboard unavailable');
+  await main.getByRole('button', { name: 'System Info', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('Memory');
+  await page.keyboard.press('Escape');
+  expect(audit.gets.filter((p) => p.endsWith('/metrics/current'))).toHaveLength(1);
+  await main.getByRole('link', { name: 'Open root storage' }).click();
+  await expect(page).toHaveURL(/\/storage$/);
+});
+
+test('Dashboard fits populated panels and links the selected service by scope', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1672, height: 941 });
+  await page.addInitScript(() => localStorage.setItem('nodexora.refreshSeconds', '0'));
+  const units = ['nginx', 'ssh', 'docker'].map((name, i) => ({
+    name: name + '.service',
+    description: ['Web server', 'Secure shell', 'Container runtime'][i],
+    activeState: 'active',
+    subState: 'running',
+    loadState: 'loaded',
+    mainPid: 100 + i,
+    scope: i === 1 ? 'user' : 'system',
+  }));
+  const services = { scope: 'mock', units, runningCount: 3 };
+  await page.route('**/metrics/current', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const s = json.data.sections;
+    s.services.data = services;
+    s.sessions.data = {
+      scope: 'mock',
+      sessionsCount: 1,
+      connectedUsersCount: 1,
+      partial: false,
+      sessions: [
+        {
+          sessionId: 'c3',
+          uid: 1000,
+          username: 'operator',
+          state: 'active',
+          type: 'tty',
+          service: 'login',
+          remote: false,
+          remoteHost: null,
+          tty: 'tty1',
+          seat: 'seat0',
+          leaderPid: 101,
+          startedAt: s.sessions.collectedAt,
+          durationSeconds: 0,
+          idleHint: false,
+          idleSince: null,
+          missingMetadataReason: 'none',
+        },
+      ],
+    };
+    s.processes.data.processes = Array.from({ length: 10 }, (_, i) => ({
+      id: 'worker' + i,
+      pid: 300 + i,
+      uid: i,
+      name: 'worker-' + i,
+      state: 'R',
+      rssBytes: 1000000,
+      memoryPercent: 1,
+      memoryReason: null,
+      cpuPercent: 10 - i,
+      cpuReason: null,
+      username: null,
+    }));
+    s.cpu.data.cores = [28, 21, 19, 24].map((usedPercent, i) => ({ id: 'cpu' + i, usedPercent }));
+    await route.fulfill({ response, json });
+  });
+  await page.route('**/api/v1/services', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.data.data = services;
+    await route.fulfill({ response, json });
+  });
+  await page.route('**/services/ssh.service?*', (route) =>
+    route.fulfill({ json: { data: units[1] } }),
+  );
+  await page.goto('/dashboard');
+  const panel = page.locator('app-processes-panel');
+  await expect(panel.locator('tbody tr')).toHaveCount(10);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: 'tmp/design-system/populated-dashboard.png' });
+  const bottom = await page.locator('.overview').boundingBox();
+  expect(bottom.y + bottom.height).toBeLessThanOrEqual(941);
+  await panel.getByRole('button', { name: /Users/ }).click();
+  await expect(panel).toContainText('connected users');
+  await expect(panel.getByRole('cell', { name: 'operator' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Compact' }).click();
+  await expect(panel.locator('app-cpu-cores')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Expand processes' }).click();
+  await page.keyboard.press('Escape');
+  await expect(panel.getByRole('button', { name: 'Expand processes' })).toBeFocused();
+  await page
+    .locator('app-active-services')
+    .getByRole('link', { name: /ssh.service/ })
+    .click();
+  await expect(page.getByRole('button', { name: 'Close user ssh.service' })).toBeVisible();
+  await expect(page.locator('app-unit-detail')).toContainText('101');
 });

@@ -5,6 +5,8 @@ import {
   ElementRef,
   inject,
   input,
+  model,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -26,11 +28,13 @@ export class MetricHistory {
   readonly sources = input.required<Sources>();
   readonly seconds = input.required<number>();
   readonly end = input.required<number>();
+  private readonly timed = computed(() => Number.isFinite(this.end()));
   readonly stream = computed(() => this.sources().cpu.streamId);
   readonly minutes = signal(5);
   readonly metrics = Object.entries(metrics);
   readonly sensors = computed(() => this.sources().temperature.data?.sensors ?? []);
-  readonly name = signal<Series>('cpu');
+  readonly name = model.required<Series>();
+  readonly dismiss = output<void>();
   readonly missingSensor = computed(
     () =>
       this.name().startsWith('temperature:') &&
@@ -72,6 +76,11 @@ export class MetricHistory {
       this.retryCount();
       const to = untracked(this.end);
       this.history.set(null);
+      if (!this.timed()) {
+        this.loading.set(false);
+        this.error.set('No timestamp available. Refresh the dashboard first.');
+        return;
+      }
 
       this.error.set('');
       this.loading.set(true);

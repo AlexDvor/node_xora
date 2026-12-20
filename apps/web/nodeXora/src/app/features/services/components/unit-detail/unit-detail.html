@@ -33,3 +33,13 @@
     {{ error() ? 'Retry details' : 'Refresh details' }}
   </button>
 }
+@if (result(); as detail) {
+  @if (detail.scope === 'user' && detail.name === 'nodexora-api.service') {
+    <app-service-journal />
+  } @else {
+    <p>
+      Journal unavailable for this unit. Only the current user’s nodexora-api.service journal is
+      available.
+    </p>
+  }
+}

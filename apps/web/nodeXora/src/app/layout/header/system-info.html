@@ -1,0 +1,44 @@
+<dl>
+  <dt>HTTP</dt>
+  <dd>{{ server.health() }} · {{ (server.checkedAt() | date: 'medium') ?? 'Not checked' }}</dd>
+  <dt>Live stream</dt>
+  <dd>{{ stream.label() }}</dd>
+  @if (server.host(); as host) {
+    <dt>Hostname</dt>
+    <dd>{{ host.hostname }}</dd>
+    <dt>Operating system</dt>
+    <dd>{{ host.os.name ?? 'Unavailable' }} · {{ host.architecture }}</dd>
+    <dt>Kernel</dt>
+    <dd>{{ host.kernel }}</dd>
+    <dt>CPU</dt>
+    <dd>
+      {{ host.cpuModel ?? 'Unavailable' }}<small>{{ host.logicalCpuCount }} logical CPUs</small>
+    </dd>
+    <dt>Host details</dt>
+    <dd>
+      {{ host.source === 'mock' ? 'Demo data' : 'Linux' }} · {{ host.collectedAt | date: 'medium' }}
+    </dd>
+  } @else {
+    <dt>Host details</dt>
+    <dd>{{ server.host() === null ? 'Unavailable' : 'Loading…' }}</dd>
+  }
+  @if (server.readings(); as data) {
+    <dt>Memory</dt>
+    <dd>
+      {{ bytes(data.memory.data?.totalBytes) }}
+      <small>{{ quality(data.memory) }} {{ data.memory.collectedAt | date: 'medium' }}</small>
+    </dd>
+    <dt>Uptime</dt>
+    <dd>
+      {{ data.uptime.data ? uptime(data.uptime.data.uptimeSeconds) : '—'
+      }}<small>{{ quality(data.uptime) }} {{ data.uptime.collectedAt | date: 'medium' }}</small>
+    </dd>
+  } @else if (!message()) {
+    <dt>Memory &amp; uptime</dt>
+    <dd>No readings yet</dd>
+  }
+</dl>
+@if (message()) {
+  <p role="status">{{ message() }}</p>
+}
+<button (click)="server.check()" [disabled]="server.health() === 'checking'">Recheck host</button>

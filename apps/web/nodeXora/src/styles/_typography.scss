@@ -12,6 +12,18 @@
 }
 body {
   font: 400 var(--text-body)/1.4 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+input,
+select,
+button,
+textarea {
+  font: inherit;
+}
+h1,
+h2 {
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 h1,
 h2,

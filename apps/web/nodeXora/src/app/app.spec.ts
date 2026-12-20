@@ -129,7 +129,7 @@ describe('App', () => {
       root.querySelectorAll<HTMLButtonElement>('.summary-strip button')[index].click();
       fixture.detectChanges();
     };
-    expect(root.querySelectorAll('.gateway-path').length).toBe(2);
+    expect(root.querySelectorAll('app-route-path .path').length).toBe(2);
     filter(3);
     expect(root.querySelector('tbody')?.textContent).not.toContain('test-route');
     expect(root.querySelector('tbody')?.textContent).toContain('fe80::b');

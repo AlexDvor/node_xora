@@ -11,13 +11,14 @@ export function mergePoints(
   name: Series,
   live: Point[],
   from: number,
+  statistic: 'mean' | 'max' = 'mean',
 ) {
   const series =
     history?.streamId === stream ? history.series.find((s) => s.name === name) : undefined;
   const points: Point[] = [];
   for (const bucket of series?.points ?? []) {
     const time = Date.parse(bucket.collectedAt);
-    if (time >= from) points.push({ time, value: bucket.mean, sequence: bucket.sequence });
+    if (time >= from) points.push({ time, value: bucket[statistic], sequence: bucket.sequence });
   }
   for (const p of live) {
     const last = points.at(-1);

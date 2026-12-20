@@ -1,5 +1,6 @@
 <div class="page">
   <app-resource-header
+    class="compact-header"
     titleText="Services"
     description="Inspect loaded system and user services."
     [sample]="state.sample()"
@@ -16,14 +17,28 @@
           [attr.aria-pressed]="filter() === card.label"
           (click)="filter.set(card.label)"
         >
-          <small>{{ card.label }}</small><strong>{{ card.count }}</strong>
+          <svg class="icon" aria-hidden="true">
+            <use
+              [attr.href]="
+                'ui/icons.svg#' + ['layers', 'activity', 'triangle-alert', 'square'][$index]
+              "
+            /></svg
+          ><b>{{ card.label }}</b
+          ><strong>{{ card.count }}</strong>
         </button>
       }
     </div>
     <section class="panel">
       <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
         <h2>Loaded units</h2>
-        <small class="end" role="status">Showing {{ rows().length }} of {{ units().length }}</small>
+        <div class="tabs row" role="group" aria-label="Service view">
+          <button [attr.aria-pressed]="!table()" (click)="table.set(false)">Cards</button>
+          <button [attr.aria-pressed]="table()" (click)="table.set(true)">Table</button>
+        </div>
+        <small class="end" role="status"
+          >Showing {{ displayed().length }} of {{ rows().length }}</small
+        >
       </div>
       <div class="row table-tools chart-controls">
         <input
@@ -43,47 +58,125 @@
             <option value="user">Current user</option>
           </select></label
         >
-        @if (query() || filter() !== 'All' || scope() !== 'all') {
+        <button
+          [attr.aria-pressed]="filter() === 'Active, not running'"
+          (click)="filter.set(filter() === 'Active, not running' ? 'Total' : 'Active, not running')"
+        >
+          Active, not running
+        </button>
+        <button
+          [attr.aria-pressed]="filter() === 'Other'"
+          (click)="filter.set(filter() === 'Other' ? 'Total' : 'Other')"
+        >
+          Other
+        </button>
+        @if (query() || filter() !== 'Total' || scope() !== 'all') {
           <button (click)="reset(); search.focus()">Clear filters</button>
         }
       </div>
-      <p class="hint">
-        Running requires both active and running states. It does not confirm service health or an
-        open port.
-      </p>
-      @for (unit of rows(); track key(unit)) {
-        @let selected = opened();
-        @let expanded = !!selected && key(selected) === key(unit);
-        <article class="list-item">
-          <div class="unit">
-            <div>
-              <b>{{ unit.name }}</b><small>{{ unit.description }}</small>
+      @if (unavailable()) {
+        <p role="status" class="amber">Unit unavailable in this snapshot.</p>
+      }
+      @if (rows().length) {
+        <div
+          [class.cards]="!table()"
+          [class.scroll]="table()"
+          [attr.role]="table() ? 'table' : null"
+          aria-label="Services"
+        >
+          @if (table()) {
+            <div class="unit headings" role="row">
+              <b role="columnheader">Service</b><b role="columnheader">Scope</b
+              ><b role="columnheader">State</b><b role="columnheader">Inspect</b>
             </div>
-            <small>{{ unit.scope }}</small>
-            <span [class.green]="running(unit)" [class.red]="unit.activeState === 'failed'"
-              >{{ unit.activeState }} · {{ unit.subState }}</span
-            >
-            @if (valid(unit.name)) {
-              <button
-                [attr.aria-expanded]="expanded"
-                [attr.aria-label]="
-                  (expanded ? 'Close ' : 'Details for ') + unit.scope + ' ' + unit.name
-                "
-                (click)="opened.set(expanded ? null : unit)"
-              >
-                {{ expanded ? 'Close' : 'Details' }}
-              </button>
-            } @else {
-              <small>Details unavailable</small>
-            }
-          </div>
-          @if (expanded && selected) {
-            <app-unit-detail [unit]="selected" />
           }
-        </article>
-      } @empty {
+          @for (unit of displayed(); track key(unit)) {
+            @let chosen = opened();
+            @let expanded = !!chosen && key(chosen) === key(unit);
+            <article class="unit" [class.chosen]="expanded" [attr.role]="table() ? 'row' : null">
+              <div class="name" [attr.role]="table() ? 'cell' : null">
+                <svg [attr.class]="'icon ' + icon(unit.name)" aria-hidden="true">
+                  <use [attr.href]="'ui/icons.svg#' + icon(unit.name)" />
+                </svg>
+                <div>
+                  <b>{{ unit.name }}</b><small>{{ unit.description }}</small>
+                </div>
+              </div>
+              <small [attr.role]="table() ? 'cell' : null">{{ unit.scope }}</small>
+              <span
+                [attr.role]="table() ? 'cell' : null"
+                [class.green]="running(unit)"
+                [class.red]="unit.activeState === 'failed'"
+                >{{ running(unit) ? 'Running' : unit.activeState + ' · ' + unit.subState }}</span
+              >
+              <div [attr.role]="table() ? 'cell' : null">
+                @if (valid(unit.name)) {
+                  <button
+                    [attr.aria-expanded]="expanded"
+                    aria-controls="unit-details"
+                    [attr.aria-label]="
+                      (expanded ? 'Close ' : 'Details for ') + unit.scope + ' ' + unit.name
+                    "
+                    (click)="opened.set(expanded ? null : unit); !expanded && details.focus()"
+                  >
+                    {{ expanded ? 'Close' : 'Details' }}
+                  </button>
+                } @else {
+                  <small>Details unavailable</small>
+                }
+              </div>
+            </article>
+          }
+        </div>
+        @if (displayed().length < rows().length) {
+          <button class="more" (click)="limit.set(limit() + 6)">Show more</button>
+        }
+      } @else {
         <p>{{ units().length ? 'No matching services' : 'No loaded services reported' }}</p>
       }
+      <small class="note"
+        >Running means active/running. This state alone cannot confirm health or open ports.</small
+      >
     </section>
+    <div class="grid lower">
+      <section class="panel" id="unit-details" #details tabindex="-1" aria-label="Unit Details">
+        <div class="panel-title row">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#info" /></svg>
+          <h2>Unit Details</h2>
+          <a class="end purple" routerLink="/firewall">Firewall →</a>
+        </div>
+        @if (opened(); as unit) {
+          <b>{{ unit.name }} · {{ unit.scope }}</b>
+          <app-unit-detail [unit]="unit" />
+        } @else {
+          <p>Select Details to inspect a unit and its main PID.</p>
+        }
+      </section>
+      <section class="panel">
+        <div class="panel-title row">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#triangle-alert" /></svg>
+          <h2>Failed Units</h2>
+          <small class="end">All scopes · {{ failed().length }}</small>
+        </div>
+        <div class="scroll">
+          @for (unit of failed(); track key(unit)) {
+            <div class="row list-item">
+              <b>{{ unit.name }}</b><small>{{ unit.scope }}</small>
+              @if (valid(unit.name)) {
+                <button
+                  class="end"
+                  (click)="inspectFailed(unit); details.focus()"
+                  [attr.aria-label]="'Inspect failed ' + key(unit)"
+                >
+                  Inspect
+                </button>
+              }
+            </div>
+          } @empty {
+            <p>No failed units in this snapshot.</p>
+          }
+        </div>
+      </section>
+    </div>
   }
 </div>

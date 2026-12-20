@@ -42,3 +42,6 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# The Angular Logs feature is source, not a runtime log directory.
+!/src/app/features/logs/

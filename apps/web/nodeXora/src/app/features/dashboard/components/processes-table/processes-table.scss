@@ -1,9 +1,9 @@
 .scroll {
-  max-height: 17em;
+  max-height: var(--table-height, 15em);
 }
-td,
-th {
-  padding: 0.24em 1.25em;
+.scroll table td,
+.scroll table th {
+  padding: 0.16em 1em;
 }
 .table-tools .monitor-search.uid {
   min-width: 7em;

@@ -1,3 +1,4 @@
+import { unitIcon } from '../../../../shared/unit-icon';
 import { Component, input, computed } from '@angular/core';
 import type { Sections } from '../../../../core/api/current';
 import { RouterLink } from '@angular/router';
@@ -14,5 +15,6 @@ import { quality } from '../../../../shared/format';
 export class ActiveServices {
   readonly services = input.required<Sections['services']>();
   readonly quality = quality;
-  readonly running = computed(() => this.services().data?.units.filter(isRunning).slice(0, 4));
+  readonly running = computed(() => this.services().data?.units.filter(isRunning).slice(0, 3));
+  readonly icon = unitIcon;
 }

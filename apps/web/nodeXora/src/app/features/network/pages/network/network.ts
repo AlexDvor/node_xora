@@ -1,20 +1,20 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { resourceState } from '../../../../core/api/resource-state';
 import { ServerState } from '../../../../core/api/server-state';
 import type { Resources } from '../../../../core/api/resources';
 import { ResourceHeader } from '../../../../shared/ui/resource-header/resource-header';
 import { quality, rate } from '../../../../shared/format';
 import { keyedRows } from '../../../../shared/keyed-rows';
-import { routeRows, isDefault } from '../../../../shared/route-rows';
+import { routeRows, isDefault, branches } from '../../../../shared/route-rows';
 import { Bandwidth } from './bandwidth';
 
+import { RoutePath } from '../../../../shared/route-path';
+import { routeVisit, RouteContext } from '../../../../shared/route-navigation';
 type SocketRow = Resources['network.connections']['connections'][number];
-interface Context {
+interface Context extends RouteContext {
   listener?: SocketRow;
-  routeKey?: string;
-  device?: string;
 }
 const tcpStates: Record<string, string> = {
   '01': 'Established',
@@ -38,7 +38,7 @@ export function endpoint(address: string, port: number) {
 }
 @Component({
   selector: 'app-network',
-  imports: [ResourceHeader, RouterLink, DatePipe, Bandwidth],
+  imports: [ResourceHeader, RouterLink, DatePipe, Bandwidth, RoutePath],
   templateUrl: './network.html',
   styleUrl: './network.scss',
 })
@@ -51,18 +51,27 @@ export class Network {
   readonly rate = rate;
   readonly endpoint = endpoint;
   readonly socketLabel = socketLabel;
-  private readonly router = inject(Router);
-  private readonly context = this.router.currentNavigation()?.extras.info as Context | undefined;
-  private readonly initialFamily = inject(ActivatedRoute).snapshot.queryParamMap.get('family');
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+  private readonly context = routeVisit(
+    () => this.returnContext(),
+    this.list,
+    () => this.focusRoute(),
+  ) as Context | undefined;
+  private readonly initialFamily =
+    this.context?.family ?? inject(ActivatedRoute).snapshot.queryParamMap.get('family');
   readonly family = signal(
-    this.initialFamily === 'IPv4' || this.initialFamily === 'IPv6' ? this.initialFamily : 'All',
+    ['IPv4', 'IPv6', 'Default'].includes(this.initialFamily ?? '') ? this.initialFamily! : 'All',
   );
-  readonly protocol = signal('All');
+  readonly minutes = signal(this.context?.minutes ?? 5);
+  readonly protocol = signal(this.context?.protocol ?? 'All');
   readonly listener = signal(this.context?.listener);
   readonly selectedId = signal('');
   readonly routeKey = signal(this.context?.routeKey);
   readonly data = computed(() => this.state.sample()?.data);
   readonly interfaces = computed(() => this.data()?.interfaces ?? []);
+  readonly lanDevice = computed(
+    () => this.interfaces().find((i) => i.id === this.data()?.currentAddress?.interfaceId)?.name,
+  );
   readonly active = computed(
     () => this.interfaces().filter((i) => i.state.toUpperCase() === 'UP').length,
   );
@@ -83,20 +92,20 @@ export class Network {
   });
   readonly routes = computed(() => routeRows(this.routing.sample()?.data?.routes ?? []));
   readonly visible = computed(() =>
-    this.routes().filter((r) => this.family() === 'All' || this.family() === r.family),
+    this.routes().filter(
+      (r) =>
+        this.family() === 'All' ||
+        this.family() === r.family ||
+        (this.family() === 'Default' && isDefault(r.destination)),
+    ),
   );
   readonly focusRoute = computed(() => this.visible().find((r) => r.rowKey === this.routeKey()));
   readonly gateways = computed(() => {
     const focused = this.focusRoute();
-    const routes = focused ? [focused] : this.routes().filter((r) => isDefault(r.destination));
-    return routes.flatMap((r) =>
-      (r.multipath.length ? r.multipath : [r]).map((h) => ({
-        device: h.interface ?? r.interface,
-        gateway: h.gateway,
-        table: r.table,
-        family: r.family,
-      })),
-    );
+    if (this.routeKey()) return focused ? branches(focused) : [];
+    return this.visible()
+      .filter((r) => isDefault(r.destination))
+      .flatMap(branches);
   });
   readonly rows = computed(() => {
     const target = this.listener();
@@ -119,11 +128,21 @@ export class Network {
   filterRoutes(family: string) {
     this.family.set(family);
     this.routeKey.set(undefined);
-    void this.router.navigate([], {
-      queryParams: { family: family === 'All' ? null : family },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+  }
+  returnContext(): Context {
+    const previous =
+      this.routeKey() && this.routeKey() === this.context?.routeKey ? this.context : undefined;
+    return {
+      family: this.family(),
+      routeKey: this.routeKey(),
+      device: this.selected()?.name,
+      protocol: this.protocol(),
+      minutes: this.minutes(),
+      listener: this.listener(),
+      table: previous?.table,
+      via: previous?.via,
+      search: previous?.search,
+    };
   }
   async copy(value: string) {
     try {

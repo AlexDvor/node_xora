@@ -1,5 +1,6 @@
 <div class="page" id="dashboard">
   <app-resource-header
+    class="dashboard-header"
     titleText="Dashboard"
     description="Server resources and activity"
     [overview]="overview()"
@@ -17,20 +18,41 @@
       [load]="load()!"
       [temperature]="temperature()!"
       [uptime]="uptime()!"
-      [sessions]="sessions()!"
+      [network]="network()!"
+      [seconds]="state.seconds()"
+      (history)="showHistory($event)"
+      (processes)="processesArea.focus()"
     />
-    @if (overview()?.collectedAt) {
+    @if (series(); as selected) {
       <app-metric-history
+        #historyPanel
+        tabindex="-1"
+        aria-label="Metric history"
+        role="region"
+        [name]="selected"
+        (nameChange)="series.set($event)"
+        (dismiss)="closeHistory()"
+        (keydown.escape)="closeHistory()"
         [sources]="chartSources()"
         [seconds]="state.seconds()"
         [end]="chartEnd()"
       />
     }
-    <app-processes-panel [cpu]="cpu()!" [memory]="memory()!" [processes]="processes()!" />
+    <div #processesArea tabindex="-1" class="processes-area">
+      <app-processes-panel
+        [cpu]="cpu()!"
+        [memory]="memory()!"
+        [processes]="processes()!"
+        [sessions]="sessions()!"
+      />
+    </div>
     <div class="grid overview">
       <app-active-services [services]="services()!" />
       <app-network-summary [network]="network()!" />
       <app-quick-actions>
+        <a routerLink="/services"
+          ><svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>Services</a
+        >
         <a routerLink="/storage"
           ><svg class="icon" aria-hidden="true"><use href="ui/icons.svg#hard-drive" /></svg
           >Storage</a
@@ -39,9 +61,16 @@
           ><svg class="icon" aria-hidden="true"><use href="ui/icons.svg#arrow-right-left" /></svg
           >Routes</a
         >
+        <a routerLink="/logs"
+          ><svg class="icon" aria-hidden="true"><use href="ui/icons.svg#file-text" /></svg>View
+          Logs</a
+        >
         <a routerLink="/firewall"
           ><svg class="icon" aria-hidden="true"><use href="ui/icons.svg#shield" /></svg>Firewall</a
         >
+        <button (click)="info.open()">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#info" /></svg>System Info
+        </button>
       </app-quick-actions>
     </div>
     @if (temperature()?.data?.sensors; as sensors) {

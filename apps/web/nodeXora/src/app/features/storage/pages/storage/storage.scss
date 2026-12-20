@@ -1,70 +1,179 @@
-.volumes,
-.charts,
-.rings {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--gap);
+.cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.volumes {
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+.workspace {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
 }
-.rings {
-  margin: 1em 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+.details {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.ring-item {
+.panel {
+  overflow-wrap: anywhere;
+}
+.row {
+  flex-wrap: wrap;
+}
+.icon {
+  color: var(--color-accent);
+}
+.cards .panel {
+  padding-top: var(--card-block);
+}
+.cards h2 {
+  font-size: 1em;
+}
+.cards .icon {
+  font-size: 1.2em;
+}
+.reading {
   display: flex;
   align-items: center;
   gap: 1em;
-  flex-wrap: wrap;
+  margin-top: 0.65em;
 }
-.ring {
+strong {
+  font-size: 1.65em;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.usage {
+  margin: 1em 0;
+}
+dl {
   display: grid;
-  place-items: center;
-  width: 7.6em;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: conic-gradient(var(--tone) var(--fill), #30384b 0);
+  grid-template-columns: 36% minmax(0, 1fr);
+  margin: 1em 0 0;
 }
-.ring b {
-  display: grid;
-  place-items: center;
-  background: var(--color-surface);
-  border-radius: 50%;
-  width: 82%;
-  height: 82%;
-  font: 600 1.15em var(--font-mono);
+dt,
+dd {
+  margin: 0;
+  padding: 0.6em 0;
+  border-top: 1px solid var(--color-line);
 }
-.list-item b {
-  overflow-wrap: anywhere;
+dt {
+  color: var(--color-text-muted);
+}
+dd {
   text-align: right;
+  font-weight: 600;
 }
-.charts section {
-  --line: var(--color-accent);
-}
-.charts .write {
-  --line: var(--green);
-}
-svg,
 .empty {
   display: grid;
-  place-items: center;
-  width: 100%;
-  height: 9em;
-  margin: 0.6em 0;
-  background: repeating-linear-gradient(0deg, #30394e 0 1px, transparent 1px 25%);
+  place-content: center;
+  justify-items: center;
+  gap: 0.7em;
+  min-height: 14em;
+  background: var(--color-inset);
+  border-radius: var(--radius-control);
 }
-strong.end,
-svg {
-  color: var(--line);
+.empty .icon {
+  font-size: 2em;
 }
-.empty {
-  background: var(--color-bg);
-  border-radius: 8px;
+.scroll {
+  overflow: auto;
 }
-@media (max-width: 850px) {
-  .volumes,
-  .charts {
+tbody tr {
+  cursor: pointer;
+}
+.chosen {
+  background: var(--active);
+}
+td .row {
+  min-width: 9em;
+  flex-wrap: nowrap;
+}
+td app-progress-bar {
+  flex: 1;
+}
+td button {
+  min-width: 5em;
+  justify-content: space-between;
+}
+td svg {
+  transition: transform var(--control-motion);
+}
+.chosen svg {
+  transform: rotate(180deg);
+}
+p {
+  margin: 0.65em 0;
+}
+@media (max-width: 1100px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .mounts thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .mounts table,
+  .mounts tbody {
+    display: block;
+    min-width: 0;
+  }
+  .mounts tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .mounts td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    align-content: center;
+  }
+  .mounts td::before {
+    display: block;
+    content: attr(data-label);
+    font-size: 0.92em;
+    color: var(--color-text-muted);
+    margin-bottom: 0.25em;
+  }
+  .mounts td .row {
+    min-width: 0;
+    gap: 0.45em;
+  }
+  .details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tabs.end {
+    margin-left: 0;
+  }
+  .reading {
+    flex-direction: column;
+    align-items: start;
+    gap: 0.5em;
+  }
+  strong {
+    font-size: 1.3em;
+  }
+  .cards .row {
+    gap: 0.4em;
+  }
+  .cards small {
+    margin-left: 0;
+  }
+}
+@media (max-width: 410px) {
+  .cards .icon {
+    display: none;
+  }
+  .cards .panel {
+    padding: 0.75em;
+  }
+  strong {
+    white-space: normal;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  td svg {
+    transition: none;
   }
 }

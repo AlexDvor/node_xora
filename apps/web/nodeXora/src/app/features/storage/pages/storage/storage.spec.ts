@@ -1,4 +1,5 @@
 import { appendPoint } from './storage';
+import { diskSeries } from './disk-chart';
 import type { Sample, Resources } from '../../../../core/api/resources';
 function sample(i: number): Sample<Resources['system.disks']> {
   return {
@@ -32,4 +33,27 @@ it('bounds I/O history and ignores duplicate, stale and missing measurements', (
   expect(appendPoint(points, { ...sample(101), quality: 'stale' })).toBe(points);
   expect(appendPoint(points, { ...sample(101), data: null })).toBe(points);
   expect(appendPoint(points, sample(200))).toHaveLength(1);
+});
+it('compares read and write on one scale and breaks both paths across missing measurements', () => {
+  let points = appendPoint([], sample(1));
+  points = appendPoint(points, sample(2));
+  points = appendPoint(points, sample(5));
+  const [read, write] = diskSeries(points, 0, 50000);
+  expect(read.max).toBe(5);
+  expect(write.max).toBe(5);
+  expect(read.peak).toBe(0);
+  expect(write.peak).toBe(5);
+  for (const line of [read, write]) {
+    expect(line.path.match(/M/g)).toHaveLength(2);
+    expect(line.marks.map((mark) => mark.x)).toEqual([200, 400, 1000]);
+  }
+});
+it('does not turn a partial rate pair or a reset into a zero reading', () => {
+  const previous = appendPoint([], sample(1));
+  const update = sample(2);
+  update.data!.io!.readBytesPerSecond = null;
+  expect(appendPoint(previous, update)).toBe(previous);
+  update.data!.io!.readBytesPerSecond = 0;
+  update.data!.io!.status = 'warming_up';
+  expect(appendPoint(previous, update)).toBe(previous);
 });

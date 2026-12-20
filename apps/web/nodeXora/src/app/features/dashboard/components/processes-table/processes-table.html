@@ -63,26 +63,26 @@
       <thead>
         <tr>
           <th>PID</th>
-          <th>Process</th>
-          <th>User</th>
-          <th>State</th>
-          <th>CPU</th>
-          <th>RAM</th>
+          <th>UID</th>
+          <th>CPU %</th>
+          <th>MEM %</th>
           <th>RSS</th>
+          <th>Name</th>
+          <th>State</th>
         </tr>
       </thead>
       <tbody>
         @for (row of displayed(); track row.id) {
           <tr>
             <td>{{ row.pid }}</td>
-            <td>{{ row.name }}</td>
-            <td>{{ row.username ?? 'UID ' + row.uid }}</td>
-            <td>{{ row.state }}</td>
+            <td [title]="row.username ?? ''">{{ row.uid }}</td>
             <td [title]="row.cpuReason ?? ''">
               {{ row.cpuPercent === null ? 'Waiting' : percent(row.cpuPercent) }}
             </td>
             <td [title]="row.memoryReason ?? ''">{{ percent(row.memoryPercent) }}</td>
             <td>{{ bytes(row.rssBytes) }}</td>
+            <td>{{ row.name }}</td>
+            <td>{{ row.state }}</td>
           </tr>
         } @empty {
           <tr>

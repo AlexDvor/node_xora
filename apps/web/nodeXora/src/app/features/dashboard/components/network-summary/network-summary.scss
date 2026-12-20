@@ -1,12 +1,19 @@
 .inset {
-  justify-content: space-between;
-  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 strong {
-  display: block;
-  font-size: 1.15em;
+  min-width: 0;
+  font-size: 1.35em;
+  user-select: all;
+}
+button {
+  padding: 0.5em;
 }
 p {
-  margin-top: 0.9em;
-  overflow-wrap: anywhere;
+  margin-top: 0.65em;
+}
+a {
+  display: inline-block;
+  margin-top: 0.65em;
+  color: var(--color-accent);
 }

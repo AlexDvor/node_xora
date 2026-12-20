@@ -1,6 +1,10 @@
 :root {
   --color-bg: #080b14;
-  --color-surface: #151a27;
+  --color-surface: #171d2b;
+  --color-inset: #101522;
+  --color-line: #272f42;
+  --color-control: #414b65;
+  --color-track: #333b55;
   --color-text-primary: #f4f6ff;
   --color-text-muted: #c2cadd;
   --color-border: #30394e;
@@ -18,6 +22,11 @@
   --radius-control: 8px;
   --sidebar: clamp(204px, 14.4vw, 264px);
   --header: 56px;
-  --surface: linear-gradient(115deg, #191e2c, #111622 80%, #101420);
+  --surface: linear-gradient(115deg, #1a1f2d, #121724 68%, #101420);
+  --panel-shadow: inset 0 1px 0 #ffffff05, 0 4px 12px #0003;
+  --control-surface: linear-gradient(#202635, #161b28);
+  --control-motion: 150ms ease-out;
+  --panel-inset: 1.1em;
+  --card-block: 0.8em;
   --active: linear-gradient(115deg, #352b69, #453577 55%, #332a61);
 }

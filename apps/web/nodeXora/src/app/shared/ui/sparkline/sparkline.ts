@@ -12,13 +12,22 @@ export function geometry(
   to: number,
   gap: number,
   unit: string,
+  ceiling?: number,
 ) {
   const values = points.flatMap((p) => (p.value === null ? [] : [p.value]));
   const min = unit === '°C' && values.length ? Math.min(...values) : 0;
-  const max = unit === '%' ? 100 : values.length ? Math.max(...values) : 0;
+  const max = ceiling ?? (unit === '%' ? 100 : values.length ? Math.max(...values) : 0);
   const marks = [];
   let path = '',
+    area = '',
+    segmentStart = 0,
+    firstX = '',
+    lastX = '',
     previous: number | undefined;
+  // Close each continuous segment independently so a gap stays empty.
+  function closeArea() {
+    if (lastX !== firstX) area += path.slice(segmentStart) + 'V100H' + firstX + 'Z';
+  }
   for (const p of points) {
     if (p.time < from || p.time > to) continue;
     if (p.value === null) {
@@ -28,11 +37,18 @@ export function geometry(
     const x = (1000 * (p.time - from)) / (to - from);
     const y = max === min ? 50 : 96 - (92 * (p.value - min)) / (max - min);
     const start = previous === undefined || p.time - previous > gap;
+    if (start) {
+      closeArea();
+      segmentStart = path.length;
+      firstX = x.toFixed(2);
+    }
+    lastX = x.toFixed(2);
     path += (start ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2) + (start ? 'h0' : '');
     marks.push({ x, y, time: p.time, value: p.value });
     previous = p.time;
   }
-  return { marks, path, min, max };
+  closeArea();
+  return { marks, path, area, min, max };
 }
 
 @Component({

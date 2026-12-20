@@ -1,5 +1,6 @@
 <div class="page">
   <app-resource-header
+    class="compact-header"
     titleText="Storage"
     description="Check available space and disk activity on the root drive."
     [sample]="state.sample()"
@@ -10,120 +11,193 @@
   />
 
   @if (state.sample()?.data; as data) {
-    <div class="volumes">
-      <section class="panel">
-        <div class="row panel-title">
-          <h2>Root volume · {{ data.mountPoint }}</h2>
-          <small class="end">{{ size(data.totalBytes) }} total</small>
-        </div>
-        <div class="rings">
-          @for (ring of rings(); track ring.label) {
-            <div class="ring-item">
-              <div
-                class="ring"
-                [style.--tone]="ring.color"
-                [style.--fill]="(ring.percent ?? 0) + '%'"
-              >
-                <b>{{ ring.percent === null ? '—' : ring.percent.toFixed(1) + '%' }}</b>
-              </div>
-              <div>
-                <small>{{ ring.label }}</small><strong>{{ ring.value }}</strong>
-              </div>
-            </div>
-          }
-        </div>
-        <p>
-          {{ size(data.availableBytes) }} available for files ·
-          {{ size(data.freeBytes - data.availableBytes) }} reserved by the filesystem.
-        </p>
-      </section>
-      <section class="panel">
-        <div class="row panel-title"><h2>Device details</h2></div>
-        @for (
-          item of [
-            ['Device', data.device],
-            ['Block device', data.blockDevice],
-            ['Model', data.model],
-            ['Filesystem', data.filesystem],
-            ['Access', data.readOnly ? 'Read only' : 'Read / write'],
-          ];
-          track item[0]
-        ) {
-          <div class="row list-item">
-            <small>{{ item[0] }}</small><b class="end">{{ item[1] || '—' }}</b>
-          </div>
-        }
-      </section>
-    </div>
-    <div class="row chart-controls">
-      <div>
-        <h2>Disk activity</h2>
-        <small>Recent readings from this visit</small>
-      </div>
-      <div class="row end monitor-line" role="group" aria-label="Chart time range">
-        @for (range of ranges; track range) {
-          <button [attr.aria-pressed]="minutes() === range" (click)="minutes.set(range)">
-            {{ range }} min
-          </button>
-        }
-      </div>
-    </div>
-    <div class="charts">
-      @for (chart of charts(); track chart.key) {
-        <section class="panel" [class.write]="chart.key === 'write'">
-          <div class="row panel-title">
-            <h2>{{ chart.label }}</h2>
-            <strong class="end">{{ chart.rate }}</strong>
-          </div>
-          @if (chart.dots.length) {
-            <svg
-              viewBox="0 0 600 100"
-              preserveAspectRatio="none"
-              role="img"
-              [attr.aria-label]="chart.label + ' throughput, peak ' + chart.peak"
-            >
-              <path
-                [attr.d]="chart.path"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                vector-effect="non-scaling-stroke"
-              />
-              @for (dot of chart.dots; track $index) {
-                <circle [attr.cx]="dot.x" [attr.cy]="dot.y" r="2.5" fill="currentColor" />
-              }
+    <div class="grid cards">
+      @for (card of cards(); track card.label) {
+        <section class="panel">
+          <div class="row">
+            <svg class="icon" aria-hidden="true">
+              <use [attr.href]="'ui/icons.svg#' + card.icon" />
             </svg>
-            <div class="row">
-              <small
-                >{{ chart.span }} s · {{ chart.dots.length }}
-                {{ chart.dots.length === 1 ? 'sample' : 'samples' }}</small
-              ><small class="end">Peak {{ chart.peak }}</small>
-            </div>
-          } @else {
-            <p class="empty">
-              {{
-                data.io?.status === 'warming_up'
-                  ? 'Waiting for the next measurement…'
-                  : 'The server has no speed readings for this device.'
-              }}
-            </p>
-          }
+            <h2>{{ card.label }}</h2>
+            <small class="end">{{
+              card.percent === null ? card.caption : card.percent.toFixed(1) + '%'
+            }}</small>
+          </div>
+          <div class="reading">
+            <strong>{{ card.value }}</strong>
+            @if (card.percent !== null) {
+              <app-progress-bar
+                aria-hidden="true"
+                [class.green]="card.label === 'Available'"
+                [value]="card.percent.toString()"
+              />
+            }
+          </div>
         </section>
       }
     </div>
+    <div class="grid workspace">
+      <section class="panel">
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#chart-column" /></svg>
+          <h2>Disk I/O</h2>
+          <div class="tabs row end" role="group" aria-label="Chart time range">
+            @for (range of ranges; track range) {
+              <button [attr.aria-pressed]="minutes() === range" (click)="minutes.set(range)">
+                {{ range }} min
+              </button>
+            }
+          </div>
+        </div>
+        <small>{{ data.blockDevice || data.device || 'Unknown device' }} · This visit only</small>
+        @if (!current()) {
+          <p role="status" class="amber">
+            {{
+              data.io?.status === 'warming_up'
+                ? 'Waiting for the next measurement…'
+                : 'Current I/O unavailable.'
+            }}
+            @if (points().length) {
+              Showing earlier readings.
+            }
+          </p>
+        }
+        @if (points().length) {
+          <app-disk-chart [points]="points()" [from]="start()" [to]="end()" />
+        } @else {
+          <div class="empty">
+            <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#activity" /></svg
+            ><b>No readings in this range</b><small>Read — · Write —</small>
+          </div>
+        }
+      </section>
+      <section class="panel">
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#hard-drive" /></svg>
+          <h2>Root volume</h2>
+          <b class="end">{{ data.mountPoint }}</b>
+        </div>
+        <div class="row">
+          <b>{{ size(data.usedBytes) }} used</b
+          ><small class="end">{{ size(data.totalBytes) }} total</small>
+        </div>
+        @if (data.usedPercent !== null) {
+          <app-progress-bar
+            class="usage"
+            aria-hidden="true"
+            [value]="data.usedPercent.toString()"
+          />
+        }
+        <dl>
+          @for (
+            item of [
+              ['Device', data.device],
+              ['Block device', data.blockDevice],
+              ['Model', data.model],
+              ['Filesystem', data.filesystem],
+              ['Access', data.readOnly ? 'Read only' : 'Read / write'],
+              ['SMART', 'Unavailable'],
+            ];
+            track item[0]
+          ) {
+            <dt>{{ item[0] }}</dt>
+            <dd>{{ item[1] || '—' }}</dd>
+          }
+        </dl>
+      </section>
+    </div>
+    <section class="panel mounts">
+      <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
+        <h2>Mount Points</h2>
+        <small class="end">Root filesystem only</small>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Mount</th>
+              <th>Filesystem</th>
+              <th>Device</th>
+              <th>Total</th>
+              <th>Used</th>
+              <th>Free</th>
+              <th>Available</th>
+              <th>Usage</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr [class.chosen]="expanded()" (click)="expanded.set(!expanded())">
+              <td data-label="Mount">
+                <button
+                  [attr.aria-expanded]="expanded()"
+                  aria-controls="mount-details"
+                  [attr.aria-label]="'Mount details for ' + data.mountPoint"
+                >
+                  {{ data.mountPoint }}
+                  <svg class="icon" aria-hidden="true">
+                    <use href="ui/icons.svg#chevron-down" />
+                  </svg>
+                </button>
+              </td>
+              <td data-label="Filesystem">{{ data.filesystem }}</td>
+              <td data-label="Device">{{ data.device }}</td>
+              <td data-label="Total">{{ size(data.totalBytes) }}</td>
+              <td data-label="Used">{{ size(data.usedBytes) }}</td>
+              <td data-label="Free">{{ size(data.freeBytes) }}</td>
+              <td data-label="Available">{{ size(data.availableBytes) }}</td>
+              <td data-label="Usage">
+                @if (data.usedPercent !== null) {
+                  <div class="row">
+                    <app-progress-bar aria-hidden="true" [value]="data.usedPercent.toString()" />{{
+                      data.usedPercent.toFixed(1)
+                    }}%
+                  </div>
+                } @else {
+                  —
+                }
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="mount-details" [hidden]="!expanded()">
+        <h3>Mount details · {{ data.mountPoint }}</h3>
+        <div class="grid details">
+          <div>
+            <b>Free · {{ size(data.freeBytes) }}</b>
+            <p>All unused space, including reserved blocks.</p>
+          </div>
+          <div>
+            <b>Available · {{ size(data.availableBytes) }}</b>
+            <p>
+              Space available to regular users. The filesystem reserves
+              {{ size(data.freeBytes - data.availableBytes) }}.
+              @if (data.readOnly) {
+                This mount is read only.
+              }
+            </p>
+          </div>
+          <div>
+            <b>I/O source · {{ data.blockDevice || 'Unavailable' }}</b>
+            <p>
+              Rates use changes in block device counters from sysfs. They can include other activity
+              on this device.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
     <details class="guide">
       <summary>How do I read disk usage and speed?</summary>
       <p>
-        <b>Used</b> shows occupied space. <b>Available</b> is what regular users can still write.
-        The difference is space reserved by the filesystem.
+        Usage is used space divided by capacity. Free includes reserved space. Available excludes
+        it.
       </p>
       <p>
-        The server samples disk activity about every 10 seconds. Each graph has its own scale. Peak
-        is the highest reading in the selected range. Gaps mean no reading was received.
-      </p>
-      <p>
-        Changing the chart range keeps your refresh setting. Leaving Storage clears the chart
-        history.
+        Read and write share one scale. Use the arrow keys to inspect readings. Peaks cover recorded
+        samples within the selected range. Gaps indicate missing readings. Leaving Storage clears
+        the chart.
       </p>
     </details>
   }

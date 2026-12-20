@@ -19,7 +19,10 @@ summary. Services subscribes to the services topic and requests unit details
 only for the expanded row, keyed by scope and name. Both views are read-only.
 Network uses network.interfaces for both interface details and rates, with
 network.connections and routing.routes on the same socket. RX/TX history
-is shown only for the interface included in the server total. Logs still contains sample data. Earlier backend-only
+is shown only for the interface included in the server total. Logs reads the current
+user's nodexora-api.service journal via GET /logs and the logs topic on MonitorStream.
+Log Explorer uses forward cursor pagination. Live Logs merges buffered events
+with recent REST entries by cursor and marks gaps. Earlier backend-only
 task scopes are historical.
 
 **Current owner decision:** The backend remains a standalone npm project inside

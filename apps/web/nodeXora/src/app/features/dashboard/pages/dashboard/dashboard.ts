@@ -2,7 +2,21 @@ import { MetricHistory } from '../../components/metric-history/metric-history';
 import { dashboardTopic, Sections } from '../../../../core/api/current';
 import { resourceState, shouldReplace } from '../../../../core/api/resource-state';
 import { bytes } from '../../../../shared/format';
-import { Component, computed } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+  DOCUMENT,
+  afterNextRender,
+  Injector,
+  viewChild,
+  ElementRef,
+} from '@angular/core';
+import type { Series } from '../../../../core/api/history';
+import { SystemInfoLauncher } from '../../../../layout/system-info-launcher';
+import { ServerState } from '../../../../core/api/server-state';
 import { RouterLink } from '@angular/router';
 import { ResourceHeader } from '../../../../shared/ui/resource-header/resource-header';
 import { SystemOverview } from '../../components/system-overview/system-overview';
@@ -28,7 +42,28 @@ import { QuickActions } from '../../../../shared/ui/quick-actions/quick-actions'
   styleUrl: './dashboard.scss',
 })
 export class Dashboard {
+  readonly info = inject(SystemInfoLauncher);
+  readonly series = signal<Series | null>(null);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly historyPanel = viewChild('historyPanel', { read: ElementRef });
+  private trigger: HTMLElement | null = null;
+
+  showHistory(series: Series) {
+    const active = this.document.activeElement;
+    this.trigger = active instanceof HTMLElement ? active : null;
+    this.series.set(series);
+    afterNextRender(() => this.historyPanel()?.nativeElement.focus(), { injector: this.injector });
+  }
+  closeHistory() {
+    this.series.set(null);
+    this.trigger?.focus();
+    this.trigger = null;
+  }
   readonly state = resourceState(dashboardTopic);
+  constructor() {
+    inject(ServerState).shareDashboard(this.state.sample, inject(DestroyRef));
+  }
   readonly bytes = bytes;
   readonly chartSources = computed(() => ({
     cpu: this.cpu()!,

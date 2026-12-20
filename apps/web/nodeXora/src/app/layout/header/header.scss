@@ -1,7 +1,7 @@
 header {
   position: fixed;
-  z-index: 2;
-  background: linear-gradient(120deg, #151928, #0d111e);
+  z-index: 3;
+  background: var(--shell-surface);
   border-bottom: 1px solid var(--color-border);
   display: flex;
   inset: 0 0 auto;
@@ -9,14 +9,18 @@ header {
 }
 .wordmark {
   width: var(--rail);
-  font-size: var(--wordmark-size, 1.28em);
-  padding-left: var(--wordmark-padding, 1.15rem);
+  font-size: 1.4em;
+  gap: 0.65em;
+  padding-left: var(--wordmark-padding, 1.35rem);
   justify-content: var(--nav-align, flex-start);
   font-weight: 720;
   letter-spacing: -0.035em;
-}
-.logo {
-  width: 42px;
+  span {
+    display: var(--nav-visibility, block);
+  }
+  svg {
+    width: 34px;
+  }
 }
 .collapse {
   display: grid;
@@ -35,35 +39,112 @@ header {
   }
   &:focus-within {
     outline: 2px solid var(--color-accent);
+    outline-offset: -3px;
+  }
+  .icon {
+    transition: transform var(--control-motion);
+  }
+  &:has(input:checked) .icon {
+    transform: rotate(180deg);
   }
 }
 .toolbar {
   flex: 1;
-  padding: 0 1.25em;
-  gap: 1.2em;
+  padding: 0 1.3em;
+  gap: 1em;
 }
-.host,
-.avatar {
-  display: flex;
-  align-items: center;
-  gap: 0.65em;
-  border-radius: 9px;
-  padding: 0.35em 0.7em;
-  background: #202638;
-  font-size: 1.15em;
+.host {
+  background: #1b2233;
+  border-color: transparent;
+  padding: 0.3em 0.6em;
+  font-size: 1.13em;
+  gap: 0.5em;
+  min-width: 0;
+  b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 22ch;
+  }
+  small {
+    font-size: 0.77em;
+  }
+  .icon {
+    width: 1em;
+  }
 }
-.avatar {
-  border-radius: 50%;
-  background: #525b84;
-  width: 32px;
-  height: 32px;
-  justify-content: center;
+button,
+.collapse {
+  cursor: pointer;
+}
+button:hover,
+.collapse:hover {
+  border-color: var(--color-accent);
 }
 .os {
   color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.94em;
 }
-.collapse:has(input:checked) .icon {
-  transform: rotate(180deg);
+.search {
+  width: clamp(210px, 19vw, 310px);
+  flex: none;
+}
+kbd {
+  font: inherit;
+  margin-left: auto;
+  font-size: 0.88em;
+}
+.http {
+  white-space: nowrap;
+}
+.settings {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+}
+header a:focus-visible {
+  outline-offset: -3px;
+}
+dialog {
+  width: min(30rem, 94vw);
+  max-width: 94vw;
+  max-height: 85dvh;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--color-control);
+  border-radius: var(--radius-card);
+  padding: 1.2em;
+  box-shadow: 0 18px 70px #0009;
+  &::backdrop {
+    background: #030612aa;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: reveal 150ms ease-out;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+.monitor-search {
+  width: 100%;
+  margin: 1em 0;
+}
+.result {
+  padding: 0.75em;
+  border-radius: var(--radius-control);
+}
+.result:focus-visible,
+.monitor-search:focus + .result {
+  background: var(--active);
 }
 @media (max-width: 1100px) {
   .os,
@@ -71,48 +152,41 @@ header {
     display: none;
   }
 }
-@media (max-width: 720px) {
-  header {
-    height: 52px;
+@media (max-width: 900px) {
+  .search {
+    width: 38px;
+    padding: 0;
+    height: 36px;
+    justify-content: center;
   }
+  .search span,
+  kbd {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
   .toolbar {
-    gap: 0.65em;
-    padding: 0 0.7em;
+    gap: 0.4em;
+    padding: 0 0.5em;
   }
   .host {
     font-size: 1em;
+    gap: 0.4em;
+    padding: 0.5em;
   }
-  .avatar {
-    margin-left: auto;
-  }
-  .toolbar .search,
-  .toolbar > .icon {
+  .http time,
+  .host .icon {
     display: none;
   }
 }
-
-.toolbar,
-.host,
-.hostname {
-  min-width: 0;
-}
-.hostname {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 22ch;
-}
-.http {
-  white-space: nowrap;
-}
-@media (max-width: 720px) {
+@media (max-width: 480px) {
   .http {
-    display: none;
+    font-size: 0.82em;
+    white-space: normal;
+    text-align: center;
+    max-width: 4.5em;
   }
-  .host {
-    gap: 0.35em;
-  }
-  .hostname {
-    max-width: 21vw;
+  .wordmark svg {
+    width: 28px;
   }
 }

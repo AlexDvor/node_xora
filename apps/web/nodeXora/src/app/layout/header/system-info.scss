@@ -1,0 +1,24 @@
+dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+  overflow-wrap: anywhere;
+}
+dt,
+dd {
+  margin: 0;
+  padding-block: 0.65em;
+  border-top: 1px solid var(--color-line);
+}
+dt {
+  color: var(--color-text-muted);
+}
+dd {
+  text-align: right;
+}
+p {
+  margin-bottom: 1em;
+  color: var(--amber);
+}
+button:enabled {
+  cursor: pointer;
+}

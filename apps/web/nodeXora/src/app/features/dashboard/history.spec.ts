@@ -47,7 +47,7 @@ describe('Dashboard history', () => {
               sequence: 3,
               mean: 10,
               min: 5,
-              max: 15,
+              max: 18,
               quality: 'ok',
             },
           ],
@@ -63,6 +63,11 @@ describe('Dashboard history', () => {
       live[1],
     ]);
     expect(mergePoints(history, 'one', 'cpu', live, 4000)).toEqual([live[1]]);
+    expect(mergePoints(history, 'one', 'cpu', live, 0, 'max')).toEqual([
+      { time: 3000, sequence: 3, value: 18 },
+      live[1],
+    ]);
+    expect(mergePoints(history, 'one', 'cpu', live, 4000, 'max')).toEqual([live[1]]);
     expect(mergePoints(history, 'two', 'cpu', [], 0)).toEqual([]);
     expect(mergePoints(history, 'one', 'memory', [], 0)).toEqual([]);
   });

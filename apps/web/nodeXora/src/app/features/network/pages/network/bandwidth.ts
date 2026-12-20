@@ -4,6 +4,7 @@ import {
   effect,
   inject,
   input,
+  model,
   signal,
   untracked,
   ElementRef,
@@ -13,6 +14,7 @@ import type { Sections } from '../../../../core/api/current';
 import { mergePoints, Point } from '../../../../shared/history-points';
 import { Sparkline } from '../../../../shared/ui/sparkline/sparkline';
 import { readFailure } from '../../../../core/api/http-api';
+import { rate } from '../../../../shared/format';
 
 @Component({
   selector: 'app-bandwidth',
@@ -38,7 +40,9 @@ import { readFailure } from '../../../../core/api/http-api';
     <div class="grid graphs">
       @for (chart of charts(); track chart.name) {
         <div>
-          <h3>{{ chart.name }}</h3>
+          <h3 class="row">
+            {{ chart.name }} <small class="end">Peak {{ chart.peak }}</small>
+          </h3>
           <app-sparkline
             [points]="chart.points"
             [from]="from()"
@@ -52,6 +56,7 @@ import { readFailure } from '../../../../core/api/http-api';
   `,
   styles: `
     :host {
+      --plot-height: 6rem;
       display: block;
       min-width: 0;
     }
@@ -73,7 +78,7 @@ import { readFailure } from '../../../../core/api/http-api';
 export class Bandwidth {
   readonly sample = input.required<Sections['network']>();
   readonly seconds = input.required<number>();
-  readonly minutes = signal(5);
+  readonly minutes = model(5);
   readonly end = computed(() => Date.parse(this.sample().collectedAt!));
   readonly from = computed(() => this.end() - this.minutes() * 60000);
   private readonly api = inject(HistoryApi);
@@ -91,6 +96,7 @@ export class Bandwidth {
   readonly charts = computed(() =>
     (['rx', 'tx'] as const).map((key) => ({
       name: key === 'rx' ? 'Receive (RX)' : 'Send (TX)',
+      peak: this.peak(key),
       points: mergePoints(
         this.history(),
         this.sample().streamId,
@@ -100,6 +106,18 @@ export class Bandwidth {
       ),
     })),
   );
+  private peak(key: 'rx' | 'tx') {
+    const readings = mergePoints(
+      this.history(),
+      this.sample().streamId,
+      key,
+      this.live()[key],
+      this.from(),
+      'max',
+    );
+    const values = readings.flatMap((p) => (p.value === null ? [] : [p.value]));
+    return rate(values.length ? Math.max(...values) : null);
+  }
   retry() {
     this.attempt.update((n) => n + 1);
   }

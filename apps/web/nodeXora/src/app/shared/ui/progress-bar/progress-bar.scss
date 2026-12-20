@@ -13,18 +13,28 @@ meter {
   display: block;
   min-width: 0;
   color: inherit;
-  background: #333b55;
+  background: var(--color-track);
   border: 0;
   border-radius: 12px;
   overflow: hidden;
 }
+meter::-webkit-meter-inner-element {
+  height: 100%;
+}
 meter::-webkit-meter-bar {
+  margin: 0;
+  padding: 0;
   background: transparent;
   border: none;
   height: 100%;
 }
 meter::-webkit-meter-optimum-value {
-  background: currentColor;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, currentColor 80%, transparent),
+    currentColor
+  );
   border-radius: 12px;
 }
 meter::-moz-meter-bar {

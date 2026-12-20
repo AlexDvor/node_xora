@@ -11,6 +11,8 @@
 }
 :host(.compact) {
   --gap: 9px;
+  --panel-inset: 0.85em;
+  --card-block: 0.55em;
 }
 .notice {
   position: fixed;

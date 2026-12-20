@@ -1,25 +1,30 @@
 <div class="row panel-title">
-  <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#activity" /></svg>
-  <h2>Running services</h2>
-  <b class="end">{{ services().data?.runningCount ?? '—' }}</b>
+  <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#layers" /></svg>
+  <h2>Active Services</h2>
+  @if (services().data; as data) {
+    <a routerLink="/services" class="end green">{{ data.runningCount }} running ↗</a>
+  }
 </div>
 @if (quality(services()); as label) {
   <p class="amber">{{ label }}</p>
 }
-@if (services().data; as d) {
+@if (services().data) {
   @for (unit of running(); track unit.scope + unit.name) {
-    <div class="row list-item">
-      <b>{{ unit.name }}</b><small class="end">{{ unit.scope }}</small>
-    </div>
+    <a
+      class="row list-item"
+      routerLink="/services"
+      [queryParams]="{ unit: unit.name, scope: unit.scope }"
+    >
+      <svg [attr.class]="'icon ' + icon(unit.name)" aria-hidden="true">
+        <use [attr.href]="'ui/icons.svg#' + icon(unit.name)" />
+      </svg>
+      <div>
+        <b>{{ unit.name }}</b><small>{{ unit.scope }} · {{ unit.description }}</small>
+      </div>
+      <small class="end green">● Running</small>
+    </a>
   } @empty {
     <p>No running services reported</p>
-  }
-  @if (d.runningCount) {
-    <small
-      >Showing {{ running()?.length }} of {{ d.runningCount }} running ·
-      {{ d.units.length }} loaded</small
-    >
+    <a class="more" routerLink="/services">View services →</a>
   }
 }
-
-<a routerLink="/services">View services →</a>
