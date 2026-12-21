@@ -1,1 +1,7 @@
-<input type="checkbox" checked disabled [attr.aria-label]="label()" />
+<input
+  type="checkbox"
+  #control
+  [checked]="checked()"
+  (change)="checked.set(control.checked)"
+  [attr.aria-label]="label()"
+/>

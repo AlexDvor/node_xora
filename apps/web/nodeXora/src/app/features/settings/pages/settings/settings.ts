@@ -1,6 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { MonitorStream } from '../../../../core/realtime/monitor-stream';
-import { Component, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Preferences, intervals, accents } from '../../../../core/settings/preferences';
 import { ServerState } from '../../../../core/api/server-state';
 @Component({
@@ -10,6 +18,20 @@ import { ServerState } from '../../../../core/api/server-state';
   styleUrl: './settings.scss',
 })
 export class SettingsPage {
+  readonly groups = [
+    { name: 'Appearance', icon: 'monitor' },
+    { name: 'Monitoring', icon: 'activity' },
+    { name: 'Connection', icon: 'radio' },
+  ] as const;
+  readonly category = signal<(typeof this.groups)[number]['name']>('Appearance');
+  private readonly injector = inject(Injector);
+  private readonly cancel = viewChild<ElementRef<HTMLButtonElement>>('cancel');
+
+  confirmReset() {
+    this.confirming.set(true);
+    afterNextRender(() => this.cancel()?.nativeElement.focus(), { injector: this.injector });
+  }
+
   readonly preferences = inject(Preferences);
   readonly accents = accents;
   readonly display = this.preferences.options;

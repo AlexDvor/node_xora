@@ -28,7 +28,7 @@ export class ActivityApi {
     if (cursor) params = params.set('cursor', cursor);
     return this.api.get('/processes', processPage, params);
   }
-  detail({ name, scope }: Unit) {
+  detail({ name, scope }: Pick<Unit, 'name' | 'scope'>) {
     if (!validUnit(name)) throw new Error('Unsupported service name');
     return this.api.get(
       '/services/' + encodeURIComponent(name),

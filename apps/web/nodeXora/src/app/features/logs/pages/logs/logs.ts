@@ -2,19 +2,21 @@ import {
   afterRenderEffect,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { LogSummary } from '../../components/log-summary/log-summary';
+import { ToggleSwitch } from '../../../../shared/ui/toggle-switch/toggle-switch';
 import { JournalState, levels } from '../../journal-state';
 import { LogEntry, journalLimit } from '../../../../core/api/logs-api';
 
 @Component({
   selector: 'app-logs',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, LogSummary, ToggleSwitch],
   providers: [JournalState],
   templateUrl: './logs.html',
   styleUrl: './logs.scss',
@@ -26,23 +28,18 @@ export class Logs {
   readonly auto = signal(true);
   readonly expanded = signal(false);
   readonly feedback = signal('');
-  readonly cursor = signal('');
-  readonly selected = computed(() => this.journal.rows().find((e) => e.cursor === this.cursor()));
-  readonly latest = computed(() => this.journal.rows().at(-1)?.timestamp);
-  readonly errors = computed(() =>
-    this.journal
-      .rows()
-      .filter((e) => e.priority !== null && e.priority <= 3)
-      .slice(-4)
-      .reverse(),
+  // Keep the inspected entry stable even after the rolling window evicts it.
+  readonly selected = signal<LogEntry | null>(null);
+  readonly cursor = computed(() => this.selected()?.cursor);
+  readonly outside = computed(
+    () => !!this.selected() && !this.journal.visible().some((e) => e.cursor === this.cursor()),
   );
-  readonly counts = computed(() => {
-    const counts = Array<number>(9).fill(0);
-    for (const entry of this.journal.rows()) counts[entry.priority ?? 8]++;
-    return counts;
-  });
+  readonly latest = computed(() => this.journal.rows().at(-1)?.timestamp);
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   constructor() {
+    effect(() => {
+      if (this.journal.error() && !this.journal.rows().length) this.clearSelection();
+    });
     afterRenderEffect(() => {
       this.journal.visible();
       if (this.auto() && !this.journal.explorer()) this.jump();
@@ -56,28 +53,32 @@ export class Logs {
     if (el.scrollTop + el.clientHeight < el.scrollHeight - 4) this.auto.set(false);
   }
   select(entry: LogEntry) {
-    this.cursor.set(entry.cursor);
+    this.selected.set(entry);
     this.feedback.set('');
+  }
+  clearSelection() {
+    this.selected.set(null);
+    this.feedback.set('');
+    this.expanded.set(false);
   }
   mode(explorer: boolean) {
     if (this.journal.explorer() === explorer) return;
-    this.cursor.set('');
-    this.expanded.set(false);
+    this.clearSelection();
     this.journal.switchMode(explorer);
   }
   filter(value: string) {
     this.journal.level.set(value);
     if (this.journal.explorer()) {
-      this.cursor.set('');
+      this.clearSelection();
       this.journal.run();
     }
   }
   async copy(entry: LogEntry) {
     try {
       await navigator.clipboard.writeText(entry.message);
-      this.feedback.set('Copied');
+      if (this.selected() === entry) this.feedback.set('Copied');
     } catch {
-      this.feedback.set('Select the text to copy it manually.');
+      if (this.selected() === entry) this.feedback.set('Select the text to copy it manually.');
     }
   }
 }

@@ -1,0 +1,68 @@
+@let j = journal;
+<section class="panel">
+  <div class="row panel-title">
+    <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#bell" /></svg>
+    <h2>Recent Errors</h2>
+    <small class="end">0–3</small>
+  </div>
+  @for (e of errors(); track e.cursor) {
+    <button class="incident" (click)="inspect.emit(e)">
+      <span class="row"
+        ><b class="red">● {{ levels[e.priority!] }}</b
+        ><small class="end">{{ e.timestamp | date: 'HH:mm:ss.SSS' }}</small></span
+      >
+      <span class="excerpt">{{ e.message || '(empty message)' }}</span>
+    </button>
+  } @empty {
+    <p>{{ j.rows().length ? 'No errors in loaded entries.' : 'No entries to analyze.' }}</p>
+  }
+</section>
+<section class="panel">
+  <div class="row panel-title">
+    <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#chart-column" /></svg>
+    <h2>Severity</h2>
+    <b class="end">{{ j.rows().length }}</b>
+  </div>
+  <small>Loaded entries before local filters</small>
+  @for (n of counts(); track $index) {
+    @if (n) {
+      <div class="row level">
+        <span>{{ $index === 8 ? '' : $index }} {{ levels[$index] ?? 'Unknown' }}</span>
+        <span class="bar" aria-hidden="true"
+          ><span
+            [style.width.%]="(100 * n) / j.rows().length"
+            [class.red]="$index <= 3"
+            [class.amber]="$index === 4"
+            [class.green]="$index === 5"
+            [class.blue]="$index === 6"
+          ></span></span
+        ><b>{{ n }}</b>
+      </div>
+    }
+  }
+  @if (!j.rows().length) {
+    <p>No severity data.</p>
+  }
+</section>
+<section class="panel">
+  <div class="row panel-title">
+    <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
+    <h2>Service Status</h2>
+  </div>
+  <b>{{ source.name }}</b>
+  <p>{{ j.scope() || 'Current user journal' }}</p>
+  @if (checked(); as time) {
+    <p role="status">
+      <b [class.green]="status() === 'Running'">{{ status() }}</b> · {{ time | date: 'mediumTime' }}
+    </p>
+  }
+  <div class="row controls">
+    <button [disabled]="checking()" (click)="check()">
+      {{ checking() ? 'Checking…' : 'Check status' }}</button><a
+      class="purple end"
+      routerLink="/services"
+      [queryParams]="{ unit: source.name, scope: source.scope }"
+      >Details →</a
+    >
+  </div>
+</section>

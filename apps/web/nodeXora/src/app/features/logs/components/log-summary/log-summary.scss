@@ -1,0 +1,61 @@
+:host {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: var(--gap);
+  overflow-wrap: anywhere;
+}
+.panel-title,
+.controls {
+  flex-wrap: wrap;
+}
+.incident {
+  display: block;
+  width: 100%;
+  padding: 0.55em 0.2em;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0;
+  font: inherit;
+}
+.incident:hover {
+  background: var(--color-inset);
+}
+.excerpt {
+  margin-top: 0.25em;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.level,
+p {
+  margin: 0.65em 0;
+}
+.level > span:first-child {
+  width: 7.5em;
+}
+.bar {
+  flex: 1;
+  background: var(--color-track);
+  border-radius: 1em;
+  color: var(--color-accent);
+}
+.bar span {
+  display: block;
+  height: 0.5em;
+  border-radius: inherit;
+  background: currentColor;
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  :host {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .incident {
+    transition: background-color var(--control-motion);
+  }
+}

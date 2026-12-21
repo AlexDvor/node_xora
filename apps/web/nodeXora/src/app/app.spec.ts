@@ -8,6 +8,15 @@ import { MonitorStream } from './core/realtime/monitor-stream';
 import { Socket } from './core/api/socket.fixture.spec-helper';
 import { App } from './app';
 
+function openMonitoring(root: HTMLElement) {
+  const categories = root.querySelectorAll<HTMLButtonElement>(
+    'nav[aria-label="Settings categories"] button',
+  );
+  Array.from(categories)
+    .find((button) => button.textContent.trim() === 'Monitoring')!
+    .click();
+}
+
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -48,6 +57,8 @@ describe('App', () => {
     expect(first.socket.close).toHaveBeenCalledOnce();
     expect(TestBed.inject(MonitorStream).status()).toBe('idle');
     const root: HTMLElement = fixture.nativeElement;
+    openMonitoring(root);
+    fixture.detectChanges();
     const buttons = root.querySelectorAll<HTMLButtonElement>(
       '[aria-label="Refresh interval"] button',
     );
@@ -195,17 +206,19 @@ describe('App', () => {
       root.querySelector<HTMLElement>(selector)!.click();
       fixture.detectChanges();
     };
+    openMonitoring(root);
+    fixture.detectChanges();
     click('[aria-label="Refresh interval"] button:last-child');
     expect(prefs.seconds()).toBe(30);
-    click('button[aria-expanded]');
+    click('.categories button[aria-expanded]');
     click('.confirmation button:first-child');
     expect(prefs.seconds()).toBe(30);
-    click('.categories section:nth-child(2) input');
+    click('#settings-panel input');
     const stored = new Preferences();
     expect(stored.seconds()).toBe(0);
     stored.toggleUpdates();
     expect(stored.seconds()).toBe(30);
-    click('button[aria-expanded]');
+    click('.categories button[aria-expanded]');
     click('.confirmation button:last-child');
     expect(prefs.seconds()).toBe(5);
     localStorage.clear();

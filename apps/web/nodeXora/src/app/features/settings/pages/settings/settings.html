@@ -1,28 +1,8 @@
 <div class="page">
-  <div class="row heading">
-    <div>
-      <h1>Settings</h1>
-      <p>Changes apply immediately in this browser only.</p>
-    </div>
-    <button #reset class="end" (click)="confirming.set(true)" [attr.aria-expanded]="confirming()">
-      Restore defaults…
-    </button>
+  <div>
+    <h1>Settings</h1>
+    <p>Customize your NodeXora workspace in this browser.</p>
   </div>
-  @if (confirming()) {
-    <div class="inset confirmation" role="group" aria-label="Confirm reset">
-      <b>Restore browser settings?</b>
-      <p>
-        This restores violet accents, normal spacing, updates every 5 seconds and both
-        notifications.
-      </p>
-      <div class="row monitor-line">
-        <button (click)="confirming.set(false); reset.focus()">Cancel</button
-        ><button (click)="preferences.reset(); confirming.set(false); reset.focus()">
-          Restore defaults
-        </button>
-      </div>
-    </div>
-  }
   @if (!preferences.persistent()) {
     <p role="alert" class="amber">
       Session only · Browser storage unavailable. Changes may not survive a reload.
@@ -32,146 +12,220 @@
       Some saved settings were invalid. Defaults were used for those values.
     </p>
   }
+
   <div class="categories">
-    <section class="panel">
-      <div class="row panel-title">
-        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#settings" /></svg>
-        <h2>Appearance</h2>
-      </div>
-      <div class="list-item">
-        <b>Accent color</b><small>Changes highlights, selected controls and navigation.</small>
-        <div class="row monitor-line" role="group" aria-label="Accent color">
-          @for (accent of accents; track accent) {
-            <button
-              [attr.aria-pressed]="display().accent === accent"
-              (click)="preferences.update({ accent })"
-            >
-              <i [attr.data-tone]="accent"></i>{{ accent }}
-            </button>
-          }
-        </div>
-      </div>
-      <label class="row list-item"
-        ><span>Compact layout<small>Reduce table padding and spacing.</small></span
-        ><input
-          type="checkbox"
-          class="end"
-          [checked]="display().compact"
-          (change)="preferences.update({ compact: !display().compact })"
-      /></label>
-    </section>
-    <section class="panel">
-      <div class="row panel-title">
-        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#refresh-cw" /></svg>
-        <h2>Monitoring</h2>
-        <span class="purple end">{{
-          preferences.seconds() ? 'Every ' + preferences.seconds() + ' s' : 'Paused'
-        }}</span>
-      </div>
-      <div class="list-item">
-        <label class="row"
-          ><span
-            ><b>Automatic updates</b
-            ><small
-              >Shared by Dashboard, Network, Routes, Firewall, Storage and Services.</small
-            ></span
-          ><input
-            type="checkbox"
-            class="end"
-            [checked]="preferences.seconds() !== 0"
-            (change)="preferences.toggleUpdates()"
-        /></label>
-        @if (preferences.seconds()) {
-          <div class="row monitor-line" role="group" aria-label="Refresh interval">
-            @for (option of options; track option) {
-              <button
-                [attr.aria-pressed]="preferences.seconds() === option"
-                (click)="preferences.set(option)"
-              >
-                {{ option }} s
-              </button>
-            }
-          </div>
-        }
-        <p class="hint" role="status">{{ intervalHelp[preferences.seconds()] }}</p>
-      </div>
-    </section>
-    <section class="panel">
-      <div class="row panel-title">
-        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#radio" /></svg>
-        <h2>Connection</h2>
-        <button [disabled]="server.health() === 'checking'" (click)="server.check()">
-          Check again
+    <nav class="panel" aria-label="Settings categories">
+      @for (group of groups; track group.name) {
+        <button
+          [attr.aria-pressed]="category() === group.name && !confirming()"
+          aria-controls="settings-panel"
+          (click)="category.set(group.name); confirming.set(false)"
+        >
+          <svg class="icon" aria-hidden="true">
+            <use [attr.href]="'ui/icons.svg#' + group.icon" /></svg
+          >{{ group.name }}
         </button>
-      </div>
-      <div class="row list-item">
-        Last server check
-        <b class="end" [class.green]="server.health() === 'ok'">{{
-          server.health() === 'ok'
-            ? 'Reachable'
-            : server.health() === 'checking'
-              ? 'Checking…'
-              : 'Unreachable'
-        }}</b>
-      </div>
-      <div class="row list-item">
-        HTTP checked <b class="end">{{ (server.checkedAt() | date: 'medium') || 'Pending' }}</b>
-      </div>
-      <div class="row list-item">
-        Live stream <b class="end">{{ stream.label() }}</b>
-      </div>
-      <div class="row list-item">
-        Last monitoring update
-        <b class="end">
-          @if (stream.lastUpdate(); as update) {
-            {{ update.source === 'mock' ? 'Demo data' : 'Linux' }} ·
-            {{ update.at | date: 'medium' }}
-          } @else {
-            No readings yet
-          }
-        </b>
-      </div>
-      @if (server.health() === 'error') {
-        <p role="alert" class="amber">
-          Check your connection to the server network, then try again.
-        </p>
       }
-      @if (server.host(); as host) {
-        <div class="row list-item">
-          Host <b class="end">{{ host.hostname }} · {{ host.source }}</b>
-        </div>
-        <div class="row list-item">
-          Kernel <b class="end">{{ host.kernel }} · {{ host.architecture }}</b>
-        </div>
-        <div class="row list-item">
-          Processor
-          <b class="end">{{ host.cpuModel ?? 'Unknown' }} · {{ host.logicalCpuCount }} threads</b>
+      <button
+        #reset
+        aria-controls="settings-panel"
+        [attr.aria-expanded]="confirming()"
+        (click)="confirmReset()"
+      >
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#rotate-cw" /></svg>Restore
+        defaults…
+      </button>
+    </nav>
+    <section class="panel" id="settings-panel">
+      @if (confirming()) {
+        <div
+          class="confirmation grid"
+          role="group"
+          aria-label="Confirm reset"
+          (keydown.escape)="confirming.set(false); reset.focus()"
+        >
+          <h2>Restore browser settings?</h2>
+          <p>
+            This restores violet accents, comfortable spacing, updates every 5 seconds and both
+            connection notifications. Server settings stay unchanged.
+          </p>
+          <div class="row monitor-line">
+            <button #cancel (click)="confirming.set(false); reset.focus()">Cancel</button>
+            <button (click)="preferences.reset(); confirming.set(false); reset.focus()">
+              Restore defaults
+            </button>
+          </div>
         </div>
       } @else {
-        <p>
-          {{
-            server.host() === undefined ? 'Loading server details…' : 'Server details unavailable.'
-          }}
-        </p>
+        @switch (category()) {
+          @case ('Appearance') {
+            <div class="row panel-title">
+              <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#monitor" /></svg>
+              <h2>Appearance</h2>
+            </div>
+            <div class="list-item">
+              <h3>Accent color</h3>
+              <p>Choose the highlight for navigation and controls.</p>
+              <div class="swatches monitor-line" role="group" aria-label="Accent color">
+                @for (accent of accents; track accent) {
+                  <button
+                    [attr.data-tone]="accent"
+                    [attr.aria-pressed]="display().accent === accent"
+                    (click)="preferences.update({ accent })"
+                  >
+                    <span class="sample" aria-hidden="true"
+                      ><svg viewBox="0 0 100 40" preserveAspectRatio="none">
+                        <path
+                          d="M0 33L16 23 25 27 39 15 52 21 68 7 82 14 100 4"
+                          stroke="currentColor"
+                          fill="none"
+                          stroke-width="2"
+                        /></svg
+                    ></span>
+                    <span>
+                      @if (display().accent === accent) {
+                        <span aria-hidden="true">✓ </span>
+                      } @else {
+                        <i></i>
+                      }
+                      {{ accent }}</span
+                    >
+                  </button>
+                }
+              </div>
+            </div>
+            <div class="list-item">
+              <h3>Interface density</h3>
+              <label class="row list-item"
+                ><span>Compact layout<small>Use tighter spacing for tables and cards.</small></span
+                ><input
+                  type="checkbox"
+                  class="end"
+                  [checked]="display().compact"
+                  (change)="preferences.update({ compact: !display().compact })"
+              /></label>
+            </div>
+          }
+          @case ('Monitoring') {
+            <div class="row panel-title">
+              <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#refresh-cw" /></svg>
+              <h2>Monitoring</h2>
+              <span class="purple end">{{
+                preferences.seconds() ? 'Every ' + preferences.seconds() + ' s' : 'Paused'
+              }}</span>
+            </div>
+            <div class="list-item">
+              <label class="row"
+                ><span
+                  ><b>Automatic updates</b
+                  ><small
+                    >Shared by Dashboard, Network, Routes, Firewall, Storage and Services.</small
+                  ></span
+                ><input
+                  type="checkbox"
+                  class="end"
+                  [checked]="preferences.seconds() !== 0"
+                  (change)="preferences.toggleUpdates()"
+              /></label>
+              @if (preferences.seconds()) {
+                <div class="row monitor-line" role="group" aria-label="Refresh interval">
+                  @for (option of options; track option) {
+                    <button
+                      [attr.aria-pressed]="preferences.seconds() === option"
+                      (click)="preferences.set(option)"
+                    >
+                      {{ option }} s
+                    </button>
+                  }
+                </div>
+              }
+              <p class="hint" role="status">{{ intervalHelp[preferences.seconds()] }}</p>
+            </div>
+          }
+          @case ('Connection') {
+            <div class="row panel-title">
+              <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#radio" /></svg>
+              <h2>Connection</h2>
+              <button [disabled]="server.health() === 'checking'" (click)="server.check()">
+                Check again
+              </button>
+            </div>
+            <div class="row list-item">
+              Last server check
+              <b class="end" [class.green]="server.health() === 'ok'">{{
+                server.health() === 'ok'
+                  ? 'Reachable'
+                  : server.health() === 'checking'
+                    ? 'Checking…'
+                    : 'Unreachable'
+              }}</b>
+            </div>
+            <div class="row list-item">
+              HTTP checked
+              <b class="end">{{ (server.checkedAt() | date: 'medium') || 'Pending' }}</b>
+            </div>
+            <div class="row list-item">
+              Live stream <b class="end">{{ stream.label() }}</b>
+            </div>
+            <div class="row list-item">
+              Last monitoring update
+              <b class="end">
+                @if (stream.lastUpdate(); as update) {
+                  {{ update.source === 'mock' ? 'Demo data' : 'Linux' }} ·
+                  {{ update.at | date: 'medium' }}
+                } @else {
+                  No readings yet
+                }
+              </b>
+            </div>
+            @if (server.health() === 'error') {
+              <p role="alert" class="amber">
+                Check your connection to the server network, then try again.
+              </p>
+            }
+            @if (server.host(); as host) {
+              <div class="row list-item">
+                Host <b class="end">{{ host.hostname }} · {{ host.source }}</b>
+              </div>
+              <div class="row list-item">
+                Kernel <b class="end">{{ host.kernel }} · {{ host.architecture }}</b>
+              </div>
+              <div class="row list-item">
+                Processor
+                <b class="end"
+                  >{{ host.cpuModel ?? 'Unknown' }} · {{ host.logicalCpuCount }} threads</b
+                >
+              </div>
+            } @else {
+              <p>
+                {{
+                  server.host() === undefined
+                    ? 'Loading server details…'
+                    : 'Server details unavailable.'
+                }}
+              </p>
+            }
+            <h3>Connection notifications</h3>
+            <label class="row list-item"
+              ><span>Connection lost<small>Show a notice when live updates disconnect.</small></span
+              ><input
+                type="checkbox"
+                class="end"
+                [checked]="display().disconnect"
+                (change)="preferences.update({ disconnect: !display().disconnect })"
+            /></label>
+            <label class="row list-item"
+              ><span>Connection restored<small>Show a notice when the stream recovers.</small></span
+              ><input
+                type="checkbox"
+                class="end"
+                [checked]="display().recovery"
+                (change)="preferences.update({ recovery: !display().recovery })"
+            /></label>
+            <p>Shown inside NodeXora while a live page is open. No email or desktop alerts.</p>
+          }
+        }
       }
-      <h3>Connection notifications</h3>
-      <label class="row list-item"
-        ><span>Connection lost<small>Show a notice when live updates disconnect.</small></span
-        ><input
-          type="checkbox"
-          class="end"
-          [checked]="display().disconnect"
-          (change)="preferences.update({ disconnect: !display().disconnect })"
-      /></label>
-      <label class="row list-item"
-        ><span>Connection restored<small>Show a notice when the stream recovers.</small></span
-        ><input
-          type="checkbox"
-          class="end"
-          [checked]="display().recovery"
-          (change)="preferences.update({ recovery: !display().recovery })"
-      /></label>
-      <p>Shown inside NodeXora while a live page is open. No email or desktop alerts.</p>
     </section>
     <aside class="grid preview">
       <section class="panel">
@@ -179,7 +233,7 @@
           <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
           <h2>Live Preview</h2>
         </div>
-        <p>See how your layout and accent look before you leave Settings.</p>
+        <p>Your current layout and accent.</p>
         <div class="inset host-card">
           <div class="row">
             <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#square-terminal" /></svg
@@ -188,7 +242,11 @@
           <strong>{{ server.host()?.hostname ?? 'Host unavailable' }}</strong>
           <small
             >{{ server.host()?.architecture ?? '—' }} ·
-            {{ server.host()?.source ?? 'No reading' }}</small
+            {{
+              server.host()?.source === 'mock'
+                ? 'Demo data'
+                : (server.host()?.source ?? 'No reading')
+            }}</small
           >
         </div>
         <div class="row choice">
@@ -206,9 +264,20 @@
             preferences.seconds() ? 'Every ' + preferences.seconds() + ' s' : 'Paused'
           }}</b>
         </div>
+        @if (category() === 'Connection') {
+          <div class="row list-item">
+            Connection lost <b class="end">{{ display().disconnect ? 'On' : 'Off' }}</b>
+          </div>
+          <div class="row list-item">
+            Connection restored <b class="end">{{ display().recovery ? 'On' : 'Off' }}</b>
+          </div>
+        }
       </section>
       <section class="panel">
-        <div class="row panel-title"><h2>Local preferences</h2></div>
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#info" /></svg>
+          <h2>Local preferences</h2>
+        </div>
         <p>
           {{
             preferences.persistent()

@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, model } from '@angular/core';
 
 @Component({
   selector: 'app-toggle-switch',
@@ -8,4 +8,5 @@ import { Component, input } from '@angular/core';
 })
 export class ToggleSwitch {
   readonly label = input.required<string>();
+  readonly checked = model(false);
 }

@@ -3,6 +3,7 @@
 }
 input[type='checkbox'] {
   appearance: none;
+  cursor: pointer;
   width: 39px;
   height: 21px;
   border-radius: 20px;
@@ -19,6 +20,9 @@ input[type='checkbox'] {
     border-radius: 50%;
     background: var(--color-text-primary);
     transition: transform var(--control-motion);
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
   }
   &:checked {
     background: var(--color-accent);

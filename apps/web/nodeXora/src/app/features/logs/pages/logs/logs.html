@@ -8,9 +8,8 @@
     @if (!j.explorer()) {
       <div class="row end controls">
         <label class="row"
-          ><input type="checkbox" [checked]="auto()" (change)="auto.set(!auto())" />
-          Auto-scroll</label
-        >
+          >Auto-scroll <app-toggle-switch label="Auto-scroll" [(checked)]="auto"
+        /></label>
         <button (click)="j.togglePause()">
           {{
             j.paused() ? (j.sharedPause() ? 'Resume all updates' : 'Resume stream') : 'Pause stream'
@@ -50,10 +49,11 @@
                 [value]="j.until()"
                 (input)="j.until.set(until.value)"
             /></label>
-            <button (click)="cursor.set(''); j.run()">Apply dates</button>
+            <button (click)="clearSelection(); j.run()">Apply dates</button>
           </div>
         }
-        <div class="row controls">
+        <div class="row controls filters">
+          <div class="source"><small>Service</small><b>nodexora-api.service</b></div>
           <label
             >Severity or higher<select #severity (change)="filter(severity.value)">
               <option value="all" [selected]="j.level() === 'all'">All levels</option>
@@ -109,23 +109,24 @@
             </thead>
             <tbody>
               @for (e of j.visible(); track e.cursor) {
-                <tr [class.selected]="cursor() === e.cursor" (click)="select(e)">
+                <tr [class.selected]="cursor() === e.cursor" (click)="select(e); details.focus()">
                   <td>{{ e.timestamp | date: 'HH:mm:ss.SSS' }}</td>
                   <td>{{ e.identifier || e.unit }}</td>
                   <td>
                     <span
                       class="severity"
+                      [class.green]="e.priority === 5"
                       [class.red]="e.priority !== null && e.priority <= 3"
                       [class.amber]="e.priority === 4"
-                      [class.blue]="e.priority !== null && e.priority >= 5"
+                      [class.blue]="e.priority !== null && e.priority >= 6"
                       >{{ levels[e.priority ?? 8] ?? 'Unknown' }}</span
                     >
                   </td>
                   <td>
                     <button
                       class="message"
+                      aria-controls="entry-details"
                       [attr.aria-pressed]="cursor() === e.cursor"
-                      (click)="select(e); $event.stopPropagation()"
                     >
                       {{ e.message || '(empty message)' }}
                     </button>
@@ -155,7 +156,7 @@
             <button
               class="end"
               [disabled]="!j.nextCursor() || j.loading()"
-              (click)="cursor.set(''); j.next()"
+              (click)="clearSelection(); j.next()"
             >
               Next →
             </button>
@@ -164,86 +165,45 @@
           }
         </div>
       </section>
-      <section class="panel details" [class.expanded]="expanded()">
+      <section
+        #details
+        tabindex="-1"
+        id="entry-details"
+        aria-label="Entry Details"
+        class="panel details"
+        (keydown.escape)="expanded.set(false)"
+        [class.expanded]="expanded()"
+      >
         <div class="row panel-title">
           <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#square-terminal" /></svg>
           <h2>Entry Details</h2>
           @if (selected(); as e) {
-            <button class="end" (click)="copy(e)">Copy</button
-            ><button (click)="expanded.set(!expanded())">
-              {{ expanded() ? 'Collapse' : 'Expand' }}
-            </button>
+            <div class="row end actions">
+              <button (click)="copy(e)">Copy</button
+              ><button [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+                {{ expanded() ? 'Collapse' : 'Expand' }}
+              </button>
+              <button (click)="clearSelection(); list.focus()">Close</button>
+            </div>
           }
         </div>
         @if (selected(); as e) {
           <small
-            >{{ e.timestamp | date: 'medium' }} · {{ e.unit }} · PID {{ e.pid ?? '—' }} ·
+            >{{ e.timestamp | date: 'MMM d, y HH:mm:ss.SSS' }} · {{ e.unit }} ·
+            {{ e.identifier || '—' }} · PID {{ e.pid ?? '—' }} ·
             {{ levels[e.priority ?? 8] ?? 'Unknown' }}</small
           >
-          <pre>{{ e.message || '(empty message)' }}</pre>
+          @if (outside()) {
+            <p class="amber">Outside the current results · selected text retained</p>
+          }
+          <pre tabindex="0">{{ e.message || '(empty message)' }}</pre>
           <small role="status">{{ feedback() }}</small>
         } @else {
-          <p>
-            {{
-              cursor()
-                ? 'Entry no longer in the loaded window.'
-                : 'Select an entry to read its message.'
-            }}
-          </p>
+          <p>Select an entry to read its message.</p>
         }
+        <small>Messages may be shortened or redacted by the source.</small>
       </section>
     </div>
-    <aside class="grid">
-      <section class="panel">
-        <div class="row panel-title">
-          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#bell" /></svg>
-          <h2>Recent errors</h2>
-        </div>
-        @for (e of errors(); track e.cursor) {
-          <button class="incident" (click)="select(e)">
-            <small class="red"
-              >{{ levels[e.priority!] }} · {{ e.timestamp | date: 'mediumTime' }}</small
-            ><span>{{ e.message }}</span>
-          </button>
-        } @empty {
-          <p>{{ j.rows().length ? 'No errors in loaded entries.' : 'No entries to analyze.' }}</p>
-        }
-      </section>
-      <section class="panel">
-        <div class="row panel-title">
-          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#activity" /></svg>
-          <h2>Severity</h2>
-        </div>
-        <small>Loaded entries before local filters</small>
-        @for (n of counts(); track $index) {
-          @if (n) {
-            <div class="row list-item">
-              <span>{{ levels[$index] ?? 'Unknown' }}</span>
-              <span class="bar" aria-hidden="true"
-                ><span
-                  [style.width.%]="(100 * n) / j.rows().length"
-                  [class.red]="$index <= 3"
-                  [class.amber]="$index === 4"
-                ></span
-              ></span>
-              <b>{{ n }}</b>
-            </div>
-          }
-        }
-        @if (!j.rows().length) {
-          <p>No severity data.</p>
-        }
-      </section>
-      <section class="panel">
-        <div class="row panel-title">
-          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
-          <h2>Source</h2>
-        </div>
-        <b>nodexora-api.service</b>
-        <p>{{ j.scope() || 'Current user journal' }}</p>
-        <p>Messages may be shortened or redacted. Search covers only this window.</p>
-        <a routerLink="/services" class="purple">View services →</a>
-      </section>
-    </aside>
+    <app-log-summary (inspect)="select($event); details.focus()" />
   </div>
 </div>
