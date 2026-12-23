@@ -2,6 +2,7 @@
 import { buildApp } from '../src/app.ts';
 import { createMockSources } from '../src/infrastructure/linux/monitoring.provider.ts';
 import { MockSystemProvider } from '../src/infrastructure/linux/mock-system.provider.ts';
+import { serviceDemoRoutes } from './fixtures/service-demo.routes.ts';
 
 const sources = createMockSources();
 let tick = 0;
@@ -70,5 +71,6 @@ const app = await buildApp({
   provider: new MockSystemProvider(),
   logger: false,
 });
+app.register(serviceDemoRoutes, { prefix: '/api/v1/local-demo/service' });
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => void app.close());
 console.log('NodeXora mock API', await app.listen({ host: '127.0.0.1', port: 43101 }));

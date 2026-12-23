@@ -1,0 +1,125 @@
+@if (compact()) {
+  <section class="row quick-restart" aria-label="Test service">
+    <button
+      #primary
+      type="button"
+      [attr.aria-label]="labels[primaryAction()] + ' test service'"
+      aria-haspopup="dialog"
+      [attr.aria-disabled]="!canRun(primaryAction())"
+      (click)="open(primaryAction(), primary)"
+    >
+      {{ primaryAction() === 'start' ? 'Test start' : 'Test restart' }}
+    </button>
+    @if (state.snapshot()?.state.active) {
+      <button
+        #stop
+        type="button"
+        aria-label="Stop test service"
+        aria-haspopup="dialog"
+        [attr.aria-disabled]="!canRun('stop')"
+        (click)="open('stop', stop)"
+      >
+        Stop
+      </button>
+    }
+    <div role="status">
+      @if (quickStatus(); as status) {
+        <a
+          class="purple"
+          routerLink="/services"
+          [queryParams]="{ demo: 'restart' }"
+          [attr.title]="auditId() ? 'Audit ID ' + auditId() : 'Open test service status'"
+          >{{ status }}</a
+        >
+      }
+    </div>
+  </section>
+} @else {
+  <section class="panel test-service" aria-label="Test service">
+    <div class="panel-title row">
+      <h2>Test service</h2>
+      <small class="end">Local simulation</small>
+    </div>
+    @if (state.snapshot(); as data) {
+      <p>
+        <strong>{{ data.target.unit }}</strong> · {{ data.target.scope }}
+      </p>
+      <p>{{ data.state.active ? 'Running · ' + data.state.invocation : 'Inactive' }}</p>
+    }
+    <div class="row controls">
+      @for (action of actions; track action) {
+        <button
+          #trigger
+          type="button"
+          aria-haspopup="dialog"
+          [attr.aria-disabled]="!canRun(action)"
+          (click)="open(action, trigger)"
+        >
+          {{ labels[action] }}
+        </button>
+      }
+      <button type="button" [disabled]="!!state.busy() || preparing()" (click)="refresh()">
+        Refresh status
+      </button>
+    </div>
+    <div role="status">
+      @if (state.confirming(); as action) {
+        <p>{{ labels[action] }} in progress…</p>
+      } @else if (state.awaiting(); as pending) {
+        <p class="amber">
+          {{ labels[pending.action] }} outcome unknown. Check status. Audit ID {{ pending.id }}.
+        </p>
+      } @else if (state.snapshot()?.result; as result) {
+        @let action = state.snapshot()?.action;
+        @let actionLabel = action ? labels[action] : 'Service action';
+        @switch (result.status) {
+          @case ('verified') {
+            <p class="green">{{ actionLabel }} verified · {{ result.invocation ?? 'Inactive' }}</p>
+          }
+          @case ('pending') {
+            <p>{{ actionLabel }} in progress. Refresh status to check the result.</p>
+          }
+          @case ('unknown') {
+            <p class="amber">{{ actionLabel }} outcome unknown · {{ result.reason }}</p>
+          }
+        }
+        <small
+          >Audit ID <span class="audit-id">{{ result.id }}</span></small
+        >
+      } @else if (state.busy() === 'status') {
+        <p>Loading test service status…</p>
+      }
+    </div>
+    @if (previewError() || state.error(); as error) {
+      <p role="alert" class="amber">{{ error }}</p>
+    }
+  </section>
+}
+
+<dialog #dialog aria-labelledby="restart-confirm-title" (cancel)="close($event)" (close)="closed()">
+  @let action = preview()?.target?.action;
+  <h2 id="restart-confirm-title">{{ action ? labels[action] : 'Manage' }} test service?</h2>
+  @if (preview(); as attempt) {
+    <p>
+      <strong>{{ attempt.target.unit }}</strong> · {{ attempt.target.scope }} ·
+      {{ attempt.target.server }}
+    </p>
+    <p>
+      Current state ·
+      {{ attempt.before.active ? 'Running · ' + attempt.before.invocation : 'Inactive' }}
+    </p>
+    <p>{{ attempt.impact }}</p>
+    <p>{{ attempt.verification }}</p>
+  }
+  <div class="row controls">
+    <button #cancelButton type="button" [disabled]="state.busy() === 'confirm'" (click)="close()">
+      Cancel
+    </button>
+    <button type="button" [disabled]="state.busy() === 'confirm'" (click)="confirm()">
+      Confirm {{ action }}
+    </button>
+  </div>
+  @if (state.confirming(); as pending) {
+    <p role="status">{{ labels[pending] }} in progress…</p>
+  }
+</dialog>

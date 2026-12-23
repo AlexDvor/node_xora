@@ -71,6 +71,9 @@
         <button (click)="info.open()">
           <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#info" /></svg>System Info
         </button>
+        @if (localRestartDemo) {
+          <app-test-service class="end" quick-action-detail [compact]="true" />
+        }
       </app-quick-actions>
     </div>
     @if (temperature()?.data?.sensors; as sensors) {

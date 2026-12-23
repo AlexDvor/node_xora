@@ -1,11 +1,14 @@
 import { unitIcon } from '../../../../shared/unit-icon';
 import { Component, computed, signal, linkedSignal, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ResourceHeader } from '../../../../shared/ui/resource-header/resource-header';
 import { resourceState } from '../../../../core/api/resource-state';
 import { Unit } from '../../../../core/api/current';
 import { isRunning, validUnit } from '../../../../core/api/activity-api';
 import { UnitDetail } from '../../components/unit-detail/unit-detail';
+import { TestService } from '../../components/test-service/test-service';
+import { environment } from '../../../../../environments/environment';
 
 function key(unit: Unit) {
   return unit.scope + ':' + unit.name;
@@ -24,7 +27,7 @@ const filters = {
 type Filter = keyof typeof filters;
 @Component({
   selector: 'app-services',
-  imports: [ResourceHeader, UnitDetail, RouterLink],
+  imports: [ResourceHeader, UnitDetail, RouterLink, TestService],
   templateUrl: './services.html',
   styleUrl: './services.scss',
 })
@@ -36,7 +39,15 @@ export class Services {
   readonly icon = unitIcon;
   readonly valid = validUnit;
   readonly running = isRunning;
-  private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
+  private readonly route = inject(ActivatedRoute);
+  private readonly params = this.route.snapshot.queryParamMap;
+  private readonly currentParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.params,
+  });
+  readonly localMock = environment.localRestartDemo;
+  readonly restartDemo = computed(
+    () => this.localMock && this.currentParams().get('demo') === 'restart',
+  );
   private readonly target = this.params.get('unit') ?? '';
   private readonly targetScope = this.params.get('scope');
   readonly query = signal(validUnit(this.target) ? this.target : '');

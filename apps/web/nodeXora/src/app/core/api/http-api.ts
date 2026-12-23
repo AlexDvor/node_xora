@@ -31,4 +31,10 @@ export class HttpApi {
       .get<unknown>(environment.apiBaseUrl + path, { params, timeout: environment.httpTimeoutMs })
       .pipe(map((response) => decodeEnvelope(response, guard)));
   }
+
+  post<T>(path: string, guard: (value: unknown) => value is T, body: object = {}) {
+    return this.http
+      .post<unknown>(environment.apiBaseUrl + path, body, { timeout: environment.httpTimeoutMs })
+      .pipe(map((response) => decodeEnvelope(response, guard)));
+  }
 }

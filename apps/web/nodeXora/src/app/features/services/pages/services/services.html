@@ -9,6 +9,19 @@
     [status]="state.status()"
     (refresh)="state.refresh()"
   />
+  @if (restartDemo()) {
+    <app-test-service />
+  } @else if (localMock) {
+    <div>
+      <a
+        class="purple"
+        routerLink="."
+        [queryParams]="{ demo: 'restart' }"
+        queryParamsHandling="merge"
+        >Open test service controls</a
+      >
+    </div>
+  }
   @if (state.sample()?.data) {
     <div class="summary-strip" role="group" aria-label="Filter by service state">
       @for (card of cards(); track card.label) {

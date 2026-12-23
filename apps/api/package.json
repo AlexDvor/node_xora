@@ -13,6 +13,7 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"deployment/**/*.mjs\" \"*.json\"",
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
+    "demo:restart-audit": "tsx tests/local-restart-demo.ts",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {

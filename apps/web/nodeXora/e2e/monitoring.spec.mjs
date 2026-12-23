@@ -352,6 +352,7 @@ test('Dashboard shares a single current snapshot and stream across widgets', asy
   expect(audit.sockets).toHaveLength(1);
   expect(audit.gets.slice().sort()).toEqual([
     '/api/v1/health',
+    '/api/v1/local-demo/service',
     '/api/v1/metrics/current',
     '/api/v1/system/info',
   ]);
@@ -530,7 +531,8 @@ for (const interval of [2, 30]) {
       expect(await card.boundingBox()).toEqual(position);
       expect(audit.sockets).toHaveLength(1);
       expect(audit.gets.filter((p) => p.endsWith('/metrics/history'))).toHaveLength(0);
-      expect(audit.gets).toHaveLength(3);
+      expect(audit.gets.filter((p) => p === '/api/v1/local-demo/service')).toHaveLength(1);
+      expect(audit.gets).toHaveLength(4);
       expect(
         audit.frames.filter((m) => m.type === 'subscribed').map((m) => m.intervalSeconds),
       ).toEqual([interval]);
@@ -682,6 +684,213 @@ test('Services uses the live topic and process browsing reads the real empty API
   await all.click();
   await expect(page.getByText('No matching processes')).toBeVisible();
   expect(audit.gets.filter((p) => p.endsWith('/processes'))).toHaveLength(1);
+});
+
+test('F14 confirms a single audited test restart in Services and restores its result on reload', async ({
+  page,
+}) => {
+  const endpoint = '/api/v1/local-demo/service';
+  const requests = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes(endpoint))
+      requests.push(request.url());
+  });
+  await page.goto('/services');
+  await expect(page.getByRole('region', { name: 'Test service' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Open test service controls' }).click();
+  const panel = page.getByRole('region', { name: 'Test service' });
+  const restart = panel.getByRole('button', { name: 'Restart', exact: true });
+  const initial = await panel.getByText(/^Running · simulated-/).textContent();
+  const attempt = Number(initial.split('simulated-')[1]) + 1;
+  const dialog = page.getByRole('dialog', { name: 'Restart test service?' });
+
+  await restart.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(dialog).toContainText('nodexora-f13-test.service');
+  await expect(dialog).toContainText(initial);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(restart).toBeFocused();
+  expect(requests.filter((url) => url.endsWith('/confirm'))).toHaveLength(0);
+
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  await page.route('**/local-demo/service/*/confirm', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await restart.click();
+  const confirm = dialog.getByRole('button', { name: 'Confirm restart' });
+  try {
+    await confirm.click();
+    await expect(dialog.getByRole('status')).toContainText('Restart in progress');
+    await expect(confirm).toBeDisabled();
+    await confirm.dispatchEvent('click');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    expect(requests.filter((url) => url.endsWith('/confirm'))).toHaveLength(1);
+  } finally {
+    release();
+  }
+  await expect(dialog).toBeHidden();
+  await expect(panel.getByRole('status')).toContainText('Restart verified · simulated-' + attempt);
+  const id = await panel.locator('.audit-id').textContent();
+  expect(requests.filter((url) => url.endsWith('/' + id + '/confirm'))).toHaveLength(1);
+  await expect(restart).toBeFocused();
+  await page.reload();
+  await expect(panel.getByRole('status')).toContainText('Restart verified · simulated-' + attempt);
+  await expect(panel.locator('.audit-id')).toHaveText(id);
+
+  for (const width of [1672, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: width <= 390 ? 'reduce' : 'no-preference' });
+    await restart.click();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    expect((await dialog.boundingBox()).width).toBeLessThan(width);
+    await page.screenshot({ path: 'tmp/design-system/services-test-restart-' + width + '.png' });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  }
+  expect(requests.filter((url) => url.endsWith('/confirm'))).toHaveLength(1);
+});
+
+test('F14 reads the audit after an unreadable restart response without executing again', async ({
+  page,
+}) => {
+  let confirms = 0;
+  await page.route('**/local-demo/service/*/confirm', async (route) => {
+    confirms++;
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.fulfill({ json: { data: null } });
+  });
+  await page.goto('/services?demo=restart');
+  const panel = page.getByRole('region', { name: 'Test service' });
+  const restart = panel.getByRole('button', { name: 'Restart', exact: true });
+  await restart.click();
+  await page.getByRole('button', { name: 'Confirm restart' }).click();
+  await expect(panel.getByRole('status')).toContainText('Restart outcome unknown');
+  await expect(restart).toBeDisabled();
+  await panel.getByRole('button', { name: 'Refresh status' }).click();
+  await expect(panel.getByRole('status')).toContainText('Restart verified');
+  expect(confirms).toBe(1);
+});
+
+test('F14 Quick Actions and Services share a confirmed restart while changing pages', async ({
+  page,
+}) => {
+  const completed = Promise.withResolvers();
+  const deliver = Promise.withResolvers();
+  let confirms = 0;
+  await page.route('**/local-demo/service/*/confirm', async (route) => {
+    confirms++;
+    const response = await route.fetch();
+    const { data } = await response.json();
+    completed.resolve(data.result);
+    await deliver.promise;
+    await route.fulfill({ response });
+  });
+
+  await page.goto('/services?demo=restart');
+  await expect(
+    page
+      .getByRole('region', { name: 'Test service' })
+      .getByRole('button', { name: 'Restart', exact: true }),
+  ).toBeEnabled();
+  await page.locator('nav a[href="/dashboard"]').click();
+  const quick = page.locator('app-quick-actions').getByRole('region', { name: 'Test service' });
+  const restart = quick.getByRole('button', { name: 'Restart test service' });
+  await expect(restart).toBeEnabled();
+  await restart.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Restart test service?' });
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Confirm restart' }).click();
+  await expect(dialog.getByRole('status')).toContainText('Restart in progress');
+
+  const services = page.getByRole('region', { name: 'Test service' });
+  let result;
+  try {
+    result = await completed.promise;
+    await page.goBack();
+    await expect(page).toHaveURL(/\/services\?demo=restart$/);
+    await expect(services.getByRole('status')).toContainText('Restart in progress');
+    await expect(services.getByRole('button', { name: 'Restart', exact: true })).toBeDisabled();
+  } finally {
+    deliver.resolve();
+  }
+  await expect(services.getByRole('status')).toContainText(
+    'Restart verified · ' + result.invocation,
+  );
+  await expect(services.locator('.audit-id')).toHaveText(result.id);
+
+  await page.locator('nav a[href="/dashboard"]').click();
+  const status = quick.getByRole('link', { name: 'Verified' });
+  await expect(status).toHaveAttribute('title', 'Audit ID ' + result.id);
+  await expect(status).toHaveAttribute('href', '/services?demo=restart');
+  expect(confirms).toBe(1);
+
+  for (const width of [1672, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: width <= 390 ? 'reduce' : 'no-preference' });
+    await quick.scrollIntoViewIfNeeded();
+    await expect(restart).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await quick.screenshot({
+      path: 'tmp/design-system/quick-actions-test-restart-' + width + '.png',
+    });
+  }
+});
+
+test('F14 stops and starts the test service from Quick Actions and Services with the same audit', async ({
+  page,
+}) => {
+  const confirms = [];
+  page.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      request.url().match(/\/local-demo\/service\/[^/]+\/confirm$/)
+    ) {
+      confirms.push(request.url());
+    }
+  });
+  await page.goto('/dashboard');
+  const quick = page.locator('app-quick-actions').getByRole('region', { name: 'Test service' });
+  await quick.getByRole('button', { name: 'Stop test service' }).click();
+  const stop = page.getByRole('dialog', { name: 'Stop test service?' });
+  await expect(stop.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(stop).toContainText('Current state · Running');
+  await stop.getByRole('button', { name: 'Confirm stop' }).click();
+  await expect(stop).toBeHidden();
+  const stopped = quick.getByRole('link', { name: 'Verified' });
+  await expect(quick.getByRole('button', { name: 'Start test service' })).toBeEnabled();
+  await expect(quick.getByRole('button', { name: 'Start test service' })).toBeFocused();
+  const stopAudit = await stopped.getAttribute('title');
+  await stopped.click();
+
+  const services = page.getByRole('region', { name: 'Test service' });
+  await expect(services.getByRole('status')).toContainText('Stop verified · Inactive');
+  await expect(services.locator('.audit-id')).toHaveText(stopAudit.replace('Audit ID ', ''));
+  await expect(services.getByRole('button', { name: 'Stop', exact: true })).toBeDisabled();
+  await expect(services.getByRole('button', { name: 'Restart', exact: true })).toBeDisabled();
+  await services.getByRole('button', { name: 'Start', exact: true }).click();
+  const start = page.getByRole('dialog', { name: 'Start test service?' });
+  await expect(start).toContainText('Current state · Inactive');
+  await start.getByRole('button', { name: 'Confirm start' }).click();
+  await expect(services.getByRole('status')).toContainText('Start verified · simulated-');
+  const startAudit = await services.locator('.audit-id').textContent();
+  await expect(services.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
+  await expect(services.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled();
+
+  await page.locator('nav a[href="/dashboard"]').click();
+  await expect(quick.getByRole('link', { name: 'Verified' })).toHaveAttribute(
+    'title',
+    'Audit ID ' + startAudit,
+  );
+  await expect(quick.getByRole('button', { name: 'Restart test service' })).toBeEnabled();
+  expect(confirms).toHaveLength(2);
+  expect(confirms[0]).not.toBe(confirms[1]);
 });
 
 test('Services distinguishes unit scope, running and active and loads only expanded rows', async ({

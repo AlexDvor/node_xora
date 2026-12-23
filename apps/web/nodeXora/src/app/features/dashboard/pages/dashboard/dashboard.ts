@@ -24,6 +24,8 @@ import { ProcessesPanel } from '../../components/processes-panel/processes-panel
 import { ActiveServices } from '../../components/active-services/active-services';
 import { NetworkSummary } from '../../components/network-summary/network-summary';
 import { QuickActions } from '../../../../shared/ui/quick-actions/quick-actions';
+import { TestService } from '../../../services/components/test-service/test-service';
+import { environment } from '../../../../../environments/environment';
 
 @Component({
   selector: 'app-dashboard',
@@ -37,11 +39,13 @@ import { QuickActions } from '../../../../shared/ui/quick-actions/quick-actions'
     ActiveServices,
     NetworkSummary,
     QuickActions,
+    TestService,
   ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
 export class Dashboard {
+  readonly localRestartDemo = environment.localRestartDemo;
   readonly info = inject(SystemInfoLauncher);
   readonly series = signal<Series | null>(null);
   private readonly document = inject(DOCUMENT);

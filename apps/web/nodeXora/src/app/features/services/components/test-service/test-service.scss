@@ -1,0 +1,52 @@
+.test-service {
+  display: grid;
+  gap: var(--gap);
+}
+
+.quick-restart {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+
+.quick-restart button {
+  padding: 0.25em 0.6em;
+}
+
+.quick-restart a {
+  display: inline-block;
+  padding: 0.25em 0.1em;
+}
+
+.controls {
+  flex-wrap: wrap;
+}
+
+button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.audit-id {
+  overflow-wrap: anywhere;
+}
+
+dialog {
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: var(--panel-inset);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+dialog[open] {
+  display: grid;
+  gap: var(--gap);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
