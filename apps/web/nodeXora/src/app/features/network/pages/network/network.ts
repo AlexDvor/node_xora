@@ -49,6 +49,12 @@ export class Network {
   readonly host = inject(ServerState).host;
   readonly quality = quality;
   readonly rate = rate;
+  share(value: number | null) {
+    const link = this.selected();
+    if (!link || link.rxBytesPerSecond === null || link.txBytesPerSecond === null) return 0;
+    const total = link.rxBytesPerSecond + link.txBytesPerSecond;
+    return total ? (100 * (value ?? 0)) / total : 0;
+  }
   readonly endpoint = endpoint;
   readonly socketLabel = socketLabel;
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
@@ -123,7 +129,6 @@ export class Network {
       (c) => [c.protocol, c.localAddress, c.localPort, c.remoteAddress, c.remotePort, c.inode],
     );
   });
-  readonly limit = signal(25);
   readonly copied = signal('');
   filterRoutes(family: string) {
     this.family.set(family);

@@ -1,9 +1,5 @@
 <div class="grid metrics">
-  <app-metric-card
-    label="CPU"
-    icon="ui/icons.svg#cpu"
-    [detail]="(cpu().collectedAt | date: 'HH:mm:ss') || '—'"
-  >
+  <app-metric-card label="CPU" icon="ui/icons.svg#cpu">
     <div class="reading" [title]="cpu().reason ?? ''">
       @if (cpu().data; as d) {
         <div class="row">
@@ -22,11 +18,7 @@
       }
       <button class="hit" aria-label="CPU history" (click)="history.emit('cpu')"></button></div
   ></app-metric-card>
-  <app-metric-card
-    label="RAM"
-    icon="ui/icons.svg#memory-stick"
-    [detail]="(memory().collectedAt | date: 'HH:mm:ss') || '—'"
-  >
+  <app-metric-card label="RAM" icon="ui/icons.svg#memory-stick">
     <div class="reading" [title]="memory().reason ?? ''">
       @if (memory().data; as d) {
         <div class="row">
@@ -42,11 +34,7 @@
       }
       <button class="hit" aria-label="RAM history" (click)="history.emit('memory')"></button></div
   ></app-metric-card>
-  <app-metric-card
-    label="Swap"
-    icon="ui/icons.svg#arrow-right-left"
-    [detail]="(swap().collectedAt | date: 'HH:mm:ss') || '—'"
-  >
+  <app-metric-card label="Swap" icon="ui/icons.svg#arrow-right-left">
     <div class="reading" [title]="swap().reason ?? ''">
       @if (swap().data; as d) {
         @if (!d.enabled) {
@@ -67,11 +55,7 @@
       }
     </div></app-metric-card
   >
-  <app-metric-card
-    label="Disk (/)"
-    icon="ui/icons.svg#hard-drive"
-    [detail]="(disks().collectedAt | date: 'HH:mm:ss') || '—'"
-  >
+  <app-metric-card label="Disk (/)" icon="ui/icons.svg#hard-drive">
     <div class="reading" [title]="disks().reason ?? ''">
       @if (disks().data; as d) {
         <div class="row">
@@ -87,11 +71,7 @@
       }
       <a class="hit" aria-label="Open root storage" routerLink="/storage"></a></div
   ></app-metric-card>
-  <app-metric-card
-    label="Network (total)"
-    icon="ui/icons.svg#arrow-down-up"
-    [detail]="(network().collectedAt | date: 'HH:mm:ss') || '—'"
-  >
+  <app-metric-card label="Network (total)" icon="ui/icons.svg#arrow-down-up">
     <div class="reading">
       <div class="row traffic">
         <button aria-label="Receive history" (click)="history.emit('rx')">
@@ -104,11 +84,7 @@
       <small>{{ quality(network()) || interfaces() }}</small>
     </div>
   </app-metric-card>
-  <app-metric-card
-    label="Uptime"
-    icon="ui/icons.svg#clock"
-    [detail]="(uptime().collectedAt | date: 'HH:mm:ss') || '—'"
-  >
+  <app-metric-card label="Uptime" icon="ui/icons.svg#clock">
     <div class="reading" [title]="uptime().reason ?? ''">
       @if (uptime().data; as d) {
         <strong>{{ duration(d.uptimeSeconds) }}</strong><small
@@ -120,11 +96,7 @@
       }
       <button class="hit" aria-label="Uptime and System Info" (click)="info.open()"></button></div
   ></app-metric-card>
-  <app-metric-card
-    label="Temperature"
-    icon="ui/icons.svg#thermometer"
-    [detail]="(temperature().collectedAt | date: 'HH:mm:ss') || '—'"
-  >
+  <app-metric-card label="Temperature" icon="ui/icons.svg#thermometer">
     <div class="reading" [title]="temperature().reason ?? ''">
       @if (temperature().data; as d) {
         @if (hottest(); as sensor) {
@@ -154,11 +126,7 @@
       }
     </div></app-metric-card
   >
-  <app-metric-card
-    label="Load Average"
-    icon="ui/icons.svg#activity"
-    [detail]="(load().collectedAt | date: 'HH:mm:ss') || '—'"
-  >
+  <app-metric-card label="Load Average" icon="ui/icons.svg#activity">
     <div class="reading" [title]="load().reason ?? ''">
       @if (load().data; as d) {
         <strong>{{ d.load1 }} · {{ d.load5 }} · {{ d.load15 }}</strong

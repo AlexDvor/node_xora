@@ -9,7 +9,7 @@
     [status]="state.status()"
     (refresh)="state.refresh()"
   />
-  @if (state.sample(); as snapshot) {
+  @if (state.sample()) {
     <app-system-overview
       [cpu]="cpu()!"
       [memory]="memory()!"
@@ -76,34 +76,5 @@
         }
       </app-quick-actions>
     </div>
-    @if (temperature()?.data?.sensors; as sensors) {
-      @if (sensors.length > 1) {
-        <details class="panel">
-          <summary>Temperature sensors · {{ sensors.length }}</summary>
-          @for (sensor of sensors; track sensor.id) {
-            <div class="row list-item">
-              <span>{{ sensor.chip }} · {{ sensor.label }}</span>
-              <b class="end">{{
-                sensor.celsius === null ? 'Unavailable' : sensor.celsius + ' °C'
-              }}</b>
-            </div>
-          }
-        </details>
-      }
-    }
-    <details class="panel">
-      <summary>Monitoring diagnostics</summary>
-      <p>
-        API memory · {{ bytes(snapshot.runtime.rssBytes) }} RSS ·
-        {{ bytes(snapshot.runtime.heapUsedBytes) }} heap
-      </p>
-      <p>
-        Missed collections · {{ snapshot.diagnostics.missedCollections }} · Timed out ·
-        {{ snapshot.diagnostics.timedOutCollections }}
-      </p>
-      @if (missing()) {
-        <p class="amber">Unavailable · {{ missing() }}</p>
-      }
-    </details>
   }
 </div>

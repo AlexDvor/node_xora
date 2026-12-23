@@ -1,0 +1,127 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6em 0.8em;
+  margin: 0.65em 0;
+  color: var(--color-text-muted);
+  font-size: 0.86em;
+}
+.scale,
+.axis {
+  display: flex;
+  justify-content: space-between;
+}
+.scale {
+  flex-direction: column;
+  text-align: right;
+}
+.axis {
+  grid-column: 2;
+}
+.plot {
+  position: relative;
+  height: clamp(8rem, 21cqw, 12rem);
+  cursor: crosshair;
+}
+.plot::before {
+  content: '';
+  position: absolute;
+  inset: 4% 0;
+  background:
+    linear-gradient(to right, var(--color-line) 1px, transparent 1px) 0 0/12.5% 100%,
+    linear-gradient(var(--color-line) 1px, transparent 1px) 0 0/100% 25%;
+  border-bottom: 1px solid var(--color-line);
+}
+svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.rx {
+  color: var(--color-accent);
+}
+.tx {
+  color: var(--green);
+}
+.guide {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px dashed currentColor;
+}
+.tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--color-surface);
+  padding: 0.5em;
+  pointer-events: none;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  padding: 0.85em 0;
+}
+.stats > * {
+  display: grid;
+  gap: 0.3em;
+  padding: 0 1em;
+  font-size: 0.92em;
+  font-weight: 400;
+  align-content: center;
+  margin: 0;
+}
+.stats > * + * {
+  border-left: 1px solid var(--color-control);
+}
+h3 {
+  grid-template-columns: auto 1fr;
+}
+h3 span {
+  grid-row: span 3;
+  font-size: 1.9em;
+  line-height: 1;
+  margin-right: 0.25em;
+}
+strong {
+  font-size: 1.35em;
+}
+select {
+  max-width: 100%;
+  min-width: 0;
+}
+@container (max-width: 520px) {
+  .stats > * {
+    padding: 0 0.5em;
+  }
+  h3 span {
+    font-size: 1.2em;
+  }
+}
+@container (max-width: 425px) {
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stats div:last-child {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 0;
+    margin-top: 0.7em;
+  }
+  .axis span:nth-child(even) {
+    display: none;
+  }
+  h3 span {
+    margin: 0;
+  }
+}

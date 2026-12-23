@@ -6,11 +6,7 @@
   <div class="row end interval-actions">
     <label class="row"
       >Auto-refresh
-      <select
-        #interval
-        aria-describedby="interval-scope"
-        (change)="preferences.set(+interval.value)"
-      >
+      <select #interval (change)="preferences.set(+interval.value)">
         @if (!seconds()) {
           <option value="0" disabled [selected]="!seconds()">Paused</option>
         }
@@ -58,9 +54,6 @@
       }
     }
   }
-  <small id="interval-scope" class="end"
-    >Shared by Dashboard, Network, Routes, Firewall, Storage and Services</small
-  >
 </div>
 @if (!seconds()) {
   <p>Refresh now takes one reading. Resume or choose an interval to restart automatic updates.</p>

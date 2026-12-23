@@ -1,7 +1,6 @@
 import { MetricHistory } from '../../components/metric-history/metric-history';
 import { dashboardTopic, Sections } from '../../../../core/api/current';
 import { resourceState, shouldReplace } from '../../../../core/api/resource-state';
-import { bytes } from '../../../../shared/format';
 import {
   Component,
   computed,
@@ -68,7 +67,6 @@ export class Dashboard {
   constructor() {
     inject(ServerState).shareDashboard(this.state.sample, inject(DestroyRef));
   }
-  readonly bytes = bytes;
   readonly chartSources = computed(() => ({
     cpu: this.cpu()!,
     memory: this.memory()!,
@@ -90,12 +88,6 @@ export class Dashboard {
       ),
     };
   });
-  readonly missing = computed(() =>
-    Object.entries(this.state.sample()?.capabilities ?? {})
-      .filter(([, v]) => !v.available)
-      .map(([name]) => name)
-      .join(', '),
-  );
   private section<K extends keyof Sections>(key: K) {
     return computed(() => this.state.sample()?.sections[key], {
       equal: (a, b) => (a && b ? !shouldReplace(a, b) : a === b),

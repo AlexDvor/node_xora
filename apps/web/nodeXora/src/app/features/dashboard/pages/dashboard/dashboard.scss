@@ -26,11 +26,3 @@ app-metric-history {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
-summary {
-  cursor: pointer;
-  padding: 0.85em 0;
-}
-details p {
-  padding-bottom: 0.65em;
-}

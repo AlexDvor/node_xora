@@ -10,5 +10,4 @@ import { Component, input } from '@angular/core';
 export class MetricCard {
   readonly icon = input.required<string>();
   readonly label = input.required<string>();
-  readonly detail = input('');
 }

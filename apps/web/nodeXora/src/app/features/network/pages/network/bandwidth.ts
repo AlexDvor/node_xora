@@ -12,68 +12,16 @@ import {
 import { HistoryApi, History } from '../../../../core/api/history';
 import type { Sections } from '../../../../core/api/current';
 import { mergePoints, Point } from '../../../../shared/history-points';
-import { Sparkline } from '../../../../shared/ui/sparkline/sparkline';
+import { DatePipe } from '@angular/common';
+import { geometry } from '../../../../shared/ui/sparkline/sparkline';
 import { readFailure } from '../../../../core/api/http-api';
 import { rate } from '../../../../shared/format';
 
 @Component({
   selector: 'app-bandwidth',
-  imports: [Sparkline],
-  template: `
-    <div class="row panel-title chart-controls">
-      <h2>Bandwidth usage</h2>
-      <select class="end" aria-label="Bandwidth range" #range (change)="minutes.set(+range.value)">
-        @for (m of [1, 5, 15]; track m) {
-          <option [value]="m" [selected]="minutes() === m">Last {{ m }} min</option>
-        }
-      </select>
-    </div>
-    @if (error()) {
-      <p class="amber">{{ error() }} <button (click)="retry()">Retry history</button></p>
-    } @else if (!history()) {
-      <small>Loading history…</small>
-    } @else if (partial()) {
-      <small>Partial history · separate scales</small>
-    } @else {
-      <small>Separate scales · historical averages and live readings</small>
-    }
-    <div class="grid graphs">
-      @for (chart of charts(); track chart.name) {
-        <div>
-          <h3 class="row">
-            {{ chart.name }} <small class="end">Peak {{ chart.peak }}</small>
-          </h3>
-          <app-sparkline
-            [points]="chart.points"
-            [from]="from()"
-            [to]="end()"
-            [gap]="gap()"
-            unit="B/s"
-          />
-        </div>
-      }
-    </div>
-  `,
-  styles: `
-    :host {
-      --plot-height: 6rem;
-      display: block;
-      min-width: 0;
-    }
-    .row {
-      flex-wrap: wrap;
-    }
-    h3 {
-      margin: 0.65rem 0 0.25rem;
-      font-size: 0.94rem;
-    }
-    .graphs {
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-    }
-    .graphs > div:first-child {
-      --color-accent: var(--green);
-    }
-  `,
+  imports: [DatePipe],
+  templateUrl: './bandwidth.html',
+  styleUrl: './bandwidth.scss',
 })
 export class Bandwidth {
   readonly sample = input.required<Sections['network']>();
@@ -95,7 +43,11 @@ export class Bandwidth {
   private readonly live = signal<{ rx: Point[]; tx: Point[] }>({ rx: [], tx: [] });
   readonly charts = computed(() =>
     (['rx', 'tx'] as const).map((key) => ({
-      name: key === 'rx' ? 'Receive (RX)' : 'Send (TX)',
+      key,
+      name: key === 'rx' ? 'Download (RX)' : 'Upload (TX)',
+      current: rate(
+        key === 'rx' ? this.sample().data?.rxBytesPerSecond : this.sample().data?.txBytesPerSecond,
+      ),
       peak: this.peak(key),
       points: mergePoints(
         this.history(),
@@ -106,6 +58,60 @@ export class Bandwidth {
       ),
     })),
   );
+  readonly rate = rate;
+  readonly ticks = [0, 1, 2, 3, 4];
+  readonly ceiling = computed(() => {
+    const max = Math.max(1, ...this.charts().flatMap((c) => c.points.map((p) => p.value ?? 0)));
+    const step = 10 ** Math.floor(Math.log10(max / 4));
+    return Math.ceil(max / (4 * step)) * 4 * step;
+  });
+  readonly plots = computed(() =>
+    this.charts().map((c) => ({
+      ...c,
+      ...geometry(c.points, this.from(), this.end(), this.gap(), 'B/s', this.ceiling()),
+    })),
+  );
+  // Join by timestamp so a missing direction never borrows a neighbouring reading.
+  readonly readings = computed(() => {
+    const times = new Map<number, { time: number; rx: string; tx: string }>();
+    for (const plot of this.plots()) {
+      for (const mark of plot.marks) {
+        const row = times.get(mark.time) ?? { time: mark.time, rx: '—', tx: '—' };
+        row[plot.key] = rate(mark.value);
+        times.set(mark.time, row);
+      }
+    }
+    return [...times.values()].sort((a, b) => a.time - b.time);
+  });
+  readonly cursor = signal<number | null>(null);
+  readonly index = computed(() => {
+    const rows = this.readings(),
+      time = this.cursor();
+    if (time === null || time < this.from()) return rows.length - 1;
+    return rows.reduce(
+      (best, row, i) => (Math.abs(row.time - time) < Math.abs(rows[best].time - time) ? i : best),
+      0,
+    );
+  });
+  readonly reading = computed(() => this.readings()[this.index()]);
+  inspect(event: PointerEvent) {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    this.cursor.set(
+      this.from() + ((event.clientX - rect.left) / rect.width) * (this.end() - this.from()),
+    );
+  }
+  navigate(event: KeyboardEvent) {
+    const last = this.readings().length - 1;
+    const target = new Map([
+      ['ArrowLeft', this.index() - 1],
+      ['ArrowRight', this.index() + 1],
+      ['Home', 0],
+      ['End', last],
+    ]).get(event.key);
+    if (target === undefined || last < 0) return;
+    event.preventDefault();
+    this.cursor.set(this.readings()[Math.max(0, Math.min(last, target))].time);
+  }
   private peak(key: 'rx' | 'tx') {
     const readings = mergePoints(
       this.history(),

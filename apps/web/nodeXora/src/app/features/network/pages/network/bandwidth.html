@@ -1,0 +1,81 @@
+@if (error()) {
+  <p class="amber">{{ error() }} <button (click)="retry()">Retry history</button></p>
+} @else if (!history()) {
+  <small>Loading history…</small>
+} @else if (partial()) {
+  <small>Partial history</small>
+}
+@if (reading(); as r) {
+  <div class="chart">
+    <div class="scale" aria-hidden="true">
+      @for (i of ticks; track i) {
+        <span>{{ rate((ceiling() * (4 - i)) / 4) }}</span>
+      }
+    </div>
+    <div
+      class="plot"
+      role="slider"
+      aria-label="Inspect bandwidth"
+      tabindex="0"
+      aria-valuemin="1"
+      [attr.aria-valuemax]="readings().length"
+      [attr.aria-valuenow]="index() + 1"
+      [attr.aria-valuetext]="(r.time | date: 'HH:mm:ss') + ' RX ' + r.rx + ' TX ' + r.tx"
+      (pointermove)="inspect($event)"
+      (pointerdown)="inspect($event)"
+      (pointerleave)="cursor.set(null)"
+      (keydown)="navigate($event)"
+      (blur)="cursor.set(null)"
+    >
+      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+        @for (plot of plots(); track plot.key) {
+          <g [attr.class]="plot.key">
+            <defs>
+              <linearGradient [attr.id]="'traffic-' + plot.key" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stop-color="currentColor" stop-opacity=".55" />
+                <stop offset="100%" stop-color="currentColor" stop-opacity=".03" />
+              </linearGradient>
+            </defs>
+            <path [attr.d]="plot.area" [attr.fill]="'url(#traffic-' + plot.key + ')'" />
+            <path
+              class="trace"
+              [attr.d]="plot.path"
+              stroke="currentColor"
+              fill="none"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              vector-effect="non-scaling-stroke"
+            />
+          </g>
+        }
+      </svg>
+      @if (cursor() !== null) {
+        <span class="guide" [style.left.%]="(100 * (r.time - from())) / (end() - from())"></span>
+        <span class="tooltip">{{ r.time | date: 'HH:mm:ss' }} · RX {{ r.rx }} · TX {{ r.tx }}</span>
+      }
+    </div>
+    <div class="axis">
+      @for (i of ticks; track i) {
+        <span>{{ from() + ((end() - from()) * i) / 4 | date: 'HH:mm:ss' }}</span>
+      }
+    </div>
+  </div>
+} @else {
+  <p>No readings in this range</p>
+}
+<div class="stats">
+  @for (chart of charts(); track chart.key) {
+    <h3>
+      <span [class]="chart.key">{{ chart.key === 'rx' ? '↓' : '↑' }}</span>{{ chart.name }}
+      <strong>{{ chart.current }}</strong><small>Peak {{ chart.peak }}</small>
+    </h3>
+  }
+  <div class="chart-controls">
+    History<select aria-label="Bandwidth range" #range (change)="minutes.set(+range.value)">
+      @for (m of [1, 5, 15]; track m) {
+        <option [value]="m" [selected]="minutes() === m">Last {{ m }} min</option>
+      }
+    </select>
+  </div>
+</div>

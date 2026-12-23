@@ -5,6 +5,12 @@ import { RouterLink } from '@angular/router';
 import { isRunning } from '../../../../core/api/activity-api';
 import { quality } from '../../../../shared/format';
 
+const featuredServices = [
+  ['nginx.service'],
+  ['ssh.service', 'sshd.service'],
+  ['nodexora-api.service', 'node-api.service'],
+];
+
 @Component({
   selector: 'app-active-services',
   host: { class: 'panel' },
@@ -15,6 +21,13 @@ import { quality } from '../../../../shared/format';
 export class ActiveServices {
   readonly services = input.required<Sections['services']>();
   readonly quality = quality;
-  readonly running = computed(() => this.services().data?.units.filter(isRunning).slice(0, 3));
+  readonly running = computed(() => {
+    const active = this.services().data?.units.filter(isRunning) ?? [];
+    const featured = featuredServices.flatMap((names) => {
+      const match = active.find((unit) => names.includes(unit.name));
+      return match ? [match] : [];
+    });
+    return [...new Set([...featured, ...active])].slice(0, 3);
+  });
   readonly icon = unitIcon;
 }

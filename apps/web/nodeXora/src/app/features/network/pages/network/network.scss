@@ -79,7 +79,7 @@ a:hover {
 }
 .scroll {
   position: relative;
-  max-height: 15em;
+  max-height: 12.5em;
   overflow: auto;
   margin-block: 0.5em;
   table td {
@@ -92,7 +92,7 @@ a:hover {
   }
 }
 .topology .scroll {
-  max-height: 12em;
+  max-height: 11.5em;
 }
 .route {
   min-height: 0;
@@ -138,5 +138,93 @@ select,
   a,
   button {
     transition: none;
+  }
+}
+
+.summaries .panel:has(.meters) {
+  grid-template-columns: 1fr auto;
+  align-content: center;
+}
+.meters {
+  grid-column: 2;
+  grid-row: 1/4;
+  align-self: center;
+  font-size: 0.81em;
+  font-variant-numeric: tabular-nums;
+}
+.meters div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  line-height: 2;
+}
+.meters span {
+  width: 5vw;
+  background: var(--color-control);
+  border-radius: 1em;
+  overflow: hidden;
+}
+.meters i {
+  display: block;
+  height: 0.75em;
+  background: linear-gradient(90deg, var(--color-accent), #9355ed);
+  border-radius: inherit;
+  transition: width 0.25s ease;
+}
+.meters div + div i {
+  background: var(--green);
+}
+@media (prefers-reduced-motion: reduce) {
+  .meters i {
+    transition: none;
+  }
+}
+@media (max-width: 1450px) {
+  .summaries .panel:has(.meters) {
+    grid-template-columns: 1fr;
+  }
+  .meters {
+    grid-column: 1;
+    grid-row: auto;
+    order: 1;
+  }
+  .meters span {
+    width: 45%;
+  }
+}
+.scroll {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+}
+.scroll th {
+  text-transform: uppercase;
+  font-size: 0.85em;
+}
+.pair:not(.topology) .scroll td:nth-child(-n + 2) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 10em;
+}
+.topology .scroll tr:has(.route[aria-pressed='true']) {
+  background: var(--active);
+}
+.topology .panel:has(app-route-path) {
+  display: flex;
+  flex-direction: column;
+}
+app-route-path {
+  margin-block: auto;
+}
+@media (min-width: 1101px) {
+  .page,
+  .grid {
+    gap: 0.8em;
+  }
+  .panel-title {
+    min-height: 3em;
+  }
+  .scroll table td {
+    padding-block: 0.3em;
   }
 }

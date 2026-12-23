@@ -333,6 +333,12 @@ test('Dashboard shares a single current snapshot and stream across widgets', asy
   await expect(dashboard).not.toContainText('Preview');
   await expect(dashboard).toContainText('Demo data');
   await expect(dashboard.locator('app-metric-card')).toHaveCount(8);
+  await expect(
+    dashboard
+      .locator('app-metric-card > .row:first-child')
+      .filter({ hasText: /\d{2}:\d{2}:\d{2}/ }),
+  ).toHaveCount(0);
+  await expect(dashboard.locator(':scope > details')).toHaveCount(0);
   await expect(dashboard.locator('app-metric-card[label=RAM]')).toContainText('25%');
   await expect(dashboard.locator('app-processes-panel')).toContainText('RAM 25%');
   await expect(page.locator('header')).toContainText('HTTP ok');
@@ -1065,7 +1071,18 @@ test('Network shares traffic, follows interfaces and carries route and listener 
   const main = page.locator('main');
   await expect(main).toContainText('1 up / 2 total');
   await expect(main).toContainText('Listening');
-  await expect(page.locator('app-bandwidth')).toContainText('Receive (RX)');
+  await expect(main.getByRole('columnheader', { name: 'Process', exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+  await expect(main).not.toContainText('Shared by Dashboard');
+  const bandwidth = page.locator('app-bandwidth');
+  await expect(bandwidth).toContainText('Download (RX)');
+  await expect(bandwidth).toContainText('Upload (TX)');
+  await expect(bandwidth.locator('.plot svg')).toHaveCount(1);
+  await expect(bandwidth.locator('.plot .trace')).toHaveCount(2);
+  const inspection = bandwidth.getByRole('slider');
+  await inspection.press('Home');
+  await expect(inspection).toHaveAttribute('aria-valuenow', '1');
+  await expect(inspection).toHaveAttribute('aria-valuetext', /RX .* TX /);
   await expect
     .poll(() => audit.frames.some((m) => m.topic === 'network.interfaces' && m.type === 'update'))
     .toBe(true);
@@ -2497,6 +2514,12 @@ test('Dashboard fits populated panels and links the selected service by scope', 
   await panel.getByRole('button', { name: 'Expand processes' }).click();
   await page.keyboard.press('Escape');
   await expect(panel.getByRole('button', { name: 'Expand processes' })).toBeFocused();
+  const sshIcon = page
+    .locator('app-active-services .list-item')
+    .filter({ hasText: 'ssh.service' })
+    .locator('use');
+  await expect(sshIcon).toHaveAttribute('href', 'ui/icons.svg#terminal');
+  await expect.poll(() => sshIcon.evaluate((icon) => icon.getBBox().width)).toBeGreaterThan(0);
   await page
     .locator('app-active-services')
     .getByRole('link', { name: /ssh.service/ })
