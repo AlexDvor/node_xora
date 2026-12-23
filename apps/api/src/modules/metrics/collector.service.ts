@@ -296,6 +296,8 @@ export class MetricsCollector extends EventEmitter {
         points.shift();
 
       this.history.set(series, points);
+      const latest = points.at(-1);
+      if (latest) this.emit('historyPoint', series, latest);
     };
 
     if (resource === 'cpu')

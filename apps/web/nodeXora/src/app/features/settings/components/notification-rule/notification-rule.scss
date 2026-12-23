@@ -1,0 +1,37 @@
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  font-weight: 600;
+}
+
+.rule-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--gap);
+  margin-block: 0.75rem;
+}
+
+label {
+  display: grid;
+  gap: 0.3rem;
+}
+
+input {
+  min-width: 0;
+  width: 100%;
+  min-height: 36px;
+  padding-inline: 0.6em;
+  border: 1px solid var(--color-control);
+  border-radius: var(--radius-control);
+  background: var(--color-inset);
+  color: inherit;
+}
+
+.rule-actions {
+  flex-wrap: wrap;
+  margin-top: 0.65rem;
+}

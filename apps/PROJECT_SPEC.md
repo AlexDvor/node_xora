@@ -269,7 +269,7 @@ pages, logind sessions, loaded service state, IPv4/IPv6 routes, the NodeXora use
 journal, shared snapshots, 15-minute in-memory history and WebSocket subscriptions.
 The runtime is deployed on Debian. Current contracts, source choices, limits and
 Angular handoff are in [MONITORING_CONTRACTS.md](api/MONITORING_CONTRACTS.md).
-Authentication, public IP lookup, persistent history and administration remain
+Authentication, public IP lookup and administration remain
 out of scope. `MONITORING_PLAN.md` records actual checks and
 remaining verification/owner decisions; implemented is not a production guarantee.
 
@@ -1032,7 +1032,15 @@ Do not introduce a database before it is needed.
 
 The monitoring MVP can operate without persistent storage.
 
-When persistence becomes necessary, use SQLite initially.
+F10 adds the first persistent data set. The Linux API uses SQLite outside the
+release directory for one-minute CPU, memory, swap, RX/TX and per-sensor
+temperature aggregates. Retain up to seven days within a 256 MiB database.
+Drop the oldest records when either limit is reached. The archive excludes
+journals, sessions, user details, hostnames, processes and socket addresses.
+The sensor key and collector stream ID distinguish readings and restarts.
+Browser preferences remain local. Additional mounts and journal units are
+deferred until F12 review. The live collector never awaits SQLite.
+See the [archive contract](api/MONITORING_CONTRACTS.md#minute-archive-f10).
 
 Potential stored data:
 

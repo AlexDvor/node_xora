@@ -233,4 +233,14 @@ the plan retains the measurement summary and LAN/startup/fingerprint results.
 `deployment/checks/verify-lan.mjs` repeats the LAN REST/WS check from Windows.
 A reboot test must compare bootId and
 check service/Nginx availability after return; enabled+linger alone is not proof.
-No persistent history or custom system-journal retention is configured.
+F10 persists only the aggregates below. System journal retention is unchanged.
+
+## Minute archive (F10)
+
+`GET /api/v1/metrics/archive?series=cpu&from=2026-12-01T00:00:00Z&to=2026-12-01T06:00:00Z`
+
+- One series per request. CPU, RAM and swap use `cpu`, `memory`, `swap` in percent. Network `rx` and `tx` are bytes per second. Use `temperature:<id>` in °C with the URL-encoded sensor id from the current snapshot. The key is a bound SQLite parameter, never a path to read. A missing series returns an empty page.
+- ISO date-times with offsets on minute boundaries, from inclusive and to exclusive. Range is positive, up to 7 days, ending no later than the current minute boundary. The first page covers at most 360 minutes, even for sparse series. Response data has series, from, to (page end), nextFrom (UTC ISO string or null) and ascending points. Continue with nextFrom as from and the original to. Expired windows may be empty. Invalid queries return 400, an unavailable or busy archive returns 503.
+- Point time is UTC epoch milliseconds at minute start. count, min, max and arithmetic mean cover valid observations only. A partial input, invalid sample, first minute or graceful shutdown within the minute marks partial. Never fabricate zeros or fill empty minutes. A restart within a minute merges counts and sums, marks the minute partial and records the last streamId. Break the line on stream changes or skipped minutes. Sensor IDs reflect the Linux device path and may change after a reboot.
+- The collector supplies the same values as RAM history to a bounded accumulator. A worker handles SQLite, expiry and reads. It writes up to 69 aggregates per transaction, checks for closed minutes every 5 s and flushes on graceful shutdown. An abrupt exit or failed write can leave a gap. There is no replay. Expiry runs on flush, oldest first, up to 512 rows per deletion. The primary key is (series, minute), with an extra expiry index on minute. SQLite page count caps the main file at 256 MiB. Temporary rollback journals, migration copies and manual backups require separate space.
+- The archive is independent of the 15-minute RAM endpoint and has no WebSocket topic. Mock instances use an in-memory database. Existing LAN access policy applies.

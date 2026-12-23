@@ -1,0 +1,39 @@
+:host {
+  display: grid;
+  min-width: 0;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+.tools,
+.pager {
+  flex-wrap: wrap;
+}
+.summary,
+.empty {
+  padding: var(--card-block) var(--panel-inset);
+  background: var(--color-inset);
+  border-radius: var(--radius-control);
+}
+.summary b {
+  color: var(--color-accent);
+}
+@media (max-width: 760px) {
+  .pager {
+    margin-left: 0;
+    gap: 0.45em;
+  }
+  .pager button {
+    padding-inline: 0.65em;
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .summary {
+    animation: appear 0.16s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.5;
+    }
+  }
+}

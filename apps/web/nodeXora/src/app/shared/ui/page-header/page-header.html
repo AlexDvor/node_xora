@@ -1,21 +1,13 @@
 <div class="row page-title">
   <div>
-    @if (minutes()) {
-      <h2>{{ heading() }}</h2>
-    } @else {
-      <h1>{{ heading() }}</h1>
-    }
+    <h2>{{ heading() }}</h2>
     <p>{{ description() }}</p>
   </div>
-  @if (minutes()) {
-    <div role="group" aria-label="Chart range" class="row tools">
-      @for (m of ranges; track m) {
-        <button [attr.aria-pressed]="minutes() === m" (click)="rangeChange.emit(m)">
-          {{ m }} min
-        </button>
-      }
-    </div>
-  } @else {
-    <span class="inset amber">Preview · Sample data</span>
-  }
+  <div role="group" aria-label="Chart range" class="row tools">
+    @for (m of ranges; track m) {
+      <button [attr.aria-pressed]="minutes() === m" (click)="rangeChange.emit(m)">
+        {{ m }} min
+      </button>
+    }
+  </div>
 </div>

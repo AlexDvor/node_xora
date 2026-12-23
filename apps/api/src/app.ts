@@ -13,6 +13,8 @@ import { hostRoutes } from './modules/system/host.routes.js';
 import { MetricsCollector } from './modules/metrics/collector.service.js';
 import type { MonitoringSources } from './modules/metrics/metrics.types.js';
 import { metricsRoutes } from './modules/metrics/metrics.routes.js';
+import { archiveRoutes } from './modules/archive/archive.routes.js';
+import { ArchiveService } from './modules/archive/archive.service.js';
 import { systemMonitoringRoutes } from './modules/system/monitoring.routes.js';
 import { networkRoutes } from './modules/network/network.routes.js';
 import { processesRoutes } from './modules/processes/processes.routes.js';
@@ -28,6 +30,7 @@ export async function buildApp(options: {
   monitoringSources?: MonitoringSources;
   logger?: boolean;
   corsOrigins?: string[];
+  archiveFile?: string;
 }) {
   const app = Fastify({
     ajv: { customOptions: { removeAdditional: false } },
@@ -42,9 +45,18 @@ export async function buildApp(options: {
     ? new MetricsCollector(options.monitoringSources)
     : undefined;
 
-  if (collector) {
+  const archive = collector
+    ? new ArchiveService(options.archiveFile ?? ':memory:', () =>
+        app.log.warn('Metrics archive unavailable'),
+      )
+    : undefined;
+  if (collector && archive) {
+    app.addHook('onClose', () => archive.close());
     await registerRealtime(app, collector);
-    app.addHook('onReady', () => collector.start());
+    app.addHook('onReady', () => {
+      archive.start(collector);
+      return collector.start();
+    });
     app.addHook('onClose', () => collector.stop());
   }
 
@@ -52,7 +64,8 @@ export async function buildApp(options: {
     async (api) => {
       await registerCors(api, options.corsOrigins ?? parseCorsOrigins());
 
-      if (collector) {
+      if (collector && archive) {
+        api.register(archiveRoutes, { prefix: '/metrics', archive });
         const logs = new LogsService(collector.sources.source);
 
         api.register(metricsRoutes, { prefix: '/metrics', collector });

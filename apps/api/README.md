@@ -183,6 +183,22 @@ host info/disk/sensors/connections/services/routes — 10 s. Налаштува�
 у цей момент очікувані. Помилка окремого ресурсу не повинна приховувати всі інші.
 
 History зберігає до 15 хвилин вибраних series у пам'яті та очищається після restart API.
+
+### Хвилинний архів F10
+
+На Debian сервер створює `~/nodexora/data/metrics.sqlite` поза каталогом оновлення API. SQLite вбудовано в Node 26. Mock працює в пам’яті. [Контракт архіву](MONITORING_CONTRACTS.md#minute-archive-f10) описує одиниці, межі, пагінацію і поведінку за пропусків. До 7 днів, основна база до 256 МіБ. Очищення звільняє сторінки для повторного використання, тому розмір файла не обов’язково зменшується. Вміст журналів у БД не потрапляє.
+
+Для ручної копії від імені користувача служби у каталозі ~/nodexora/api виконай наведені команди. Вибирай нове ім’я у приватному каталозі. Копії мають окремий життєвий цикл і займають додатковий простір. Не зберігай їх довше за погоджений строк.
+
+```bash
+umask 077
+snapshot="$HOME/nodexora/data/backup-$(date -u +%Y%m%dT%H%M%SZ).sqlite"
+~/.local/bin/node dist/modules/archive/archive.copy.js backup "$snapshot"
+```
+
+Для відновлення потрібна окремо погоджена зупинка API. Збережи поточний файл та його можливі супутні файли в окремому приватному каталозі після чистої зупинки. Перевір відсутність metrics.sqlite та його journal, wal і shm у робочому каталозі. У тій самій сесії зі змінною snapshot, яка вказує на перевірену копію, виконай `~/.local/bin/node dist/modules/archive/archive.copy.js restore "$snapshot"`. Утиліта не перезаписує наявний файл. Після успішної перевірки цілісності запусти API і звір /metrics/current та архів. За помилки поверни попередні файли до запуску.
+
+Схема v2. Для v1 робочий потік готує копію .upgrade, перевіряє запит і цілісність, залишає .v1.bak та замінює файл. За невідомої версії або незавершеної міграції перевір стан файлів перед ручним втручанням. За 503 перевір права каталогу, вільний простір і журнал API. Поточна телеметрія продовжує працювати.
 Вона не створює дані за час до запуску. Ресурси читаються незалежно, не атомарно.
 
 <a id="development"></a>
@@ -378,6 +394,7 @@ OpenAPI генерується з Fastify schemas; окрему ручну ко�
 | `/logs`                                   | Bounded записи лише user journal сервісу NodeXora                 |
 | `/metrics/current`                        | Спільний snapshot, per-section quality та runtime diagnostics API |
 | `/metrics/history`                        | Обмежений діапазон уже зібраної history                           |
+| `/metrics/archive`                        | Хвилинні агрегати однієї серії, до 360 хвилин на сторінку |
 
 Успіх має envelope `{ "data": ... }`, помилка — `{ "error": { "code": ..., "message": ... } }`.
 RAM/swap і host endpoints повертають DTO безпосередньо в data. Нові sampled endpoints
@@ -791,5 +808,5 @@ budgets описані в скрипті й [контракті](MONITORING_CONT
 
 HTTP contracts визначають route schemas та generated OpenAPI. Цей README пояснює
 користування й структуру, а докладні правила залишаються у відповідних документах.
-Application login/access control, public-IP lookup, persistent history та administration
+Application login/access control, public-IP lookup та administration
 відкладені. Поточний LAN development API не оголошується production-ready.

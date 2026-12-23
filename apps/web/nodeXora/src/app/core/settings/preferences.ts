@@ -1,4 +1,11 @@
 import { Injectable, signal } from '@angular/core';
+import {
+  AlertMetric,
+  AlertRule,
+  alertMetrics,
+  isAlertRule,
+  NotificationRules,
+} from './notification-rules';
 
 export const accents = ['Violet', 'Ocean', 'Mint'] as const;
 const defaults = {
@@ -11,6 +18,7 @@ const defaults = {
 type Display = typeof defaults;
 const displayKey = 'nodexora.display';
 const key = 'nodexora.refreshSeconds';
+const rulesKey = 'nodexora.notificationRules';
 export const intervals = [2, 5, 10, 30] as const;
 function valid(value: number) {
   return value === 0 || intervals.some((item) => item === value);
@@ -25,13 +33,66 @@ export class Preferences {
 
   private readonly display = signal(this.readDisplay());
   readonly options = this.display.asReadonly();
+  private readonly rules = signal(this.readRules());
+  readonly notificationRules = this.rules.asReadonly();
+
+  setNotificationRule(metric: AlertMetric, rule: AlertRule | null) {
+    if (rule !== null && !isAlertRule(rule)) return;
+    const saved = this.rules()[metric];
+    if (
+      rule === null
+        ? !saved
+        : saved?.threshold === rule.threshold &&
+          saved.recovery === rule.recovery &&
+          saved.seconds === rule.seconds
+    )
+      return;
+    this.rules.update((current) => {
+      const next = { ...current };
+      if (rule) next[metric] = rule;
+      else delete next[metric];
+      return next;
+    });
+    this.save();
+  }
+
   update(change: Partial<Display>) {
     this.display.update((old) => ({ ...old, ...change }));
     this.save();
   }
   reset() {
     this.display.set(defaults);
+    this.rules.set({});
     this.set(5);
+  }
+
+  private readRules(): NotificationRules {
+    let stored: string | null;
+    try {
+      stored = localStorage.getItem(rulesKey);
+    } catch {
+      this.persistent.set(false);
+      return {};
+    }
+
+    if (stored === null) return {};
+    try {
+      const raw: unknown = JSON.parse(stored);
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        const values = raw as Record<string, unknown>;
+        const rules: NotificationRules = {};
+        for (const metric of alertMetrics) {
+          const value = values[metric];
+          if (isAlertRule(value)) rules[metric] = value;
+          else if (metric in values) this.recovered.set(true);
+        }
+        return rules;
+      }
+    } catch {
+      // Bad JSON does not mean that browser storage is disabled.
+    }
+    this.recovered.set(true);
+    return {};
   }
   private readDisplay(): Display {
     let stored: string | null;
@@ -84,6 +145,7 @@ export class Preferences {
     try {
       localStorage.setItem(key, String(this.seconds()));
       localStorage.setItem(displayKey, JSON.stringify(this.display()));
+      localStorage.setItem(rulesKey, JSON.stringify(this.rules()));
       this.persistent.set(true);
       this.recovered.set(false);
     } catch {

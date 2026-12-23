@@ -1,10 +1,20 @@
-<app-page-header
-  heading="Metric history"
-  description="Move over the chart or use the arrow keys to inspect readings."
-  [minutes]="minutes()"
-  (rangeChange)="minutes.set($event)"
-/>
+@if (!archived()) {
+  <app-page-header
+    heading="Metric history"
+    description="Move over the chart or use the arrow keys to inspect readings."
+    [minutes]="minutes()"
+    (rangeChange)="minutes.set($event)"
+  />
+} @else {
+  <h2>Metric archive</h2>
+}
 <div class="row options chart-controls">
+  <div class="tabs row" role="group" aria-label="History source">
+    <button [attr.aria-pressed]="!archived()" (click)="archived.set(false)">Recent</button>
+    <button [attr.aria-pressed]="archived()" [disabled]="!timed()" (click)="archived.set(true)">
+      Archive
+    </button>
+  </div>
   <label
     >Metric
     <select #metric [value]="name()" (change)="choose(metric.value)">
@@ -30,15 +40,21 @@
       }
     </select></label
   >
-  @if (loading()) {
-    <small role="status">Loading history…</small>
-  } @else if (error()) {
-    <small class="amber" role="alert">{{ error() }}</small><button (click)="retry()">
-      Retry history
-    </button>
-  } @else if (insufficient()) {
-    <small class="amber">Partial history · Collecting more readings</small>
+  @if (!archived()) {
+    @if (loading()) {
+      <small role="status">Loading history…</small>
+    } @else if (error()) {
+      <small class="amber" role="alert">{{ error() }}</small><button (click)="retry()">
+        Retry history
+      </button>
+    } @else if (insufficient()) {
+      <small class="amber">Partial history · Collecting more readings</small>
+    }
   }
   <button class="end" (click)="dismiss.emit()">Close history</button>
 </div>
-<app-sparkline [points]="points()" [from]="from()" [to]="end()" [unit]="unit()" [gap]="gap()" />
+@if (archived()) {
+  <app-metric-archive [series]="name()" [unit]="unit()" [end]="end()" />
+} @else {
+  <app-sparkline [points]="points()" [from]="from()" [to]="end()" [unit]="unit()" [gap]="gap()" />
+}

@@ -1,8 +1,29 @@
 <app-shell>
   <router-outlet />
 </app-shell>
-@if (notice()) {
-  <div class="notice row inset" role="status">
-    {{ notice() }}<button (click)="notice.set('')" aria-label="Dismiss notification">×</button>
-  </div>
-}
+<div class="notices" aria-live="polite">
+  @if (notice()) {
+    <div class="notice row inset" role="status">
+      {{ notice() }}<button (click)="notice.set('')" aria-label="Dismiss notification">×</button>
+    </div>
+  }
+  @for (message of notifications.notices(); track message.metric) {
+    <div class="notice row inset">
+      <span>
+        <strong [class.amber]="message.active" [class.green]="!message.active">
+          {{ metricLabels[message.metric] }} {{ message.active ? 'high usage' : 'recovered' }}
+        </strong>
+        · {{ message.value | number: '1.0-2' }}%
+        @if (message.source === 'mock') {
+          · Demo data
+        }
+      </span>
+      <button
+        (click)="notifications.dismiss(message.metric)"
+        [attr.aria-label]="'Dismiss ' + metricLabels[message.metric] + ' notification'"
+      >
+        ×
+      </button>
+    </div>
+  }
+</div>

@@ -1,4 +1,6 @@
 import { buildApp } from './app.js';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { readConfig } from './config/env.js';
 import { LinuxSystemProvider } from './infrastructure/linux/system.provider.js';
 import { MockSystemProvider } from './infrastructure/linux/mock-system.provider.js';
@@ -10,6 +12,8 @@ import {
 const config = readConfig();
 
 const app = await buildApp({
+  archiveFile:
+    config.provider === 'linux' ? join(homedir(), 'nodexora', 'data', 'metrics.sqlite') : undefined,
   corsOrigins: config.corsOrigins,
   provider: config.provider === 'linux' ? new LinuxSystemProvider() : new MockSystemProvider(),
   monitoringSources: config.provider === 'linux' ? createLinuxSources() : createMockSources(),

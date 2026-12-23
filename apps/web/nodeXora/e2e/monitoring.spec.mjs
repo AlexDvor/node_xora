@@ -1500,6 +1500,143 @@ test('Logs respects a paused start and releases subscriptions on repeated naviga
   await session.detach();
 });
 
+test('F11 metric notifications share the live stream, confirm usage and recover', async ({
+  page,
+  audit,
+}) => {
+  const response = await page.request.get('/api/v1/metrics/current');
+  const { data } = await response.json();
+  const start = Date.now();
+  let send;
+  let connected = 0;
+  let subscriptions = 0;
+  await page.routeWebSocket('**/api/v1/ws', (socket) => {
+    connected++;
+    socket.onMessage((raw) => {
+      const request = JSON.parse(raw);
+      if (request.type === 'unsubscribe') return;
+      expect(request.topic).toBe('metrics.current');
+      subscriptions++;
+      const envelope = {
+        protocolVersion: 1,
+        topic: request.topic,
+        streamId: data.streamId,
+        subscriptionId: 'alerts',
+      };
+      socket.send(
+        JSON.stringify({ ...envelope, type: 'subscribed', requestId: request.requestId }),
+      );
+      send = (type) => {
+        data.sequence++;
+        socket.send(
+          JSON.stringify({
+            ...envelope,
+            type,
+            requestId: null,
+            collectedAt: null,
+            sequence: data.sequence,
+            data,
+          }),
+        );
+      };
+    });
+  });
+
+  function readings(value, ms) {
+    const at = new Date(start + ms).toISOString();
+    for (const [metric, field] of [
+      ['cpu', 'totalPercent'],
+      ['memory', 'usedPercent'],
+      ['disks', 'usedPercent'],
+    ]) {
+      const section = data.sections[metric];
+      Object.assign(section, {
+        sequence: section.sequence + 1,
+        quality: 'ok',
+        reason: null,
+        collectedAt: at,
+        lastSuccessAt: at,
+      });
+      section.data[field] = value;
+    }
+    send('update');
+  }
+
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Notifications', exact: true }).press('Enter');
+  const cpu = page.getByRole('group', { name: 'CPU', exact: true });
+  await cpu.getByRole('button', { name: 'Enable rule' }).click();
+  await expect(cpu.getByRole('alert')).toContainText('positive whole number');
+  expect(connected).toBe(0);
+
+  for (const label of ['CPU', 'RAM', 'Root filesystem (/)']) {
+    const rule = page.getByRole('group', { name: label, exact: true });
+    await rule.getByLabel('Alert at (%)').fill('80');
+    await rule.getByLabel('Recover at (%)').fill('70');
+    await rule.getByLabel('Hold for (seconds)').fill('5');
+    await rule.getByLabel('Hold for (seconds)').press('Enter');
+    await expect(rule).toContainText('At or above 80% for 5 s');
+  }
+  await expect.poll(() => subscriptions).toBe(1);
+  expect(audit.gets.filter((path) => path === '/api/v1/metrics/current')).toHaveLength(0);
+
+  const notices = page.locator('.notices .notice');
+  readings(90, 0);
+  await expect(cpu).toContainText('Confirming high usage');
+  readings(75, 2000);
+  await expect(cpu).toContainText('Normal');
+  await expect(notices).toHaveCount(0);
+
+  readings(90, 3000);
+  await expect(cpu).toContainText('Confirming high usage');
+  send('error');
+  await expect(cpu).toContainText('Unavailable');
+  readings(90, 8000);
+  await expect(cpu).toContainText('Confirming high usage');
+  send('update');
+  await expect(notices).toHaveCount(0);
+
+  readings(91, 13000);
+  await expect(notices).toHaveCount(3);
+  await expect(notices.filter({ hasText: 'Root filesystem (/) high usage' })).toContainText(
+    'Demo data',
+  );
+  await page.getByRole('button', { name: 'Dismiss CPU notification' }).press('Enter');
+  readings(89, 14000);
+  await expect(notices).toHaveCount(2);
+  await expect(notices.filter({ hasText: 'CPU high usage' })).toHaveCount(0);
+
+  await page.locator('nav a[href="/dashboard"]').click();
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
+  readings(70, 15000);
+  await expect(notices.filter({ hasText: 'recovered' })).toHaveCount(3);
+  expect(connected).toBe(1);
+  expect(subscriptions).toBe(1);
+  expect(audit.gets.filter((path) => path === '/api/v1/metrics/current')).toHaveLength(1);
+
+  await page.reload();
+  await page.locator('nav a[href="/settings"]').click();
+  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+  for (const width of [1672, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 941 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(cpu.getByLabel('Alert at (%)')).toHaveValue('80');
+    await expect(cpu.getByLabel('Alert at (%)')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await page.screenshot({
+      path: 'tmp/design-system/settings-notifications-' + width + '.png',
+      fullPage: true,
+    });
+  }
+  for (const label of ['CPU', 'RAM', 'Root filesystem (/)']) {
+    const rule = page.getByRole('group', { name: label, exact: true });
+    await rule.getByRole('button', { name: 'Disable rule' }).click();
+    await expect(rule.getByRole('button', { name: 'Enable rule' })).toBeVisible();
+  }
+});
+
 test('Settings previews changes without subscriptions, persists interval and resets local options', async ({
   page,
   audit,
@@ -1637,6 +1774,205 @@ test('Settings and all live routes discard reconnects after navigation during 10
     'system.disks',
   ]);
 });
+
+test('Archive separates persisted minutes, stream gaps and failures from live metrics', async ({
+  page,
+  audit,
+}) => {
+  const calls = [];
+  let mode = 'data';
+  await page.route('**/metrics/archive?*', async (route) => {
+    const query = Object.fromEntries(new URL(route.request().url()).searchParams);
+    calls.push(query);
+    const from = Date.parse(query.from);
+    const points = Array.from({ length: 360 }, (_, i) => ({
+      time: from + i * 60000,
+      streamId: i < 160 ? 'first' : 'second',
+      mean: 30 + Math.round(10 * Math.sin(i / 15)),
+      min: 8,
+      max: 60,
+      count: 20,
+      partial: i === 0,
+    })).filter((_, i) => i < 210 || i >= 220);
+    await route.fulfill({
+      json: {
+        data:
+          mode === 'broken'
+            ? {}
+            : { ...query, nextFrom: null, points: mode === 'empty' ? [] : points },
+      },
+    });
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'CPU history' }).press('Enter');
+  await page.getByRole('button', { name: 'Archive', exact: true }).press('Enter');
+  const panel = page.locator('app-metric-archive');
+  await expect(panel).toContainText('350 / 360 minutes');
+  await expect(panel).toContainText('Stream changes · 1');
+  await expect(panel).toContainText('1 partial');
+  await expect(panel).toContainText('10 missing');
+  for (const width of [1672, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 941 });
+    await panel.screenshot({
+      path: 'tmp/design-system/archive-' + width + '.png',
+      animations: 'disabled',
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  await panel.getByRole('button', { name: 'Max' }).click();
+  await expect(panel.getByRole('slider')).toHaveAttribute('aria-valuetext', /60%/);
+  expect(calls).toHaveLength(1);
+  mode = 'empty';
+  await panel.getByRole('button', { name: 'Earlier' }).click();
+  await expect(panel).toContainText('No archived readings');
+  expect(calls[1].to).toBe(calls[0].from);
+  mode = 'broken';
+  await panel.getByRole('button', { name: 'Later' }).click();
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(page.locator('app-system-overview')).toBeVisible();
+  mode = 'data';
+  await panel.getByRole('button', { name: 'Retry archive' }).click();
+  await expect(panel.getByRole('slider')).toBeVisible();
+  await page.getByRole('button', { name: 'Recent', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Chart range' })).toBeVisible();
+  expect(audit.sockets).toHaveLength(1);
+});
+
+const emptyLists = {
+  dashboard: [{ units: [], runningCount: 0 }, 'No running services reported'],
+  network: [
+    { interfaces: [], includedInterfaceIds: [], currentAddress: null },
+    'No interfaces reported',
+  ],
+  routes: [{ routes: [] }, 'No matching routes'],
+  services: [{ units: [], runningCount: 0 }, 'No loaded services reported'],
+  firewall: [{ connections: [] }, 'No matching TCP listeners'],
+};
+
+const acceptanceRoutes = [
+  ['dashboard', 'metrics/current'],
+  ['network', 'network/interfaces'],
+  ['routes', 'routing/routes'],
+  ['services', 'services'],
+  ['firewall', 'network/connections'],
+  ['logs', 'logs?*'],
+  ['storage', 'system/disks'],
+  ['settings', 'health'],
+];
+
+for (const [name, endpoint] of acceptanceRoutes) {
+  test('Release checks for ' + name, async ({ page, audit }) => {
+    const settings = name === 'settings';
+    const logs = name === 'logs';
+    const main = page.locator('main');
+    const ready = settings
+      ? 'Reachable'
+      : logs
+        ? 'No journal entries in this window.'
+        : 'Demo data';
+    const action = page.getByRole('button', {
+      name: settings ? 'Check again' : logs ? 'Retry' : 'Refresh now',
+      exact: true,
+    });
+    await page.addInitScript(() => localStorage.setItem('nodexora.refreshSeconds', '0'));
+    let mode = 'waiting';
+    let revision = 0;
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/' + endpoint, async (route) => {
+      if (mode === 'waiting') await gate;
+      if (mode === 'offline') return route.abort('internetdisconnected');
+      if (settings || logs) return route.continue();
+      const response = await route.fetch();
+      const body = await response.json();
+      // Changed fixtures are distinct readings even within one collector interval.
+      body.data.sequence += ++revision;
+      if (mode === 'ok') return route.fulfill({ response, json: body });
+      const sample = name === 'dashboard' ? body.data.sections.cpu : body.data;
+      if (mode === 'empty') {
+        const target = name === 'dashboard' ? body.data.sections.services : sample;
+        Object.assign(target.data, emptyLists[name][0]);
+        return route.fulfill({ response, json: body });
+      }
+      sample.quality = mode;
+      if (mode === 'permission_denied' || mode === 'unavailable') sample.data = null;
+      await route.fulfill({ response, json: body });
+    });
+    async function openCategory() {
+      if (settings)
+        await page.getByRole('button', { name: 'Connection', exact: true }).press('Enter');
+    }
+    await page.setViewportSize({ width: 1672, height: 941 });
+    await page.goto('/' + name, { waitUntil: 'domcontentloaded' });
+    await openCategory();
+    try {
+      await expect(main).toContainText(
+        settings ? 'Checking…' : logs ? 'Loading journal' : 'Loading the latest reading',
+      );
+    } finally {
+      mode = 'ok';
+      release();
+    }
+    await expect(main).toContainText(ready);
+    await page.setViewportSize({ width: 320, height: 800 });
+    mode = 'offline';
+    await page.reload();
+    await openCategory();
+    await expect(main.getByRole('alert').first()).toBeVisible();
+    await expect.poll(() => audit.errors[0]).toMatch(/net::ERR_INTERNET_DISCONNECTED/);
+    audit.errors.shift();
+    mode = 'ok';
+    await action.press('Enter');
+    await expect(main).toContainText(ready);
+    await expect(main.getByRole('alert')).toHaveCount(0);
+    if (!settings && !logs) {
+      for (const [quality, message] of [
+        ['partial', name === 'dashboard' ? 'Partial data' : 'Some data is missing'],
+        ['stale', 'Last known values'],
+        ['permission_denied', 'Access denied'],
+      ]) {
+        mode = quality;
+        await action.press('Enter');
+        await expect(main).toContainText(message, { timeout: 3000 });
+      }
+      if (emptyLists[name]) {
+        mode = 'empty';
+        await action.press('Enter');
+        await expect(main).toContainText(emptyLists[name][1], { timeout: 3000 });
+      }
+      const missing = name === 'dashboard' ? 'Unavailable' : 'No measurement available';
+      const reading = name === 'dashboard' ? main.locator('app-metric-card').first() : main;
+      mode = 'unavailable';
+      await action.press('Enter');
+      await expect(reading).toContainText(missing);
+      mode = 'ok';
+      await action.press('Enter');
+      await expect(reading).not.toContainText(missing);
+    }
+    await expect(main).toContainText(ready);
+    expect(audit.sockets).toHaveLength(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+    const cdp = await page.context().newCDPSession(page);
+    const tree = await cdp.send('Accessibility.getFullAXTree');
+    const unnamed = tree.nodes.filter(
+      (node) =>
+        !node.ignored &&
+        ['button', 'link', 'switch', 'checkbox', 'combobox', 'textbox'].includes(node.role.value) &&
+        !node.name?.value?.trim(),
+    );
+    expect(unnamed.map((node) => node.role.value)).toEqual([]);
+    await cdp.send('HeapProfiler.collectGarbage');
+    const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+    const { nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters');
+    console.log(name, { usedSize, nodes, jsEventListeners });
+  });
+}
 
 const capture = process.env.NX_DESIGN_CAPTURE;
 if (capture === 'before' || capture === 'after') {

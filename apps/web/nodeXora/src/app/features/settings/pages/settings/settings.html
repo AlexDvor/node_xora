@@ -47,7 +47,7 @@
           <h2>Restore browser settings?</h2>
           <p>
             This restores violet accents, comfortable spacing, updates every 5 seconds and both
-            connection notifications. Server settings stay unchanged.
+            connection notifications. This also clears your metric notification rules.
           </p>
           <div class="row monitor-line">
             <button #cancel (click)="confirming.set(false); reset.focus()">Cancel</button>
@@ -142,6 +142,19 @@
               <p class="hint" role="status">{{ intervalHelp[preferences.seconds()] }}</p>
             </div>
           }
+          @case ('Notifications') {
+            <div class="row panel-title">
+              <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#bell" /></svg>
+              <h2>Notifications</h2>
+            </div>
+            <p>
+              Alerts appear in this tab while NodeXora is open and automatic updates are on. Fresh
+              readings confirm high usage. Short spikes and missing readings do not trigger alerts.
+            </p>
+            @for (metric of alertMetrics; track metric) {
+              <app-notification-rule [metric]="metric" />
+            }
+          }
           @case ('Connection') {
             <div class="row panel-title">
               <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#radio" /></svg>
@@ -222,7 +235,7 @@
                 [checked]="display().recovery"
                 (change)="preferences.update({ recovery: !display().recovery })"
             /></label>
-            <p>Shown inside NodeXora while a live page is open. No email or desktop alerts.</p>
+            <p>Shown inside NodeXora when a live stream is in use.</p>
           }
         }
       }

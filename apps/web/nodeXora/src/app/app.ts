@@ -3,10 +3,13 @@ import { AppShell } from './layout/app-shell/app-shell';
 import { RouterOutlet } from '@angular/router';
 import { Preferences } from './core/settings/preferences';
 import { MonitorStream } from './core/realtime/monitor-stream';
+import { DecimalPipe } from '@angular/common';
+import { ServerNotifications } from './core/notifications/server-notifications';
+import { metricLabels } from './core/settings/notification-rules';
 
 @Component({
   selector: 'app-root',
-  imports: [AppShell, RouterOutlet],
+  imports: [AppShell, RouterOutlet, DecimalPipe],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '[attr.data-accent]': 'options().accent', '[class.compact]': 'options().compact' },
@@ -14,6 +17,8 @@ import { MonitorStream } from './core/realtime/monitor-stream';
 export class App {
   readonly options = inject(Preferences).options;
   readonly notice = signal('');
+  readonly notifications = inject(ServerNotifications);
+  readonly metricLabels = metricLabels;
   private readonly stream = inject(MonitorStream);
   constructor() {
     let lost = false;

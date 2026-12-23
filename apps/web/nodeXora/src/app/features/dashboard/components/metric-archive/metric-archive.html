@@ -1,0 +1,60 @@
+<div class="row tools">
+  <div class="row tabs" role="group" aria-label="Archive range">
+    @for (h of [1, 6]; track h) {
+      <button [attr.aria-pressed]="hours() === h" (click)="hours.set(h); offset.set(0)">
+        {{ h }} h
+      </button>
+    }
+  </div>
+  <div class="row tabs" role="group" aria-label="Minute statistic">
+    @for (stat of stats; track stat) {
+      <button [attr.aria-pressed]="statistic() === stat" (click)="statistic.set(stat)">
+        {{ stat === 'mean' ? 'Mean' : stat === 'min' ? 'Min' : 'Max' }}
+      </button>
+    }
+  </div>
+  <div class="row end pager">
+    <button [disabled]="offset() + hours() >= 168" (click)="offset.set(offset() + hours())">
+      Earlier
+    </button>
+    <button [disabled]="!offset()" (click)="offset.set(offset() - hours())">Later</button>
+    <button (click)="offset.set(0); refresh()">Latest</button>
+  </div>
+</div>
+<p>
+  1-minute aggregates · Up to 7 days · {{ from() | date: 'MMM d, HH:mm' }} –
+  {{ to() | date: 'MMM d, HH:mm z' }}
+</p>
+@if (error()) {
+  <div class="row tools amber" role="alert">
+    {{ error() }} <button (click)="refresh()">Retry archive</button>
+  </div>
+} @else if (page(); as data) {
+  @if (data.points.length) {
+    <div class="row tools summary" role="status">
+      <b>{{ data.points.length }} / {{ hours() * 60 }} minutes</b>
+      <span>Min {{ format(summary().min) }}</span
+      ><span>Max {{ format(summary().max) }}</span>
+      @if (summary().partial) {
+        <span class="amber">{{ summary().partial }} partial</span>
+      }
+      @if (summary().missing) {
+        <span class="amber">{{ summary().missing }} missing</span>
+      }
+      @if (summary().restarts) {
+        <span class="amber">Stream changes · {{ summary().restarts }}</span>
+      }
+    </div>
+    <app-sparkline [points]="points()" [from]="from()" [to]="to()" [unit]="unit()" [gap]="60000" />
+    <small
+      >Gaps mark missing minutes or stream changes. Partial minutes use only available
+      readings.</small
+    >
+  } @else {
+    <p class="empty" role="status">
+      No archived readings in this window. Only completed minutes are shown.
+    </p>
+  }
+} @else {
+  <p role="status">Loading archive…</p>
+}

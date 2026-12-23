@@ -11,9 +11,11 @@ import {
 } from '@angular/core';
 import { Preferences, intervals, accents } from '../../../../core/settings/preferences';
 import { ServerState } from '../../../../core/api/server-state';
+import { alertMetrics } from '../../../../core/settings/notification-rules';
+import { NotificationRule } from '../../components/notification-rule/notification-rule';
 @Component({
   selector: 'app-settings',
-  imports: [DatePipe],
+  imports: [DatePipe, NotificationRule],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -22,7 +24,9 @@ export class SettingsPage {
     { name: 'Appearance', icon: 'monitor' },
     { name: 'Monitoring', icon: 'activity' },
     { name: 'Connection', icon: 'radio' },
+    { name: 'Notifications', icon: 'bell' },
   ] as const;
+  readonly alertMetrics = alertMetrics;
   readonly category = signal<(typeof this.groups)[number]['name']>('Appearance');
   private readonly injector = inject(Injector);
   private readonly cancel = viewChild<ElementRef<HTMLButtonElement>>('cancel');

@@ -1,0 +1,56 @@
+<form (submit)="save($event)" class="list-item">
+  <fieldset>
+    <legend>{{ label() }}</legend>
+    <p>
+      <strong [class.amber]="state().active">{{ status() }}</strong>
+      @if (saved() && state().reading; as reading) {
+        · {{ reading.source === 'mock' ? 'Demo data' : 'Linux' }} · Last reading
+        {{ reading.value | number: '1.0-2' }}% · {{ reading.at | date: 'medium' }}
+      }
+    </p>
+    @if (saved(); as rule) {
+      <p>
+        Active rule · At or above {{ rule.threshold }}% for {{ rule.seconds }} s · Recovery at or
+        below {{ rule.recovery }}%
+      </p>
+    }
+    <div class="rule-fields">
+      <label>
+        Alert at (%)
+        <input
+          [formField]="fields.threshold"
+          inputmode="decimal"
+          [attr.aria-describedby]="invalid() ? metric() + '-rule-error' : null"
+        />
+      </label>
+      <label>
+        Recover at (%)
+        <input
+          [formField]="fields.recovery"
+          inputmode="decimal"
+          [attr.aria-describedby]="invalid() ? metric() + '-rule-error' : null"
+        />
+      </label>
+      <label>
+        Hold for (seconds)
+        <input
+          [formField]="fields.seconds"
+          inputmode="numeric"
+          [attr.aria-describedby]="invalid() ? metric() + '-rule-error' : null"
+        />
+      </label>
+    </div>
+    @if (invalid()) {
+      <p class="amber" role="alert" [id]="metric() + '-rule-error'">
+        Enter an alert threshold above 0 and up to 100%, a lower recovery threshold of at least 0%,
+        and a positive whole number of seconds.
+      </p>
+    }
+    <div class="row rule-actions">
+      <button type="submit">{{ saved() ? 'Save rule' : 'Enable rule' }}</button>
+      @if (saved()) {
+        <button type="button" (click)="disable()">Disable rule</button>
+      }
+    </div>
+  </fieldset>
+</form>

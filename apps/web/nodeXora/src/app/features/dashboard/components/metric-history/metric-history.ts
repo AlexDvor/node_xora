@@ -15,12 +15,13 @@ import { HistoryApi, metrics, Series, History } from '../../../../core/api/histo
 import { readFailure } from '../../../../core/api/http-api';
 import { Sparkline } from '../../../../shared/ui/sparkline/sparkline';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
+import { MetricArchive } from '../metric-archive/metric-archive';
 import { livePoint, mergePoints, Point, Sources } from '../../history';
 
 @Component({
   selector: 'app-metric-history',
   host: { class: 'panel' },
-  imports: [PageHeader, Sparkline],
+  imports: [PageHeader, Sparkline, MetricArchive],
   templateUrl: './metric-history.html',
   styleUrl: './metric-history.scss',
 })
@@ -28,7 +29,8 @@ export class MetricHistory {
   readonly sources = input.required<Sources>();
   readonly seconds = input.required<number>();
   readonly end = input.required<number>();
-  private readonly timed = computed(() => Number.isFinite(this.end()));
+  readonly timed = computed(() => Number.isFinite(this.end()));
+  readonly archived = signal(false);
   readonly stream = computed(() => this.sources().cpu.streamId);
   readonly minutes = signal(5);
   readonly metrics = Object.entries(metrics);
@@ -70,6 +72,7 @@ export class MetricHistory {
   });
   constructor() {
     effect((onCleanup) => {
+      if (this.archived()) return;
       const stream = this.stream(),
         name = this.name(),
         minutes = this.minutes();
