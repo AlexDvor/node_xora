@@ -76,12 +76,16 @@
     placeholder="Type a page name"
     (input)="query.set(field.value)"
   />
+  <small class="scope">Available pages on this server</small>
   @for (page of results(); track page.path) {
     <a #match class="row result" [routerLink]="page.path" (click)="search.close()">
       <svg class="icon" aria-hidden="true"><use [attr.href]="'ui/icons.svg#' + page.icon" /></svg
       >{{ page.name }}
     </a>
   } @empty {
-    <p role="status">No matching pages.</p>
+    <div class="row">
+      <p role="status">No matching pages.</p>
+      <button class="end" (click)="clearSearch()">Clear search</button>
+    </div>
   }
 </dialog>

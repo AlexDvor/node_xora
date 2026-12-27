@@ -5,6 +5,7 @@ import { rate, percent } from '../../format';
 interface PlotPoint {
   time: number;
   value: number | null;
+  detail?: string;
 }
 export function geometry(
   points: readonly PlotPoint[],
@@ -44,7 +45,7 @@ export function geometry(
     }
     lastX = x.toFixed(2);
     path += (start ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2) + (start ? 'h0' : '');
-    marks.push({ x, y, time: p.time, value: p.value });
+    marks.push({ x, y, time: p.time, value: p.value, detail: p.detail });
     previous = p.time;
   }
   closeArea();

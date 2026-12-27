@@ -1,3 +1,4 @@
+import { binding, tcpListener, socketIdentity } from '../../../../shared/network-sockets';
 import { Component, computed, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -25,15 +26,13 @@ export class FirewallPage {
     keyedRows(
       this.state
         .sample()
-        ?.data?.connections.filter(
-          (c) => (c.protocol === 'tcp' || c.protocol === 'tcp6') && c.state === '0A',
-        )
+        ?.data?.connections.filter(tcpListener)
         .map((c) => ({
           ...c,
           family: c.protocol === 'tcp6' ? 'IPv6' : 'IPv4',
           binding: binding(c.localAddress),
         })) ?? [],
-      (c) => [c.protocol, c.localAddress, c.localPort, c.inode],
+      socketIdentity,
     ),
   );
   readonly stats = computed(() =>
@@ -68,11 +67,4 @@ export class FirewallPage {
     Specific: 'Bound to this local address. Remote access depends on routing and firewall rules.',
     Unknown: 'No bind address reported.',
   };
-}
-function binding(ip: string) {
-  if (!ip) return 'Unknown';
-  ip = ip.replace(/(^|:)0+(?=[0-9a-f])/gi, '$1');
-  if (ip === '0.0.0.0' || ip === '::' || ip === '0:0:0:0:0:0:0:0') return 'Wildcard';
-  if (ip.startsWith('127.') || ip === '::1' || ip === '0:0:0:0:0:0:0:1') return 'Loopback';
-  return 'Specific';
 }

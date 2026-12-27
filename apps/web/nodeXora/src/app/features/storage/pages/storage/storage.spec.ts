@@ -1,4 +1,4 @@
-import { appendPoint } from './storage';
+import { appendPoint, capacitySummary } from './storage';
 import { diskSeries } from './disk-chart';
 import type { Sample, Resources } from '../../../../core/api/resources';
 function sample(i: number): Sample<Resources['system.disks']> {
@@ -56,4 +56,20 @@ it('does not turn a partial rate pair or a reset into a zero reading', () => {
   update.data!.io!.readBytesPerSecond = 0;
   update.data!.io!.status = 'warming_up';
   expect(appendPoint(previous, update)).toBe(previous);
+});
+
+it('separates reserved blocks from available space and rounds disk usage once', () => {
+  const d = {
+    ...sample(1).data!,
+    totalBytes: 1000,
+    usedBytes: 156,
+    freeBytes: 844,
+    availableBytes: 800,
+    usedPercent: 15.60001,
+  };
+  expect(capacitySummary(d)).toMatchObject({ label: '15.6%', reserved: 44 });
+  expect(capacitySummary({ ...d, usedPercent: null }).label).toBe('—');
+  expect(capacitySummary({ ...d, freeBytes: 800, usedBytes: 200, usedPercent: 20 }).reserved).toBe(
+    0,
+  );
 });

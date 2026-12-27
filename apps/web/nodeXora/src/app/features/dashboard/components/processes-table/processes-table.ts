@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { switchMap, timer } from 'rxjs';
@@ -23,7 +24,7 @@ const initial: RequestState = {
 };
 @Component({
   selector: 'app-processes-table',
-  imports: [DatePipe],
+  imports: [DatePipe, RouterLink],
   templateUrl: './processes-table.html',
   styleUrl: './processes-table.scss',
 })

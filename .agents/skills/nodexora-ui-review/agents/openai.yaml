@@ -1,0 +1,4 @@
+interface:
+  display_name: "NodeXora UI Review"
+  short_description: "Verify responsive NodeXora UI and live data states"
+  default_prompt: "Use $nodexora-ui-review to verify the selected NodeXora screen and its recovery paths."

@@ -143,4 +143,56 @@ describe('Journal', () => {
     expect(state.gap()).toContain('expired');
     expect(state.nextCursor()).toBeNull();
   });
+
+  it('restores a cached page without a new request and resets history on a new range', () => {
+    const { state } = connect();
+    get().flush({ data: page() });
+    state.switchMode(true);
+    get().flush({ data: { ...page(1), hasMore: true } });
+    state.next();
+    get().flush({ data: page(2) });
+    expect(state.pageNumber()).toBe(2);
+    state.previous();
+    expect(state.rows()).toEqual([entry(1)]);
+    expect(state.nextCursor()).toBe(entry(1).cursor);
+    expect(state.hasPrevious()).toBe(false);
+    state.next();
+    get().flush({ data: page(2) });
+    state.since.set('2026-01-01T10:00');
+    state.run();
+    expect(state.hasPrevious()).toBe(false);
+    get().flush({ data: page() });
+  });
+  it('retries a failed next page with the same cursor and forgets history on denied access', () => {
+    const { state } = connect();
+    get().flush({ data: page() });
+    state.switchMode(true);
+    get().flush({ data: { ...page(1), hasMore: true } });
+    state.next();
+    get().flush(null, { status: 503, statusText: 'Unavailable' });
+    expect(state.rows()).toEqual([entry(1)]);
+    state.retry();
+    const retry = get();
+    expect(retry.request.params.get('cursor')).toBe(entry(1).cursor);
+    retry.flush({ data: { ...page(2), hasMore: true } });
+    state.next();
+    get().flush(null, { status: 403, statusText: 'Denied' });
+    expect(state.hasPrevious()).toBe(false);
+    expect(state.rows()).toHaveLength(0);
+  });
+  it('filters using the verified boot and counts only unseen matching updates while unfollowed', () => {
+    const { state, update } = connect();
+    get().flush({ data: { ...page(1), entries: [{ ...entry(1), bootId: 'abcdef' }, entry(2)] } });
+    state.toggleBoot();
+    http
+      .expectOne((r) => r.url.endsWith('/system/uptime'))
+      .flush({ data: { bootId: 'ABC-DEF', source: 'linux', collectedAt: entry(1).timestamp } });
+    expect(state.visible().map((e) => e.cursor)).toEqual([entry(1).cursor]);
+    state.clearBoot();
+    state.following.set(false);
+    state.search.set('line 3');
+    update(1, [2, 3, 4]);
+    update(2, [3, 4]);
+    expect(state.pending()).toBe(1);
+  });
 });

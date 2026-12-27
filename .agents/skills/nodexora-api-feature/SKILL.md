@@ -13,7 +13,7 @@ Paths below are relative to this skill directory:
 
 - [API AGENTS.md](../../../apps/api/AGENTS.md): durable file responsibilities, commands and boundaries. Read it before editing API files.
 - [PROJECT_SPEC.md](../../../apps/PROJECT_SPEC.md): current architecture and owner decisions.
-- [MONITORING_PLAN.md](../../../apps/api/MONITORING_PLAN.md): read the section for the requested resource or stage; it does not authorize implementing the entire roadmap.
+- [NODEXORA_PLAN.md](../../../NODEXORA_PLAN.md): read the section for the requested resource or stage; it does not authorize implementing the entire roadmap.
 - [API README](../../../apps/api/README.md): reading guide and local runtime instructions.
 
 Keep these documents as the source of detailed rules instead of duplicating them here. If the user changes an architectural decision, reconcile the affected specification section in the same task.
@@ -26,6 +26,6 @@ Keep these documents as the source of detailed rules instead of duplicating them
 4. Implement only the necessary layers: HTTP handling in controllers, calculations in services, Linux reads in providers. Reuse an existing provider boundary rather than introducing new abstractions for a simple refactor.
 5. Keep feature DTO and schema fields consistent. Verify generated OpenAPI documents the implemented responses and current access requirements; do not hand-maintain a second OpenAPI file or recreate a shared npm package.
 6. Run the formatting, build, type and relevant behavior checks listed in AGENTS.md. For behavior changes, add focused tests for the changed calculation, access rule or failure case. A mock passing on Windows is not evidence of a Linux integration check.
-7. After successful checks and build, deploy backend changes to Debian using the standing authorization and script in API AGENTS.md. Report local checks, deployment and server verification separately, including failures and remaining limitations.
+7. For changes to API code, dependencies or build configuration, including cross-stack changes, after successful required checks and production build deploy the API to Debian using the standing authorization and script in API AGENTS.md. Report local checks, deployment and server verification separately, including failures and remaining limitations.
 
 For a pure structural refactor, use existing endpoint tests to protect response shape, the current access policy and Swagger discovery. Avoid adding tests that merely assert file names or directory structure.

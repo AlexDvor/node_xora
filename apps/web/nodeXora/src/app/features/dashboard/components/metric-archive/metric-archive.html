@@ -18,11 +18,11 @@
       Earlier
     </button>
     <button [disabled]="!offset()" (click)="offset.set(offset() - hours())">Later</button>
-    <button (click)="offset.set(0); refresh()">Latest</button>
+    <button (click)="latest()">Latest</button>
   </div>
 </div>
 <p>
-  1-minute aggregates · Up to 7 days · {{ from() | date: 'MMM d, HH:mm' }} –
+  1-minute aggregates · Closed minutes only · Up to 7 days · {{ from() | date: 'MMM d, HH:mm' }} –
   {{ to() | date: 'MMM d, HH:mm z' }}
 </p>
 @if (error()) {

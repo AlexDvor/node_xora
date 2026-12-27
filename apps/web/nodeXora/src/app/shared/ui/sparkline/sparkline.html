@@ -2,6 +2,9 @@
   <div class="row summary">
     <strong>{{ format(point.value) }}</strong>
     <small>{{ point.time | date: 'HH:mm:ss' }}</small>
+    @if (point.detail) {
+      <small>{{ point.detail }}</small>
+    }
     <small class="end">Scale · {{ format(plot().min) }} – {{ format(plot().max) }}</small>
   </div>
   <div
@@ -12,7 +15,12 @@
     [attr.aria-valuemin]="1"
     [attr.aria-valuemax]="plot().marks.length"
     [attr.aria-valuenow]="index() + 1"
-    [attr.aria-valuetext]="format(point.value) + ' at ' + (point.time | date: 'HH:mm:ss')"
+    [attr.aria-valuetext]="
+      format(point.value) +
+      ' at ' +
+      (point.time | date: 'HH:mm:ss') +
+      (point.detail ? ' · ' + point.detail : '')
+    "
     (pointermove)="move($event)"
     (pointerdown)="move($event)"
     (pointerleave)="clear()"

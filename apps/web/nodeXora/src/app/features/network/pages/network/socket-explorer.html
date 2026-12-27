@@ -1,0 +1,143 @@
+<div class="grid workspace">
+  <section class="panel">
+    <div class="row panel-title">
+      <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#network" /></svg>
+      <h2>{{ ports() ? 'Ports' : 'Connections' }}</h2>
+      <div class="row tabs end" role="group" aria-label="Protocol">
+        @for (p of ['All', 'TCP', 'UDP']; track p) {
+          <button [attr.aria-pressed]="protocol() === p" (click)="protocol.set(p); clearTarget()">
+            {{ p }}
+          </button>
+        }
+      </div>
+    </div>
+    <div class="row table-tools chart-controls">
+      <input
+        #search
+        type="search"
+        class="monitor-search"
+        placeholder="Search address, port, UID or inode"
+        aria-label="Search sockets"
+        [value]="query()"
+        (input)="query.set(search.value); clearTarget()"
+      />
+      <select
+        #type
+        [attr.aria-label]="ports() ? 'Binding' : 'Socket state'"
+        (change)="category.set(type.value); clearTarget()"
+      >
+        <option value="" [selected]="!category()">
+          {{ ports() ? 'All bindings' : 'All states' }}
+        </option>
+        @if (category() && !categories().includes(category())) {
+          <option selected [value]="category()">{{ category() }} · missing</option>
+        }
+        @for (value of categories(); track value) {
+          <option [value]="value" [selected]="value === category()">{{ value }}</option>
+        }
+      </select>
+      @if (query() || category() || protocol() !== 'All') {
+        <button (click)="reset(); search.focus()">Clear filters</button>
+      }
+    </div>
+    @if (listener(); as target) {
+      <button class="target" (click)="reset()">
+        Clear filter · {{ endpoint(target.localAddress, target.localPort) }} ×
+      </button>
+    }
+    @if (data().truncated) {
+      <p class="amber">Truncated list · Some sockets may be missing.</p>
+    }
+    <div class="scroll" #list>
+      <table>
+        <thead>
+          <tr>
+            <th>Local endpoint</th>
+            <th>{{ ports() ? 'Binding' : 'Remote endpoint' }}</th>
+            <th>Protocol</th>
+            <th>State</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of rows(); track c.rowKey) {
+            <tr
+              [class.chosen]="selected() === c"
+              (click)="requested.set(c.rowKey); details.focus()"
+            >
+              <td>
+                <button
+                  [attr.aria-pressed]="selected() === c"
+                  [attr.aria-label]="'Inspect ' + c.protocol + ' ' + c.local + ' inode ' + c.inode"
+                >
+                  {{ c.local }}
+                </button>
+              </td>
+              <td>{{ ports() ? c.binding : c.remote }}</td>
+              <td>{{ c.protocol.toUpperCase() }}</td>
+              <td>
+                <b
+                  [class.green]="c.label === 'Established' || c.label === 'Listening'"
+                  [class.purple]="c.label === 'Bound'"
+                  >{{ c.label }}</b
+                >
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4">No matching sockets in this sample.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <small role="status">{{ rows().length }} matching · {{ data().scope }}</small>
+  </section>
+  <section class="panel" #details tabindex="-1" (keydown.escape)="restoreFocus(list, search)">
+    <div class="row panel-title">
+      <h2>{{ ports() ? 'Port details' : 'Connection details' }}</h2>
+    </div>
+    @if (selected(); as c) {
+      <div class="row">
+        <strong>{{ c.protocol.toUpperCase() }} · {{ c.localPort }}</strong
+        ><b class="end">{{ c.label }}</b>
+      </div>
+      <dl>
+        <dt>Family</dt>
+        <dd>{{ c.family }}</dd>
+        <dt>Local endpoint</dt>
+        <dd>{{ c.local }}</dd>
+        @if (ports()) {
+          <dt>Binding</dt>
+          <dd>{{ c.binding }}</dd>
+        } @else {
+          <dt>Remote endpoint</dt>
+          <dd>{{ c.remote }}</dd>
+        }
+        <dt>Process owner</dt>
+        <dd>Unknown</dd>
+        <dt>User ID</dt>
+        <dd>{{ c.uid }}</dd>
+        <dt>Socket inode</dt>
+        <dd>{{ c.inode }}</dd>
+        <dt>Firewall policy</dt>
+        <dd>Unknown</dd>
+        <dt>Remote access</dt>
+        <dd>Not verified</dd>
+      </dl>
+      <p>
+        {{
+          ports()
+            ? 'A local binding does not prove that the port is reachable.'
+            : 'A socket does not identify a service or prove inbound access.'
+        }}
+      </p>
+      <a class="purple" routerLink="/firewall">Firewall overview →</a>
+    } @else if (missing()) {
+      <p role="status" class="amber">
+        Socket no longer listed in this sample. Select another socket.
+      </p>
+    } @else {
+      <p>Select a socket to inspect its endpoints.</p>
+    }
+  </section>
+</div>

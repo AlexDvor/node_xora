@@ -10,6 +10,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { defer } from 'rxjs';
 import { HistoryApi, metrics, Series, History } from '../../../../core/api/history';
 import { readFailure } from '../../../../core/api/http-api';
@@ -21,7 +22,7 @@ import { livePoint, mergePoints, Point, Sources } from '../../history';
 @Component({
   selector: 'app-metric-history',
   host: { class: 'panel' },
-  imports: [PageHeader, Sparkline, MetricArchive],
+  imports: [PageHeader, Sparkline, MetricArchive, RouterLink],
   templateUrl: './metric-history.html',
   styleUrl: './metric-history.scss',
 })
@@ -33,8 +34,15 @@ export class MetricHistory {
   readonly archived = signal(false);
   readonly stream = computed(() => this.sources().cpu.streamId);
   readonly minutes = signal(5);
-  readonly metrics = Object.entries(metrics);
-  readonly sensors = computed(() => this.sources().temperature.data?.sensors ?? []);
+  readonly hostActivity = input(false);
+  readonly metrics = computed(() =>
+    Object.entries(metrics).filter(
+      ([key]) => !this.hostActivity() || key === 'cpu' || key === 'memory',
+    ),
+  );
+  readonly sensors = computed(() =>
+    this.hostActivity() ? [] : (this.sources().temperature.data?.sensors ?? []),
+  );
   readonly name = model.required<Series>();
   readonly dismiss = output<void>();
   readonly missingSensor = computed(

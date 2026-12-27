@@ -11,9 +11,7 @@
           >Auto-scroll <app-toggle-switch label="Auto-scroll" [(checked)]="auto"
         /></label>
         <button (click)="j.togglePause()">
-          {{
-            j.paused() ? (j.sharedPause() ? 'Resume all updates' : 'Resume stream') : 'Pause stream'
-          }}
+          {{ j.paused() ? 'Resume stream' : 'Pause stream' }}
         </button>
       </div>
     }
@@ -30,14 +28,50 @@
       }
     </small>
   </div>
+  @if (activity(); as chart) {
+    <section class="panel activity" aria-label="Visible journal activity">
+      <div class="row panel-title">
+        <svg class="icon purple" aria-hidden="true"><use href="ui/icons.svg#chart-column" /></svg>
+        <h2>Warnings &amp; errors</h2>
+        <small class="end">{{ j.visible().length }} visible</small>
+        <b class="amber">Warnings · {{ chart.warnings }}</b
+        ><b class="red">Errors · {{ chart.errors }}</b>
+      </div>
+      @if (!chart.errors && !chart.warnings) {
+        <small>No warnings or errors in visible entries.</small>
+      }
+      <div class="histogram" aria-hidden="true">
+        @for (bin of chart.bins; track $index) {
+          <div [title]="bin.errors + ' errors · ' + bin.warnings + ' warnings'">
+            <i class="red" [style.height.%]="(100 * bin.errors) / chart.peak"></i>
+            <i class="amber" [style.height.%]="(100 * bin.warnings) / chart.peak"></i>
+          </div>
+        }
+      </div>
+      <div class="row axis">
+        <small>{{ chart.start | date: 'MMM d, HH:mm:ss' }}</small><small class="end">{{
+          chart.end | date: 'MMM d, HH:mm:ss'
+        }}</small>
+      </div>
+    </section>
+  }
   <div class="grid layout">
     <div class="grid main">
       <section class="panel journal">
         @if (j.explorer()) {
+          @if (j.anchor(); as time) {
+            <div class="row notice">
+              <b>Surrounding events · ±5 min</b><small>{{ time | date: 'medium' }}</small>
+              @if (origin()) {
+                <button (click)="returnToEntry(); details.focus()">Back to entry</button>
+              }
+            </div>
+          }
           <div class="row controls dates">
             <label
               >Since (local)<input
                 type="datetime-local"
+                step="0.001"
                 #since
                 [value]="j.since()"
                 (input)="j.since.set(since.value)"
@@ -45,11 +79,14 @@
             <label
               >Until (local)<input
                 type="datetime-local"
+                step="0.001"
                 #until
                 [value]="j.until()"
                 (input)="j.until.set(until.value)"
             /></label>
-            <button (click)="clearSelection(); j.run()">Apply dates</button>
+            <button (click)="clearSelection(); j.anchor.set(null); origin.set(null); j.run()">
+              Apply dates</button
+            ><small>{{ timeZone }}</small>
           </div>
         }
         <div class="row controls filters">
@@ -73,19 +110,31 @@
               [value]="j.search()"
               (input)="j.search.set(search.value)"
           /></label>
-          @if (j.search() || j.level() !== 'all') {
-            <button (click)="j.search.set(''); filter('all'); search.focus()">Clear filters</button>
+          <button
+            [disabled]="j.checkingBoot()"
+            [attr.aria-pressed]="!!j.boot()"
+            (click)="j.toggleBoot()"
+          >
+            {{ j.checkingBoot() ? 'Checking boot…' : 'Current boot' }}
+          </button>
+          @if (j.search() || j.boot() || j.level() !== 'all') {
+            <button (click)="j.search.set(''); j.clearBoot(); filter('all'); search.focus()">
+              Clear filters
+            </button>
           }
           @if (!j.explorer()) {
             <button (click)="j.run()" [disabled]="j.loading()">Refresh now</button>
           }
         </div>
+        @if (j.bootError()) {
+          <p role="status" class="amber">{{ j.bootError() }}</p>
+        }
         @if (j.gap()) {
           <p role="status" class="amber notice">{{ j.gap() }}</p>
         }
         @if (j.error()) {
           <p class="amber notice" role="alert">
-            {{ j.error() }} <button (click)="j.run()">Retry</button>
+            {{ j.error() }} <button (click)="j.retry()">Retry</button>
           </p>
         }
         @if (j.loading()) {
@@ -102,7 +151,7 @@
             <thead>
               <tr>
                 <th>Time ↑</th>
-                <th>Service</th>
+                <th>Source</th>
                 <th>Severity</th>
                 <th>Message</th>
               </tr>
@@ -153,14 +202,28 @@
             >{{ j.visible().length }} of {{ j.rows().length }} loaded · limit {{ limit }}</small
           >
           @if (j.explorer()) {
+            <small>Page {{ j.pageNumber() }} · Oldest first</small>
+            @if (j.hasPrevious()) {
+              <button
+                class="end"
+                [disabled]="j.loading()"
+                (click)="clearSelection(); j.previous(); list.scrollTop = 0"
+              >
+                ← Previous
+              </button>
+            }
             <button
-              class="end"
               [disabled]="!j.nextCursor() || j.loading()"
-              (click)="clearSelection(); j.next()"
+              (click)="clearSelection(); j.next(); list.scrollTop = 0"
             >
               Next →
             </button>
           } @else if (!auto()) {
+            @if (j.pending()) {
+              <small role="status" class="purple"
+                >{{ j.pending() }} new matching {{ j.pending() === 1 ? 'entry' : 'entries' }}</small
+              >
+            }
             <button class="end" (click)="jump(); auto.set(true)">Jump to latest ↓</button>
           }
         </div>
@@ -191,12 +254,19 @@
           <small
             >{{ e.timestamp | date: 'MMM d, y HH:mm:ss.SSS' }} · {{ e.unit }} ·
             {{ e.identifier || '—' }} · PID {{ e.pid ?? '—' }} ·
-            {{ levels[e.priority ?? 8] ?? 'Unknown' }}</small
+            {{ levels[e.priority ?? 8] ?? 'Unknown' }} · Priority {{ e.priority ?? '—' }} · User
+            scope</small
           >
           @if (outside()) {
             <p class="amber">Outside the current results · selected text retained</p>
           }
           <pre tabindex="0">{{ e.message || '(empty message)' }}</pre>
+          <div class="row actions">
+            <a routerLink="/services" [queryParams]="{ unit: e.unit, scope: 'user' }"
+              >View service →</a
+            >
+            <button (click)="around(e)">View surrounding events</button>
+          </div>
           <small role="status">{{ feedback() }}</small>
         } @else {
           <p>Select an entry to read its message.</p>

@@ -9,7 +9,7 @@
 **Status:** Monitoring API implemented. Angular integration in progress.
 
 The current release targets a maintained, agent-built LAN monitoring panel.
-The temporary [delivery plan](../NODEXORA_PLAN.md) tracks frontend work.
+The [delivery plan](../NODEXORA_PLAN.md) tracks UI, API, deployment and acceptance together.
 Dashboard, Network, Services, Routes, Storage and the Firewall socket view use REST and WebSocket.
 Settings controls their shared refresh interval. Dashboard requests one initial
 `/metrics/current` snapshot and subscribes to `metrics.current` through MonitorStream.
@@ -44,7 +44,7 @@ are in [apps/api/AGENTS.md](api/AGENTS.md); the repository skill is
 **Current development access:** Use the existing Debian Nginx on port 80 to proxy
 `/api/` to Fastify at `127.0.0.1:3000`, limited to the server's LAN and loopback.
 The deployment and LAN checks share [DEPLOY_HOST](api/deployment/README.md).
-The current health URL is `http://192.168.1.53/api/v1/health`; SSH port forwarding
+The current health URL is `http://hermes-server.local/api/v1/health`; SSH port forwarding
 is no longer used. This is LAN development access, not a public production deployment.
 **Current access decision:** All local monitoring API routes are public. No application
 login, credentials or route guards are required. Access control and HTTPS are
@@ -221,17 +221,19 @@ The current source repository is organized as follows (generated files omitted):
 
 ```text
 node_xora/
+├── NODEXORA_PLAN.md
 ├── .agents/
-│   └── skills/nodexora-api-feature/
-│       ├── SKILL.md
-│       └── agents/openai.yaml
+│   └── skills/
+│       ├── nodexora-ui-spec/
+│       ├── nodexora-ui-review/
+│       ├── nodexora-web-feature/
+│       └── nodexora-api-feature/
 ├── apps/
 │   ├── PROJECT_SPEC.md
 │   ├── README.md
 │   ├── api/                      # Independent npm project; see section 8
 │   │   ├── AGENTS.md
 │   │   ├── README.md
-│   │   ├── MONITORING_PLAN.md
 │   │   ├── package.json
 │   │   ├── package-lock.json
 │   │   ├── src/
@@ -250,7 +252,7 @@ Each document has a distinct purpose:
 | Document | Owns |
 |---|---|
 | `apps/PROJECT_SPEC.md` | Current architecture, owner decisions and long-term product scope |
-| `apps/api/MONITORING_PLAN.md` | Monitoring stages, proposed future contracts, acceptance criteria and remaining decisions |
+| [NODEXORA_PLAN.md](../NODEXORA_PLAN.md) | Shared phases, verification history, acceptance criteria and open decisions |
 | `apps/api/AGENTS.md` | Durable instructions for agents editing backend files |
 | `.agents/skills/nodexora-api-feature/SKILL.md` | Reusable feature-development workflow; links to the project rules |
 | `apps/README.md` | Ukrainian Windows/Git Bash deployment guide |
@@ -270,8 +272,7 @@ journal, shared snapshots, 15-minute in-memory history and WebSocket subscriptio
 The runtime is deployed on Debian. Current contracts, source choices, limits and
 Angular handoff are in [MONITORING_CONTRACTS.md](api/MONITORING_CONTRACTS.md).
 Authentication, public IP lookup and administration remain
-out of scope. `MONITORING_PLAN.md` records actual checks and
-remaining verification/owner decisions; implemented is not a production guarantee.
+outside the live monitoring scope. See the [root plan](../NODEXORA_PLAN.md) for historical verification and open decisions.
 
 The current runtime build, including the file-layout refactor and public monitoring
 access, has been deployed and checked through Nginx. Runtime is now managed by the
@@ -1153,82 +1154,7 @@ Do not introduce Docker or orchestration tools as mandatory production dependenc
 
 # 21. Development Roadmap
 
-## Phase 1 — Project Foundation
-
-This is the overall product roadmap, not a command to recreate existing code.
-The standalone backend project, health/RAM API, Swagger, tests and dev-deployment script
-already exist. Angular integration and the remaining foundation tasks are separate
-work when explicitly requested. For the active backend sequence use
-[MONITORING_PLAN.md](api/MONITORING_PLAN.md).
-
-- Initialize the standalone API npm project.
-- Create the Angular application.
-- Create the Fastify application.
-- Configure TypeScript.
-- Establish basic folder structure.
-- Implement health-check API.
-- Configure Angular-to-API communication.
-- Add consistent error handling.
-- Define backend contracts and publish OpenAPI with Swagger UI.
-
-## Phase 2 — Monitoring MVP
-
-- System information API.
-- CPU and RAM providers.
-- Disk statistics.
-- Dashboard.
-- Angular Services.
-- Angular Signals.
-- Initial charts.
-- Loading and error handling.
-
-## Phase 3 — Real-Time Monitoring
-
-- Metrics collector.
-- WebSocket gateway.
-- Subscription manager.
-- Angular realtime integration.
-- Live dashboard.
-- Resource usage testing.
-
-## Phase 4 — System Explorer
-
-- Processes.
-- Network interfaces.
-- Routing information.
-- Active connections.
-- systemd service status.
-- Logs.
-
-## Phase 5 — Interactive Network Lab
-
-- Visual topology editor.
-- Domain model.
-- Simulation engine.
-- Packet-flow visualization.
-- Guided exercises.
-- Saved configurations.
-
-## Phase 6 — Secure Administration
-
-- Authentication and authorization (future administration stage only).
-- Audit logs.
-- Privileged helper.
-- Limited service operations.
-- Firewall management.
-- Network change safeguards.
-
-## Phase 7 — Production Deployment
-
-- Angular production build.
-- Nginx configuration.
-- Fastify systemd service.
-- Deployment scripts.
-- Private remote access.
-- Performance optimization.
-- Documentation.
-
----
+The [root plan](../NODEXORA_PLAN.md) defines the sequence and acceptance criteria for all phases. Run Angular locally with the Debian API. Follow the [API delivery rules](api/AGENTS.md) for every backend change, including combined UI and API work.
 
 # 22. Codex Development Instructions
 
@@ -1325,7 +1251,7 @@ Before the next implementation step:
 
 1. Read the current owner decisions, API AGENTS.md and relevant monitoring stage.
 2. Inspect the existing route, schema, controller, service, provider and tests.
-3. Select one small requested change from the monitoring plan; explicitly resolve
+3. Select one small requested change from the root plan and explicitly resolve
    any field semantics or Linux-source decisions needed for that change.
 4. Explain the request/data flow and implement only that agreed scope.
 5. Verify formatting, build, types, behavior and the generated Swagger description.

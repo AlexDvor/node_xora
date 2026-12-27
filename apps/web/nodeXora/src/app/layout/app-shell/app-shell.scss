@@ -4,6 +4,17 @@
   --rail: var(--sidebar);
   --shell-surface: linear-gradient(120deg, #151928, #0d111e);
 }
+.skip {
+  position: fixed;
+  z-index: 4;
+  top: 0.5rem;
+  left: 0.5rem;
+  background: var(--surface);
+  padding: 0.75em;
+  &:not(:focus) {
+    transform: translateY(-150%);
+  }
+}
 main {
   padding: calc(var(--header) + 1.25em) 1.5em 1.5em clamp(16px, 1.6vw, 32px);
   margin-left: var(--rail);

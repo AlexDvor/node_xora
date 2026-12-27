@@ -24,7 +24,7 @@ deployment/
 Якщо файлу ще немає, скопіюй [для нього шаблон](.env.example).
 
 ```dotenv
-DEPLOY_HOST=dvor@192.168.1.53
+DEPLOY_HOST=dvor@192.168.1.51
 ```
 
 Можна вказати DNS-ім’я, якщо воно доступне у твоїй мережі. Формат не включає
@@ -40,7 +40,8 @@ bash apps/api/deployment/update/deploy.sh --help
 node apps/api/deployment/checks/verify-lan.mjs
 ```
 
-Для одноразової зміни можна додати `DEPLOY_HOST=dvor@192.168.1.53` перед командою.
+Для одноразової зміни можна додати `DEPLOY_HOST=dvor@192.168.1.51` перед командою.
+Для локального Angular також онови `apiBaseUrl` у [профілі development](../../web/nodeXora/src/environments/environment.development.ts) і перевір Dashboard на `http://localhost:4200`.
 При переході в іншу підмережу перевір правила доступу Nginx. Коли SSH запитує
 про новий ключ сервера, звір його відбиток із Debian перед підтвердженням.
 
@@ -58,7 +59,7 @@ cd /d/code/node_xora
 bash apps/api/deployment/update/deploy.sh
 ```
 
-Ціль за замовчуванням — `dvor@192.168.1.53`, SSH-ключ —
+Ціль за замовчуванням — `dvor@192.168.1.51`, SSH-ключ —
 `~/.ssh/id_ed25519_hermes_server`. На сервері вже мають працювати API service,
 lingering та Nginx. Довідка без розгортання:
 
@@ -136,7 +137,7 @@ node apps/api/deployment/checks/verify-lan.mjs
 без встановлення скрипта в runtime-папку:
 
 ```bash
-ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.53 \
+ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.51 \
   'cd /home/dvor/nodexora/api && /home/dvor/.local/bin/node --input-type=module' \
   < apps/api/deployment/checks/verify-server.mjs
 ```

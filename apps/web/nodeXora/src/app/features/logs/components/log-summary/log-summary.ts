@@ -24,14 +24,14 @@ export class LogSummary {
   readonly checked = signal<number | null>(null);
   readonly errors = computed(() =>
     this.journal
-      .rows()
+      .visible()
       .filter((e) => e.priority !== null && e.priority <= 3)
       .slice(-4)
       .reverse(),
   );
   readonly counts = computed(() => {
     const counts = Array<number>(9).fill(0);
-    for (const entry of this.journal.rows()) counts[entry.priority ?? 8]++;
+    for (const entry of this.journal.visible()) counts[entry.priority ?? 8]++;
     return counts;
   });
 

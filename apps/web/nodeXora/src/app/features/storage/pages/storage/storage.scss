@@ -2,10 +2,107 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .workspace {
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
-.details {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+.split {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+}
+.views {
+  justify-self: start;
+}
+.monitor-search {
+  width: 100%;
+  margin-bottom: 0.8em;
+}
+.scroll {
+  margin-bottom: 1em;
+}
+.device {
+  border-top: 3px solid var(--color-accent);
+}
+.device button,
+dd button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.rates b:first-child {
+  color: var(--color-accent);
+}
+.rates b:last-child {
+  color: var(--green);
+}
+.toggle {
+  display: none;
+}
+.cards app-progress-bar {
+  flex: 1 1 4em;
+}
+.rates,
+strong {
+  display: flex;
+  margin-block: 0.5em 0.25em;
+}
+.capacity {
+  --available: #576c8e;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 2em;
+  flex: 1;
+}
+.ring {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  width: 100%;
+  max-width: 15em;
+  justify-self: center;
+}
+.ring div {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 78%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-inset);
+}
+.ring strong {
+  margin: 0;
+  font-size: clamp(1.35em, 5cqi, 2em);
+}
+.capacity dt::before {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.55em;
+  border-radius: 3px;
+  background: var(--green);
+}
+.capacity dt:nth-of-type(2)::before {
+  background: var(--available);
+}
+
+.capacity dt:nth-of-type(3)::before {
+  background: var(--color-accent);
+}
+@container (max-width:390px) {
+  .summary {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .ring {
+    max-width: 10em;
+  }
 }
 .panel {
   overflow-wrap: anywhere;
@@ -25,20 +122,12 @@
 .cards .icon {
   font-size: 1.2em;
 }
-.reading {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-  margin-top: 0.65em;
-}
 strong {
   font-size: 1.65em;
   white-space: nowrap;
   line-height: 1.2;
 }
-.usage {
-  margin: 1em 0;
-}
+
 dl {
   display: grid;
   grid-template-columns: 36% minmax(0, 1fr);
@@ -102,11 +191,18 @@ p {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .split,
   .workspace {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 720px) {
+  .workspace .toggle {
+    display: inline-flex;
+  }
+  .workspace .collapsed {
+    display: none;
+  }
   .mounts thead {
     position: absolute;
     width: 1px;
@@ -140,16 +236,20 @@ p {
     min-width: 0;
     gap: 0.45em;
   }
-  .details {
-    grid-template-columns: minmax(0, 1fr);
+  .views {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    justify-self: stretch;
   }
-  .tabs.end {
+  .tabs button {
+    padding: 0.45em;
+    min-height: 36px;
+  }
+  .panel-title .tabs.end {
     margin-left: 0;
   }
-  .reading {
-    flex-direction: column;
-    align-items: start;
-    gap: 0.5em;
+  .device button {
+    flex: 1;
   }
   strong {
     font-size: 1.3em;

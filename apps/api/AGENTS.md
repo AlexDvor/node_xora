@@ -1,6 +1,6 @@
 # Робота агента з NodeXora API
 
-Ці правила стосуються backend у `apps/api`. Спочатку прочитай актуальні рішення в [PROJECT_SPEC.md](../PROJECT_SPEC.md), потім відповідний етап [MONITORING_PLAN.md](MONITORING_PLAN.md). Інструкції власника в поточному завданні мають пріоритет; погоджені зміни архітектури відображай у специфікації.
+Ці правила стосуються backend у `apps/api`. Спочатку прочитай актуальні рішення в [PROJECT_SPEC.md](../PROJECT_SPEC.md), потім відповідний етап [єдиного плану](../../NODEXORA_PLAN.md). Інструкції власника в поточному завданні мають пріоритет; погоджені зміни архітектури відображай у специфікації.
 
 ## Спосіб роботи
 
@@ -25,7 +25,7 @@
 
 - JSON Schema є джерелом validation/serialization і OpenAPI. TypeScript DTO та runtime schema мають узгоджуватися. Swagger не замінює типи й не описує весь майбутній WS message protocol.
 - Під час структурного рефакторингу зберігай URLs, HTTP methods, response shape, status codes, чинну політику доступу, cache policy та формули, якщо завдання прямо не змінює контракт.
-- Linux reading залишай у providers. Для Windows використовуй явний mock; відсутні дані не підміняй нулями. Одиниці, timestamps і quality деталізовані в плані моніторингу.
+- Linux reading залишай у providers. Для Windows використовуй явний mock. Відсутні дані не підміняй нулями. Одиниці, timestamps і quality деталізовані в [контрактах моніторингу](MONITORING_CONTRACTS.md).
 - Новий endpoint спочатку опиши схемою, потім підключи через routes і перевір Swagger. Не додавай реальне керування Linux до read-only моніторингу.
 
 ## Стиль і перевірки

@@ -10,7 +10,7 @@ Work in the existing standalone Angular npm project. Communicate in Ukrainian an
 ## Choose the scope
 
 - Read [frontend rules](../../../apps/web/nodeXora/AGENTS.md) and the relevant sections of [PROJECT_SPEC](../../../apps/PROJECT_SPEC.md). For UI changes use the [Design System](../../../apps/web/nodeXora/DESIGN_SYSTEM.md).
-- For a named task follow its scope. For an authorized plan run, resume the first eligible item in [NODEXORA_PLAN](../../../NODEXORA_PLAN.md) and use its phase acceptance rules. If the temporary plan has been archived, follow the current task and maintained specification.
+- For a named task follow its scope. Follow the authorized phase in [NODEXORA_PLAN](../../../NODEXORA_PLAN.md). Run Angular locally against the Debian API. Use mocks for isolated tests. For API changes follow [API deployment rules](../../../apps/api/AGENTS.md), then verify the local client against Debian.
 - Inspect the working tree, existing route, callers, state and closest behavior tests. Preserve unrelated work. For a review request report evidence and risks without implementing unsolicited changes.
 
 ## Trace the relevant data
@@ -22,4 +22,4 @@ Work in the existing standalone Angular npm project. Communicate in Ukrainian an
 
 ## Deliver
 
-Implement the smallest complete user flow, including recovery and keyboard interaction. Run the relevant checks in the frontend rules. For visible changes inspect the built page at desktop and narrow widths with identified data sources. Compare costs only under comparable conditions. Report actual checks, limitations and whether deployment occurred. During a plan run record evidence, then continue eligible work within the authorized scope.
+Implement the smallest complete user flow, including recovery and keyboard interaction. Run the relevant checks in the frontend rules. For visible changes inspect the built page at desktop and narrow widths with identified data sources. Compare costs only under comparable conditions. Report actual checks, limitations and whether deployment occurred. During a plan run record evidence, then stop at the phase boundary.

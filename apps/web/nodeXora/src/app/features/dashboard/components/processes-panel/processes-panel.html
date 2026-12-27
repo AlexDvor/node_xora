@@ -1,7 +1,7 @@
 <section class="panel process-panel" [class.expanded]="expanded()" (keydown.escape)="collapse()">
   <div class="row panel-title">
     <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#monitor" /></svg>
-    <h2>Processes</h2>
+    <h2><a routerLink="/processes" aria-label="Open Processes">Processes ↗</a></h2>
     <div class="row tabs" role="group" aria-label="Process view">
       @for (tab of tabs; track tab) {
         <button [attr.aria-pressed]="view() === tab" (click)="view.set(tab)">

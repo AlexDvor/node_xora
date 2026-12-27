@@ -9,6 +9,7 @@
     [status]="state.status()"
     (refresh)="state.refresh()"
   />
+  <app-network-tabs active="routing" [context]="context()" />
   @if (state.sample()?.data) {
     <div class="summary-strip" role="group" aria-label="Filter routing table">
       @for (card of stats(); track card.label) {
@@ -148,9 +149,18 @@
           <div class="hops">
             @for (h of hops(); track $index) {
               <div class="row list-item">
-                <span>{{ h.device ?? 'Unknown interface' }}</span><b class="end">{{
-                  h.gateway ?? 'On-link'
-                }}</b>
+                @if (h.device) {
+                  <a
+                    class="purple"
+                    routerLink="/network"
+                    [queryParams]="{ view: 'interfaces' }"
+                    [info]="interfaceContext(h.device)"
+                    >{{ h.device }} →</a
+                  >
+                } @else {
+                  <span>Unknown interface</span>
+                }
+                <b class="end">{{ h.gateway ?? 'On-link' }}</b>
                 @if (h.weight !== null) {
                   <small>Weight {{ h.weight }}</small>
                 }

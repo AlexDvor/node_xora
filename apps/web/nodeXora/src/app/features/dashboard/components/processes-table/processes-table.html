@@ -81,7 +81,9 @@
             </td>
             <td [title]="row.memoryReason ?? ''">{{ percent(row.memoryPercent) }}</td>
             <td>{{ bytes(row.rssBytes) }}</td>
-            <td>{{ row.name }}</td>
+            <td>
+              <a routerLink="/processes" [queryParams]="{ id: row.id }">{{ row.name }}</a>
+            </td>
             <td>{{ row.state }}</td>
           </tr>
         } @empty {

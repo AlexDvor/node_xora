@@ -1,11 +1,13 @@
-import { Component, computed, effect, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ResourceHeader } from '../../../../shared/ui/resource-header/resource-header';
 import { resourceState } from '../../../../core/api/resource-state';
 import type { Resources, Sample } from '../../../../core/api/resources';
 
 import { DiskChart, DiskReading } from './disk-chart';
 import { ProgressBar } from '../../../../shared/ui/progress-bar/progress-bar';
-import { bytes } from '../../../../shared/format';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { bytes, rate } from '../../../../shared/format';
 
 type Disk = Resources['system.disks'];
 export function appendPoint(points: DiskReading[], s: Sample<Disk>) {
@@ -27,9 +29,27 @@ export function appendPoint(points: DiskReading[], s: Sample<Disk>) {
   ].filter((p) => time - p.time <= 900000);
 }
 
+export function capacitySummary(d: Disk) {
+  const reserved = d.freeBytes - d.availableBytes;
+  const usage = d.usedPercent;
+  const valid =
+    d.totalBytes > 0 &&
+    usage !== null &&
+    reserved >= 0 &&
+    d.usedBytes + d.freeBytes === d.totalBytes;
+  return {
+    reserved: reserved >= 0 ? reserved : null,
+    usage: valid ? usage : null,
+    label: valid ? usage.toFixed(1) + '%' : '—',
+    ring: valid
+      ? `conic-gradient(var(--green) ${(100 * d.usedBytes) / d.totalBytes}%, var(--available) 0 ${(100 * (d.usedBytes + d.availableBytes)) / d.totalBytes}%, var(--color-accent) 0)`
+      : 'var(--color-line)',
+  };
+}
+
 @Component({
   selector: 'app-storage',
-  imports: [ResourceHeader, ProgressBar, DiskChart],
+  imports: [RouterLink, ResourceHeader, ProgressBar, DiskChart],
   templateUrl: './storage.html',
   styleUrl: './storage.scss',
 })
@@ -40,7 +60,11 @@ export class StoragePage {
   constructor() {
     effect(() => {
       const s = this.state.sample();
-      if (!s?.data) return;
+      if (!s?.data) {
+        this.identity = '';
+        this.history.set([]);
+        return;
+      }
       const id = JSON.stringify([s.streamId, s.data.mountPoint, s.data.device, s.data.blockDevice]);
       this.history.update((old) => appendPoint(this.identity === id ? old : [], s));
       this.identity = id;
@@ -48,6 +72,7 @@ export class StoragePage {
   }
   readonly size = bytes;
   readonly expanded = signal(false);
+  readonly showChart = signal(false);
   readonly ranges = [1, 5, 15];
   readonly minutes = signal(15);
   readonly end = computed(() => Date.parse(this.state.sample()?.collectedAt ?? ''));
@@ -62,38 +87,30 @@ export class StoragePage {
       ? last
       : null;
   });
-  readonly cards = computed(() => {
+  readonly rate = rate;
+  readonly tabs = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'filesystems', label: 'Filesystems' },
+    { id: 'devices', label: 'Devices' },
+    { id: 'io', label: 'Disk I/O' },
+  ];
+  private readonly params = toSignal(inject(ActivatedRoute).queryParamMap);
+  readonly view = computed(
+    () => this.tabs.find((t) => t.id === this.params()?.get('view'))?.id ?? 'overview',
+  );
+  readonly filter = signal('');
+  readonly matches = computed(() => {
     const d = this.state.sample()?.data;
-    if (!d) return [];
-    return [
-      {
-        label: 'Capacity',
-        icon: 'database',
-        value: bytes(d.totalBytes),
-        percent: null,
-        caption: d.mountPoint,
-      },
-      {
-        label: 'Used',
-        icon: 'hard-drive',
-        value: bytes(d.usedBytes),
-        percent: d.usedPercent,
-        caption: '',
-      },
-      {
-        label: 'Available',
-        icon: 'database',
-        value: bytes(d.availableBytes),
-        percent: d.totalBytes ? (100 * d.availableBytes) / d.totalBytes : null,
-        caption: '',
-      },
-      {
-        label: 'Usage',
-        icon: 'activity',
-        value: d.usedPercent === null ? '—' : d.usedPercent.toFixed(1) + '%',
-        percent: null,
-        caption: d.filesystem,
-      },
-    ];
+    const term = this.filter().trim().toLowerCase();
+    return (
+      d &&
+      [d.mountPoint, d.device, d.filesystem, d.blockDevice].some((v) =>
+        v?.toLowerCase().includes(term),
+      )
+    );
+  });
+  readonly capacity = computed(() => {
+    const data = this.state.sample()?.data;
+    return data ? capacitySummary(data) : null;
   });
 }

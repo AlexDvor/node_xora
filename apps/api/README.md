@@ -41,7 +41,7 @@ npm run dev
 `Ctrl+C` у цьому терміналі зупиняє локальний API.
 
 **Як змінити IP Debian** — у `apps/api/deployment/.env` зміни
-`DEPLOY_HOST=dvor@192.168.1.53`. [Інструкція](deployment/README.md#як-змінити-ip-debian)
+`DEPLOY_HOST=dvor@192.168.1.51`. [Інструкція](deployment/README.md#як-змінити-ip-debian)
 пояснює, як перевірити ціль. Це налаштування діє для deploy і LAN-перевірки.
 Адреса Fastify, Origin Angular та налаштування frontend від нього не залежать.
 В URL і ручних командах нижче підставляй актуальну адресу.
@@ -50,11 +50,11 @@ npm run dev
 
 | Що відкрити                       | Адреса                                                        |
 | --------------------------------- | ------------------------------------------------------------- |
-| Swagger UI                        | [http://192.168.1.53/api/](http://192.168.1.53/api/)          |
-| Перевірка працездатності API      | [health](http://192.168.1.53/api/v1/health)                   |
-| RAM у JSON                        | [system/memory](http://192.168.1.53/api/v1/system/memory)     |
-| Спільний snapshot усіх ресурсів   | [metrics/current](http://192.168.1.53/api/v1/metrics/current) |
-| WebSocket для програмного клієнта | `ws://192.168.1.53/api/v1/ws`                                 |
+| Swagger UI                        | [http://192.168.1.51/api/](http://192.168.1.51/api/)          |
+| Перевірка працездатності API      | [health](http://192.168.1.51/api/v1/health)                   |
+| RAM у JSON                        | [system/memory](http://192.168.1.51/api/v1/system/memory)     |
+| Спільний snapshot усіх ресурсів   | [metrics/current](http://192.168.1.51/api/v1/metrics/current) |
+| WebSocket для програмного клієнта | `ws://192.168.1.51/api/v1/ws`                                 |
 
 На сервері API працює як user service `nodexora-api.service` користувача `dvor`.
 Звичайний доступ — через Nginx у локальній мережі. Application login і токени зараз не потрібні.
@@ -101,8 +101,7 @@ apps/api/
 ├── .gitignore                     # Ignore rules, включно з винятком source logs
 ├── .gitattributes                 # LF для коду та deployment files
 ├── AGENTS.md                      # Правила роботи з API
-├── MONITORING_CONTRACTS.md         # Дані, quality, limits і WS protocol
-└── MONITORING_PLAN.md              # План, фактичні результати та залишені роботи
+└── MONITORING_CONTRACTS.md         # Дані, quality, limits і WS protocol
 ```
 
 `node_modules/` створюється через `npm ci`, а `dist/` — через `npm run build`.
@@ -284,7 +283,7 @@ Systemd unit на Debian вже задає `SYSTEM_PROVIDER=linux` і `PORT=3000
 
 ## CORS для Angular
 
-Angular на `http://localhost:4200` звертається до `http://192.168.1.53/api/v1`
+Angular на `http://localhost:4200` звертається до `http://hermes-server.local/api/v1`
 через Nginx. У список дозволених Origin вписуй адресу сторінки у браузері.
 Наприклад, `http://127.0.0.1:4200` і `http://localhost:4200` є різними Origin.
 
@@ -344,7 +343,7 @@ Drop-in зберігається поза runtime і діє після наст�
 У Git Bash для стандартної конфігурації виконай
 
 ```bash
-url=http://192.168.1.53/api/v1/health
+url=http://192.168.1.51/api/v1/health
 curl -i "$url" -H 'Origin: http://localhost:4200'
 curl -i "$url" -H 'Origin: https://untrusted.example'
 curl -i "$url"
@@ -364,8 +363,8 @@ Fastify автоматично підтримує HEAD для GET. Заголо�
 
 ## HTTP API та Swagger
 
-Swagger UI — [http://192.168.1.53/api/](http://192.168.1.53/api/).
-OpenAPI — [JSON](http://192.168.1.53/api/json) або [YAML](http://192.168.1.53/api/yaml).
+Swagger UI — [http://192.168.1.51/api/](http://192.168.1.51/api/).
+OpenAPI — [JSON](http://192.168.1.51/api/json) або [YAML](http://192.168.1.51/api/yaml).
 У Swagger відкрий endpoint → **Try it out** → **Execute**.
 
 Локально ті самі paths доступні на `http://127.0.0.1:3000`.
@@ -414,7 +413,7 @@ WebSocket уже реалізований у backend. Angular, який його
 Адреса для підключення клієнта:
 
 ```text
-ws://192.168.1.53/api/v1/ws
+ws://192.168.1.51/api/v1/ws
 ```
 
 Це не звичайна вебсторінка. В адресному рядку браузера для одного JSON-виміру
@@ -424,7 +423,7 @@ WebSocket відкриває JavaScript або спеціальний клієн
 Можна перевірити з JavaScript-консолі браузера на нашій Swagger-сторінці:
 
 ```javascript
-const socket = new WebSocket('ws://192.168.1.53/api/v1/ws');
+const socket = new WebSocket('ws://192.168.1.51/api/v1/ws');
 
 socket.addEventListener('open', () => {
   socket.send(
@@ -466,13 +465,13 @@ socket.close();
 PowerShell:
 
 ```powershell
-ssh -i "$env:USERPROFILE\.ssh\id_ed25519_hermes_server" dvor@192.168.1.53
+ssh -i "$env:USERPROFILE\.ssh\id_ed25519_hermes_server" dvor@192.168.1.51
 ```
 
 Git Bash:
 
 ```bash
-ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.53
+ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.51
 ```
 
 Після успішного входу ти працюєш у Linux shell сервера як `dvor`.
@@ -666,7 +665,7 @@ RSS/heap у bytes, накопичений CPU time у microseconds та Event Lo
 Із PowerShell на Windows можна отримати runtime без SSH:
 
 ```powershell
-(Invoke-RestMethod 'http://192.168.1.53/api/v1/metrics/current').data.runtime | Format-List
+(Invoke-RestMethod 'http://192.168.1.51/api/v1/metrics/current').data.runtime | Format-List
 ```
 
 Для systemd-статистики ресурсу API, якщо облік увімкнений у системі:
@@ -758,7 +757,7 @@ node apps/api/deployment/checks/verify-lan.mjs
 з Git Bash, а виконуються на Debian через SSH stdin:
 
 ```bash
-ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.53 \
+ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.51 \
   'cd /home/dvor/nodexora/api && /home/dvor/.local/bin/node --input-type=module' \
   < apps/api/deployment/checks/verify-server.mjs
 ```
@@ -815,7 +814,7 @@ npm run demo:restart-audit
 | [PROJECT_SPEC.md](../PROJECT_SPEC.md)                                      | Архітектурні рішення та scope проєкту                                |
 | [AGENTS.md](AGENTS.md)                                                     | Правила змін API, межі файлів, style та перевірки                    |
 | [MONITORING_CONTRACTS.md](MONITORING_CONTRACTS.md)                         | Точні units, fields, quality, limits, history і WS protocol          |
-| [MONITORING_PLAN.md](MONITORING_PLAN.md)                                   | Етапи, фактичні попередні перевірки та відкритий frontend-only пункт |
+| [NODEXORA_PLAN.md](../../NODEXORA_PLAN.md) | Єдині фази UI та API, критерії приймання й історія перевірок |
 | [deployment/README.md](deployment/README.md)                               | Призначення operational files і команди запуску                      |
 | [Windows deployment guide](../README.md)                                   | Докладна інструкція оновлення з Windows                              |
 | [nodexora-api-feature](../../.agents/skills/nodexora-api-feature/SKILL.md) | Workflow для наступних backend-змін                                  |

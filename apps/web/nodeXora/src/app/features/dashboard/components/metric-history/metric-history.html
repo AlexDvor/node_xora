@@ -1,7 +1,9 @@
 @if (!archived()) {
   <app-page-header
-    heading="Metric history"
-    description="Move over the chart or use the arrow keys to inspect readings."
+    [heading]="hostActivity() ? 'Host activity' : 'Metric history'"
+    [description]="
+      hostActivity() ? '' : 'Move over the chart or use the arrow keys to inspect readings.'
+    "
     [minutes]="minutes()"
     (rangeChange)="minutes.set($event)"
   />
@@ -9,16 +11,18 @@
   <h2>Metric archive</h2>
 }
 <div class="row options chart-controls">
-  <div class="tabs row" role="group" aria-label="History source">
-    <button [attr.aria-pressed]="!archived()" (click)="archived.set(false)">Recent</button>
-    <button [attr.aria-pressed]="archived()" [disabled]="!timed()" (click)="archived.set(true)">
-      Archive
-    </button>
-  </div>
+  @if (!hostActivity()) {
+    <div class="tabs row" role="group" aria-label="History source">
+      <button [attr.aria-pressed]="!archived()" (click)="archived.set(false)">Recent</button>
+      <button [attr.aria-pressed]="archived()" [disabled]="!timed()" (click)="archived.set(true)">
+        Archive
+      </button>
+    </div>
+  }
   <label
     >Metric
     <select #metric [value]="name()" (change)="choose(metric.value)">
-      @for (item of metrics; track item[0]) {
+      @for (item of metrics(); track item[0]) {
         <option
           [value]="item[0]"
           [selected]="item[0] === name()"
@@ -51,7 +55,12 @@
       <small class="amber">Partial history · Collecting more readings</small>
     }
   }
-  <button class="end" (click)="dismiss.emit()">Close history</button>
+  @if (name() === 'rx' || name() === 'tx') {
+    <a routerLink="/network">Open Network →</a>
+  }
+  @if (!hostActivity()) {
+    <button class="end" (click)="dismiss.emit()">Close history</button>
+  }
 </div>
 @if (archived()) {
   <app-metric-archive [series]="name()" [unit]="unit()" [end]="end()" />

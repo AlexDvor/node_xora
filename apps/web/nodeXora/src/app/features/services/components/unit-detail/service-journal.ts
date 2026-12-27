@@ -25,6 +25,9 @@ import { readFailure } from '../../../../core/api/http-api';
         <div class="list-item">
           <small>{{ entry.timestamp | date: 'medium' }}</small>
           <div>{{ entry.message }}</div>
+          <a class="purple" routerLink="/logs" [info]="{ journalEntry: entry }"
+            >View surrounding events →</a
+          >
         </div>
       } @empty {
         <p>No recent entries.</p>

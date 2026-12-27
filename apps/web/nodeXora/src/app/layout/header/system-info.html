@@ -38,6 +38,11 @@
     <dd>No readings yet</dd>
   }
 </dl>
+@if (server.health() === 'error' && stream.label() === 'Live') {
+  <p role="status">HTTP check failed. The live stream is still connected.</p>
+} @else if (server.health() === 'ok' && stream.label() === 'Offline') {
+  <p role="status">The last HTTP check passed. The live stream is offline.</p>
+}
 @if (message()) {
   <p role="status">{{ message() }}</p>
 }

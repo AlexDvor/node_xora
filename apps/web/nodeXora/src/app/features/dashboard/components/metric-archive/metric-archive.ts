@@ -25,19 +25,25 @@ export class MetricArchive {
   readonly error = signal('');
   private readonly api = inject(ArchiveApi);
   private readonly revision = signal(0);
+  private readonly latestEnd = signal<number | null>(null);
   // Freeze the window while browsing. Live frames must not trigger archive reads.
   private readonly anchor = computed(() => {
-    this.revision();
-    return Math.floor(untracked(this.end) / minuteMs) * minuteMs;
+    const end = this.latestEnd() ?? untracked(this.end);
+    return Math.floor(end / minuteMs) * minuteMs;
   });
   readonly to = computed(() => this.anchor() - this.offset() * 60 * minuteMs);
   readonly from = computed(() => this.to() - this.hours() * 60 * minuteMs);
   readonly points = computed(() => {
     const rows = this.page()?.points ?? [];
-    const result: { time: number; value: number | null }[] = [];
+    const result: { time: number; value: number | null; detail?: string }[] = [];
     rows.forEach((row, i) => {
       if (i && rows[i - 1]!.streamId !== row.streamId) result.push({ time: row.time, value: null });
-      result.push({ time: row.time, value: row[this.statistic()] });
+      const count = row.count === 1 ? '1 reading' : row.count + ' readings';
+      result.push({
+        time: row.time,
+        value: row[this.statistic()],
+        detail: row.partial ? count + ' · Partial minute' : count,
+      });
     });
     return result;
   });
@@ -65,6 +71,11 @@ export class MetricArchive {
       });
       cleanup(() => request.unsubscribe());
     });
+  }
+  latest() {
+    this.latestEnd.set(this.end());
+    this.offset.set(0);
+    this.refresh();
   }
   refresh() {
     this.revision.update((n) => n + 1);

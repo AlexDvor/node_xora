@@ -199,7 +199,7 @@ bash apps/api/deployment/update/deploy.sh --help
 - API запускається автоматично під час завантаження Debian через `systemd` user service; `Linger=yes` уже ввімкнено для `dvor`. Увімкнення Windows-комп'ютера не потрібне.
 - Поточний локальний API доступний через HTTP без автентифікації. HTTPS та захист доступу можна додати окремим майбутнім завданням.
 
-Подальші роботи: [план моніторингу](api/MONITORING_PLAN.md). Деталі backend: [API README](api/README.md). Архітектура: [PROJECT_SPEC.md](PROJECT_SPEC.md).
+Подальші роботи: [єдиний план NodeXora](../NODEXORA_PLAN.md). Деталі backend: [API README](api/README.md). Архітектура: [PROJECT_SPEC.md](PROJECT_SPEC.md).
 
 ## 10. Автозапуск після ввімкнення Debian
 

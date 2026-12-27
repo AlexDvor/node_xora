@@ -13,7 +13,11 @@ aside {
 nav {
   padding: 0.75em;
   small {
-    margin: 0.9em 1.15em 1em;
+    margin: 0.8em 1.15em 0.45em;
+    font-weight: 650;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
   }
   a {
     display: flex;
@@ -98,7 +102,8 @@ footer {
   }
   nav {
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     padding: 2px 3px;
   }
   nav a:focus-visible {

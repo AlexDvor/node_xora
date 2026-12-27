@@ -3,7 +3,18 @@ import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { resourceState } from '../../../../core/api/resource-state';
 import { ServerState } from '../../../../core/api/server-state';
-import type { Resources } from '../../../../core/api/resources';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NetworkTabs } from '../../../../shared/network-tabs';
+import { SocketExplorer } from './socket-explorer';
+import {
+  endpoint,
+  socketLabel,
+  localBinding,
+  remoteEndpoint,
+  socketIdentity,
+  sameListener,
+  SocketRow,
+} from '../../../../shared/network-sockets';
 import { ResourceHeader } from '../../../../shared/ui/resource-header/resource-header';
 import { quality, rate } from '../../../../shared/format';
 import { keyedRows } from '../../../../shared/keyed-rows';
@@ -12,37 +23,34 @@ import { Bandwidth } from './bandwidth';
 
 import { RoutePath } from '../../../../shared/route-path';
 import { routeVisit, RouteContext } from '../../../../shared/route-navigation';
-type SocketRow = Resources['network.connections']['connections'][number];
+
 interface Context extends RouteContext {
   listener?: SocketRow;
 }
-const tcpStates: Record<string, string> = {
-  '01': 'Established',
-  '02': 'SYN sent',
-  '03': 'SYN received',
-  '04': 'FIN wait 1',
-  '05': 'FIN wait 2',
-  '06': 'Time wait',
-  '07': 'Closed',
-  '08': 'Close wait',
-  '09': 'Last ACK',
-  '0A': 'Listening',
-  '0B': 'Closing',
-  '0C': 'New SYN received',
-};
-export function socketLabel(c: SocketRow) {
-  return c.protocol.startsWith('tcp') ? (tcpStates[c.state] ?? c.state) : '0x' + c.state;
-}
-export function endpoint(address: string, port: number) {
-  return (address.includes(':') ? '[' + address + ']' : address) + ':' + port;
-}
 @Component({
   selector: 'app-network',
-  imports: [ResourceHeader, RouterLink, DatePipe, Bandwidth, RoutePath],
+  imports: [
+    NetworkTabs,
+    SocketExplorer,
+    ResourceHeader,
+    RouterLink,
+    DatePipe,
+    Bandwidth,
+    RoutePath,
+  ],
   templateUrl: './network.html',
   styleUrl: './network.scss',
 })
 export class Network {
+  private readonly params = toSignal(inject(ActivatedRoute).queryParamMap);
+  readonly view = computed(() => {
+    const tab = this.params()?.get('view');
+    return tab === 'interfaces' || tab === 'ports' || tab === 'connections' ? tab : 'overview';
+  });
+  readonly remoteEndpoint = remoteEndpoint;
+  readonly bindings = computed(
+    () => this.sockets.sample()?.data?.connections.filter(localBinding).length,
+  );
   readonly state = resourceState('network.interfaces');
   readonly routing = resourceState('routing.routes');
   readonly sockets = resourceState('network.connections');
@@ -81,6 +89,7 @@ export class Network {
   readonly active = computed(
     () => this.interfaces().filter((i) => i.state.toUpperCase() === 'UP').length,
   );
+  readonly hasIPv4 = computed(() => this.selected()?.addresses.some((a) => a.family === 'IPv4'));
   readonly selected = computed(() => {
     const data = this.data();
     if (!data) return;
@@ -120,13 +129,9 @@ export class Network {
       values.filter(
         (c) =>
           (this.protocol() === 'All' || c.protocol.startsWith(this.protocol().toLowerCase())) &&
-          (!target ||
-            (c.protocol === target.protocol &&
-              c.localAddress === target.localAddress &&
-              c.localPort === target.localPort &&
-              c.state === '0A')),
+          (!target || sameListener(c, target)),
       ),
-      (c) => [c.protocol, c.localAddress, c.localPort, c.remoteAddress, c.remotePort, c.inode],
+      socketIdentity,
     );
   });
   readonly copied = signal('');

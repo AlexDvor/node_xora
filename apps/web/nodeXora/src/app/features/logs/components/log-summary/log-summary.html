@@ -14,23 +14,23 @@
       <span class="excerpt">{{ e.message || '(empty message)' }}</span>
     </button>
   } @empty {
-    <p>{{ j.rows().length ? 'No errors in loaded entries.' : 'No entries to analyze.' }}</p>
+    <p>{{ j.visible().length ? 'No errors in visible entries.' : 'No entries to analyze.' }}</p>
   }
 </section>
 <section class="panel">
   <div class="row panel-title">
     <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#chart-column" /></svg>
     <h2>Severity</h2>
-    <b class="end">{{ j.rows().length }}</b>
+    <b class="end">{{ j.visible().length }}</b>
   </div>
-  <small>Loaded entries before local filters</small>
+  <small>Visible entries after filters</small>
   @for (n of counts(); track $index) {
     @if (n) {
       <div class="row level">
         <span>{{ $index === 8 ? '' : $index }} {{ levels[$index] ?? 'Unknown' }}</span>
         <span class="bar" aria-hidden="true"
           ><span
-            [style.width.%]="(100 * n) / j.rows().length"
+            [style.width.%]="(100 * n) / j.visible().length"
             [class.red]="$index <= 3"
             [class.amber]="$index === 4"
             [class.green]="$index === 5"
@@ -40,7 +40,7 @@
       </div>
     }
   }
-  @if (!j.rows().length) {
+  @if (!j.visible().length) {
     <p>No severity data.</p>
   }
 </section>
@@ -62,7 +62,7 @@
       class="purple end"
       routerLink="/services"
       [queryParams]="{ unit: source.name, scope: source.scope }"
-      >Details →</a
+      >View service →</a
     >
   </div>
 </section>

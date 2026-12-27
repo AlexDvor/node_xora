@@ -1,6 +1,6 @@
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { AppShell } from './layout/app-shell/app-shell';
-import { RouterOutlet } from '@angular/router';
+import { RouterOutlet, RouterLink } from '@angular/router';
 import { Preferences } from './core/settings/preferences';
 import { MonitorStream } from './core/realtime/monitor-stream';
 import { DecimalPipe } from '@angular/common';
@@ -9,7 +9,7 @@ import { metricLabels } from './core/settings/notification-rules';
 
 @Component({
   selector: 'app-root',
-  imports: [AppShell, RouterOutlet, DecimalPipe],
+  imports: [RouterLink, AppShell, RouterOutlet, DecimalPipe],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '[attr.data-accent]': 'options().accent', '[class.compact]': 'options().compact' },

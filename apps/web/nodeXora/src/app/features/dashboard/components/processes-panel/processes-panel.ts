@@ -1,4 +1,5 @@
 import { Component, input, computed, signal, viewChild, ElementRef } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { ProgressBar } from '../../../../shared/ui/progress-bar/progress-bar';
 import type { Sections } from '../../../../core/api/current';
@@ -7,7 +8,7 @@ import { CpuCores } from '../cpu-cores/cpu-cores';
 import { ProcessesTable } from '../processes-table/processes-table';
 @Component({
   selector: 'app-processes-panel',
-  imports: [CpuCores, ProcessesTable, ProgressBar, DatePipe],
+  imports: [RouterLink, CpuCores, ProcessesTable, ProgressBar, DatePipe],
   templateUrl: './processes-panel.html',
   styleUrl: './processes-panel.scss',
 })

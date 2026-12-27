@@ -1,0 +1,337 @@
+<div class="page" id="processes">
+  <app-resource-header
+    titleText="Processes"
+    description="Host activity and visible processes"
+    [sample]="sample()"
+    [failed]="state.failed()"
+    [seconds]="state.seconds()"
+    [status]="state.status()"
+    (refresh)="state.refresh()"
+  />
+  @if (sections(); as s) {
+    <div class="grid metrics">
+      <app-metric-card label="Processes" icon="ui/icons.svg#monitor"
+        ><div>
+          <strong>{{ s.processes.data ? rows().length : '—' }}</strong><small
+            >Visible · {{ quality(s.processes) || 'Current namespace' }}</small
+          >
+        </div></app-metric-card
+      >
+      <app-metric-card label="Host CPU" icon="ui/icons.svg#cpu"
+        ><div>
+          <strong>{{ percent(s.cpu.data?.totalPercent) }}</strong><small>{{
+            quality(s.cpu) ||
+              (s.cpu.data ? s.cpu.data.cores.length + ' logical CPUs' : 'Unavailable')
+          }}</small>
+        </div></app-metric-card
+      >
+      <app-metric-card label="Host memory" icon="ui/icons.svg#memory-stick"
+        ><div>
+          <strong>{{ bytes(s.memory.data?.usedBytes) }}</strong><small>{{
+            quality(s.memory) || percent(s.memory.data?.usedPercent)
+          }}</small>
+        </div></app-metric-card
+      >
+      <app-metric-card label="Process owners" icon="ui/icons.svg#layers"
+        ><div>
+          <strong>{{ s.processes.data ? owners().length : '—' }}</strong><small
+            >{{ sessionLabel(s.sessions.data?.sessionsCount) }} ·
+            {{ quality(s.sessions) || 'logind' }}</small
+          >
+        </div></app-metric-card
+      >
+    </div>
+    @if (s.processes.data?.partial || s.processes.data?.skipped) {
+      <p class="amber" role="status">
+        Incomplete snapshot · {{ s.processes.data?.skipped }} skipped. Counts and search cover
+        visible processes only.
+      </p>
+    }
+    <div class="grid activity">
+      <section class="panel">
+        <div class="row panel-title">
+          <h2>
+            <button
+              class="toggle"
+              [attr.aria-expanded]="showTop()"
+              (click)="showTop.set(!showTop())"
+            >
+              Top processes {{ showTop() ? '⌃' : '⌄' }}
+            </button>
+          </h2>
+          @if (showTop()) {
+            <div class="tabs row end">
+              <button
+                [attr.aria-pressed]="rank() === 'cpuPercent'"
+                (click)="rank.set('cpuPercent')"
+              >
+                CPU
+              </button>
+              <button [attr.aria-pressed]="rank() === 'rssBytes'" (click)="rank.set('rssBytes')">
+                Memory
+              </button>
+            </div>
+          }
+        </div>
+        @if (showTop()) {
+          @for (row of top(); track row.id) {
+            <button
+              #leader
+              class="leader"
+              (click)="inspect(row, leader)"
+              [attr.aria-pressed]="selection() === row.id"
+            >
+              <span>{{ row.name }} · {{ row.pid }}</span>
+              <app-mini-trend
+                [sample]="s.processes"
+                [value]="row[rank()]"
+                [series]="row.id + rank()"
+                [unit]="rank() === 'cpuPercent' ? 'CPU' : 'B'"
+                [seconds]="state.seconds()"
+              />
+              <b>{{ rank() === 'cpuPercent' ? percent(row.cpuPercent) : bytes(row.rssBytes) }}</b>
+            </button>
+          } @empty {
+            <p>
+              {{
+                !s.processes.data
+                  ? 'Process data unavailable'
+                  : rows().length
+                    ? 'Waiting for CPU readings'
+                    : 'No visible processes'
+              }}
+            </p>
+          }
+          <small>100% CPU equals one logical CPU. Trends start while this view is open.</small>
+        }
+      </section>
+      @if (showChart()) {
+        <div class="chart">
+          @if (mobile()) {
+            <button class="end" (click)="showChart.set(false)">Hide chart</button>
+          }
+          <app-metric-history
+            [hostActivity]="true"
+            [name]="'cpu'"
+            [sources]="s"
+            [seconds]="state.seconds()"
+            [end]="hostEnd()"
+          />
+        </div>
+      } @else {
+        <button class="panel toggle" (click)="showChart.set(true)" aria-expanded="false">
+          Host activity ⌄
+        </button>
+      }
+    </div>
+    <section class="grid workspace" [class.split]="selection()" (keydown.escape)="close()">
+      <div #explorer class="panel explorer" tabindex="-1">
+        <div class="row panel-title">
+          <h2>Process explorer</h2>
+          <div class="tabs row end">
+            <button [attr.aria-pressed]="!ownersView()" (click)="ownersView.set(false)">
+              List
+            </button>
+            <button [attr.aria-pressed]="ownersView()" (click)="ownersView.set(true)">
+              Owners
+            </button>
+          </div>
+        </div>
+        @if (ownersView()) {
+          <input
+            type="search"
+            class="monitor-search"
+            #ownerFilter
+            placeholder="Search user or UID"
+            aria-label="Search user or UID"
+            [value]="ownerSearch()"
+            (input)="ownerSearch.set(ownerFilter.value)"
+          />
+          @for (user of visibleOwners(); track user.uid) {
+            <div class="owner row">
+              <b>{{ user.name }} · UID {{ user.uid }}</b>
+              <span>{{ user.count }} {{ user.count === 1 ? 'process' : 'processes' }}</span>
+              @if (s.sessions.data; as sessions) {
+                <span
+                  >{{ sessionLabel(sessionCounts().get(user.uid) ?? 0)
+                  }}{{ sessions.partial ? ' · Partial' : '' }}</span
+                >
+              } @else {
+                <small>Sessions unavailable</small>
+              }
+              <button class="end" (click)="clear('' + user.uid)">Filter processes</button>
+              @if (user.top.cpuPercent !== null) {
+                <button #active (click)="inspect(user.top, active)">
+                  Most active · {{ user.top.name }} ({{ user.top.pid }})
+                </button>
+              }
+            </div>
+          } @empty {
+            <p role="status">
+              {{ s.processes.data ? 'No matching owners' : 'Owners unavailable' }}
+            </p>
+          }
+        } @else {
+          <div class="row filters chart-controls">
+            <input
+              type="search"
+              #query
+              class="monitor-search"
+              placeholder="Search by name or PID"
+              aria-label="Search by name or PID"
+              [value]="search()"
+              (input)="search.set(query.value); index.set(0)"
+            />
+            <select #uid aria-label="Owner" (change)="owner.set(uid.value); index.set(0)">
+              <option value="" [selected]="!owner()">All owners</option>
+              @for (user of owners(); track user.uid) {
+                <option [value]="user.uid" [selected]="owner() === '' + user.uid">
+                  {{ user.name }} · {{ user.uid }}
+                </option>
+              }
+              @if (missingOwner()) {
+                <option [value]="owner()" selected>UID {{ owner() }} · unavailable</option>
+              }
+            </select>
+            <select
+              #filter
+              aria-label="Process state"
+              (change)="status.set(filter.value); index.set(0)"
+            >
+              <option value="" [selected]="!status()">All states</option>
+              @for (code of states(); track code) {
+                <option [value]="code" [selected]="status() === code">{{ label(code) }}</option>
+              }
+              @if (status() && !states().includes(status())) {
+                <option [value]="status()" selected>{{ label(status()) }}</option>
+              }
+            </select>
+            <button (click)="clear()">Clear filters</button>
+          </div>
+          <small
+            >Search visible names or enter an exact PID. Owner and state apply to this
+            snapshot.</small
+          >
+          <div class="columns headings">
+            @for (col of columns; track col.key) {
+              <button [class.current]="sort() === col.key" (click)="changeSort(col.key)">
+                {{ col.label }}{{ sort() === col.key ? (ascending() ? ' ↑' : ' ↓') : '' }}
+              </button>
+            }
+            <span>Owner</span><span>State</span>
+          </div>
+          @for (row of displayed(); track row.id) {
+            <button
+              #entry
+              class="columns entry"
+              [attr.aria-pressed]="selection() === row.id"
+              (click)="inspect(row, entry)"
+            >
+              <b>{{ row.name }}</b><span>{{ row.pid }}</span
+              ><span>{{ row.cpuPercent === null ? 'Waiting' : percent(row.cpuPercent) }}</span
+              ><span>{{ bytes(row.rssBytes) }}</span
+              ><span>{{ row.username ?? 'UID ' + row.uid }}</span>
+              <span [class.green]="row.state === 'R'" [class.amber]="row.state === 'Z'">{{
+                label(row.state)
+              }}</span>
+            </button>
+            @if (inline() && selection() === row.id) {
+              <ng-container [ngTemplateOutlet]="detailsPanel" />
+            }
+          } @empty {
+            <p role="status">
+              {{
+                !s.processes.data
+                  ? 'Process list unavailable'
+                  : rows().length
+                    ? 'No matching processes'
+                    : 'No processes reported'
+              }}
+            </p>
+          }
+          <div class="row pager">
+            <small
+              >{{ filtered().length }} matches · Page {{ page() + 1 }} of {{ last() + 1 }}</small
+            >
+            <button class="end" [disabled]="!page()" (click)="index.set(page() - 1)">
+              Previous
+            </button>
+            <button [disabled]="page() === last()" (click)="index.set(page() + 1)">Next</button>
+          </div>
+        }
+      </div>
+      @if (selection() && !inline()) {
+        <ng-container [ngTemplateOutlet]="detailsPanel" />
+      }
+    </section>
+    <ng-template #detailsPanel>
+      <aside #inspector tabindex="-1" aria-label="Process details" class="panel inspector">
+        @if (selected(); as row) {
+          <div class="row panel-title">
+            <h2>{{ row.name }}</h2>
+            <b class="end">PID {{ row.pid }}</b>
+          </div>
+          <p class="badge">{{ label(row.state) }}</p>
+          @if (quality(s.processes); as condition) {
+            <p class="amber">{{ condition }}</p>
+          }
+          <dl>
+            <dt>Owner</dt>
+            <dd>{{ row.username ?? 'Unknown' }} · UID {{ row.uid }}</dd>
+            <dt>CPU</dt>
+            <dd>
+              {{ row.cpuPercent === null ? row.cpuReason || 'Waiting' : percent(row.cpuPercent) }}
+            </dd>
+            <dt>RSS</dt>
+            <dd>{{ bytes(row.rssBytes) }}</dd>
+            <dt>Share of RAM</dt>
+            <dd>
+              {{
+                row.memoryPercent === null
+                  ? row.memoryReason || 'Unavailable'
+                  : percent(row.memoryPercent)
+              }}
+            </dd>
+            <dt>Last sample</dt>
+            <dd>{{ s.processes.collectedAt | date: 'HH:mm:ss' }}</dd>
+          </dl>
+          @if (expanded()) {
+            <div class="row">
+              <small>CPU</small
+              ><app-mini-trend
+                [sample]="s.processes"
+                [value]="row.cpuPercent"
+                [series]="row.id"
+                unit="CPU"
+                [seconds]="state.seconds()"
+              />
+            </div>
+            <div class="row">
+              <small>RSS</small
+              ><app-mini-trend
+                [sample]="s.processes"
+                [value]="row.rssBytes"
+                [series]="row.id"
+                unit="B"
+                [seconds]="state.seconds()"
+              />
+            </div>
+            <p>Trends use samples received while these details are open.</p>
+            <small>Process identity</small>
+            <p class="identity">{{ row.id }}</p>
+            <p>Parent, start time, service and socket links are unavailable in this snapshot.</p>
+          }
+          <button [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+            {{ expanded() ? 'Less detail' : 'Full details' }}
+          </button>
+        } @else {
+          <h2>Process unavailable</h2>
+          <p role="status">
+            The selected instance is missing from this snapshot. No other PID was selected.
+          </p>
+        }
+        <button (click)="close()">Return to list</button>
+      </aside>
+    </ng-template>
+  }
+</div>

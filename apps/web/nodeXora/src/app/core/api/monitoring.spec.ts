@@ -443,12 +443,15 @@ describe('Monitoring integration', () => {
     expect(socket.sent.map((m) => m.topic)).toEqual(['logs', 'metrics.current', 'metrics.current']);
     prefs.set(0);
     TestBed.tick();
-    expect(socket.sent.slice(-2).map((m) => m.type)).toEqual(['unsubscribe', 'unsubscribe']);
+    expect(socket.sent.slice(3)).toEqual([
+      expect.objectContaining({ type: 'unsubscribe', topic: 'metrics.current' }),
+    ]);
+    journal.unsubscribe();
+    expect(socket.sent.at(-1)).toMatchObject({ type: 'unsubscribe', topic: 'logs' });
     expect(socket.close).not.toHaveBeenCalled();
     socket.onclose();
     expect(stream.status()).toBe('idle');
     metrics.unsubscribe();
-    journal.unsubscribe();
   });
 
   it('recovers corrupt preferences without treating invalid JSON as denied storage', () => {

@@ -50,22 +50,23 @@ export class Header {
   private readonly matches = viewChildren<ElementRef<HTMLAnchorElement>>('match');
 
   protected shortcut(event: KeyboardEvent) {
-    if (
-      !(event.ctrlKey || event.metaKey) ||
-      event.altKey ||
-      event.code !== 'KeyK' ||
-      this.showingInfo()
-    )
-      return;
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.code !== 'KeyK') return;
     event.preventDefault();
+    // Keep an active review or an unfinished search intact.
+    if (this.search().nativeElement.ownerDocument.querySelector('dialog[open]')) return;
     this.openSearch();
   }
 
   protected openSearch() {
-    this.query.set('');
-    this.input().nativeElement.value = '';
     this.search().nativeElement.showModal();
-    this.input().nativeElement.focus();
+    this.clearSearch();
+  }
+
+  protected clearSearch() {
+    this.query.set('');
+    const field = this.input().nativeElement;
+    field.value = '';
+    field.focus();
   }
 
   protected navigate(event: KeyboardEvent) {

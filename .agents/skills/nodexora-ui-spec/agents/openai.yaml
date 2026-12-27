@@ -1,0 +1,4 @@
+interface:
+  display_name: "NodeXora UI Specification"
+  short_description: "Trace NodeXora screens, actions and API coverage"
+  default_prompt: "Use $nodexora-ui-spec to review the selected NodeXora workflow against its UI and API contracts."

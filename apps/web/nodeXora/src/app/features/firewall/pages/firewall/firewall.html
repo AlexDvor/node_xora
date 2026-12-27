@@ -9,6 +9,13 @@
     [status]="state.status()"
     (refresh)="state.refresh()"
   />
+  <div class="row inset">
+    <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#shield" /></svg
+    ><b>Firewall policy · Unknown</b><span>LAN and Internet access · Not verified</span
+    ><a class="end purple" routerLink="/network" [queryParams]="{ view: 'ports' }"
+      >Explore ports →</a
+    >
+  </div>
   @if (state.sample()?.data; as data) {
     <div class="summary-strip" role="group" aria-label="Filter listening TCP ports">
       @for (card of stats(); track card.label) {
@@ -119,6 +126,8 @@
             <dd>{{ c.localAddress }}</dd>
             <dt>Binding</dt>
             <dd>{{ labels[c.binding] }}</dd>
+            <dt>Process owner</dt>
+            <dd>Unknown</dd>
             <dt>User ID</dt>
             <dd>{{ c.uid }}</dd>
             <dt>Socket inode</dt>
@@ -126,7 +135,9 @@
           </dl>
           <p>{{ explanation[c.binding] }}</p>
           <div class="row controls">
-            <a routerLink="/network" [info]="{ listener: c }">Open in Network</a>
+            <a routerLink="/network" [queryParams]="{ view: 'ports' }" [info]="{ listener: c }"
+              >Open in Network</a
+            >
           </div>
         } @else if (requested()) {
           <p role="status" class="amber">

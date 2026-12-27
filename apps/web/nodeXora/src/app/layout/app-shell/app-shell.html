@@ -1,3 +1,4 @@
+<button class="skip" (click)="content.focus()">Skip to content</button>
 <app-header #header />
 <app-sidebar (showInfo)="header.openInfo()" />
-<main><ng-content /></main>
+<main #content tabindex="-1"><ng-content /></main>

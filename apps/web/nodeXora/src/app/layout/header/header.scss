@@ -138,12 +138,17 @@ dialog {
   width: 100%;
   margin: 1em 0;
 }
+.scope {
+  display: block;
+  color: var(--color-text-muted);
+  margin-bottom: 0.5em;
+}
 .result {
   padding: 0.75em;
   border-radius: var(--radius-control);
 }
 .result:focus-visible,
-.monitor-search:focus + .result {
+.monitor-search:focus + .scope + .result {
   background: var(--active);
 }
 @media (max-width: 1100px) {

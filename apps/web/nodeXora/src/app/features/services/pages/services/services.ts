@@ -1,7 +1,8 @@
 import { unitIcon } from '../../../../shared/unit-icon';
 import { Component, computed, signal, linkedSignal, inject } from '@angular/core';
+import { fromEvent, map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ResourceHeader } from '../../../../shared/ui/resource-header/resource-header';
 import { resourceState } from '../../../../core/api/resource-state';
 import { Unit } from '../../../../core/api/current';
@@ -15,7 +16,9 @@ function key(unit: Unit) {
 }
 const filters = {
   Total: (_: Unit) => true,
+  Active: (unit: Unit) => unit.activeState === 'active',
   Running: isRunning,
+  Exited: (unit: Unit) => unit.activeState === 'active' && unit.subState === 'exited',
   'Active, not running': (unit: Unit) => unit.activeState === 'active' && !isRunning(unit),
   Failed: (unit: Unit) => unit.activeState === 'failed',
   Inactive: (unit: Unit) => unit.activeState === 'inactive',
@@ -32,7 +35,14 @@ type Filter = keyof typeof filters;
   styleUrl: './services.scss',
 })
 export class Services {
-  readonly table = signal(false);
+  readonly table = signal(true);
+  readonly states = Object.keys(filters) as Filter[];
+  private readonly router = inject(Router);
+  private readonly compact = window.matchMedia('(max-width: 1150px)');
+  readonly pageSize = toSignal(
+    fromEvent<MediaQueryListEvent>(this.compact, 'change').pipe(map((e) => (e.matches ? 5 : 10))),
+    { initialValue: this.compact.matches ? 5 : 10 },
+  );
   readonly limit = signal(6);
   readonly state = resourceState('services');
   readonly key = key;
@@ -48,12 +58,13 @@ export class Services {
   readonly restartDemo = computed(
     () => this.localMock && this.currentParams().get('demo') === 'restart',
   );
-  private readonly target = this.params.get('unit') ?? '';
-  private readonly targetScope = this.params.get('scope');
-  readonly query = signal(validUnit(this.target) ? this.target : '');
-  readonly scope = signal(
-    this.targetScope === 'system' || this.targetScope === 'user' ? this.targetScope : 'all',
-  );
+  readonly target = computed(() => {
+    const name = this.currentParams().get('unit') ?? '';
+    const scope = this.currentParams().get('scope');
+    return validUnit(name) && (scope === 'system' || scope === 'user') ? scope + ':' + name : null;
+  });
+  readonly query = signal('');
+  readonly scope = signal('all');
   readonly filter = signal<Filter>('Total');
   readonly units = computed(() => this.state.sample()?.data?.units ?? []);
   readonly matching = computed(() => {
@@ -68,44 +79,124 @@ export class Services {
   readonly failed = computed(() => this.units().filter(filters.Failed));
   readonly cards = computed(() => {
     const units = this.matching();
-    return (['Total', 'Running', 'Failed', 'Inactive'] as Filter[]).map((label) => ({
-      label,
-      count: units.reduce((count, unit) => count + Number(filters[label](unit)), 0),
-    }));
+    const count = (state: Filter) => units.filter(filters[state]).length;
+    const running = count('Running'),
+      exited = count('Exited'),
+      active = count('Active');
+    const other = active - running - exited;
+    const transition = count('Other');
+    return [
+      {
+        filter: 'Total',
+        label: 'Loaded services',
+        count: units.length,
+        icon: 'layers',
+        hint: transition ? transition + ' other states' : 'All matching units',
+      },
+      {
+        filter: 'Active',
+        label: 'Active',
+        count: active,
+        icon: 'activity',
+        hint:
+          running + ' running · ' + exited + ' exited' + (other ? ' · ' + other + ' other' : ''),
+      },
+      {
+        filter: 'Inactive',
+        label: 'Inactive',
+        count: count('Inactive'),
+        icon: 'square',
+        hint: 'Stopped or not started',
+      },
+      {
+        filter: 'Failed',
+        label: 'Failed',
+        count: count('Failed'),
+        icon: 'triangle-alert',
+        hint: 'Reported failures',
+      },
+    ] as const;
   });
   readonly rows = computed(() => this.matching().filter(filters[this.filter()]));
-  readonly displayed = computed(() => {
-    const rows = this.rows(),
-      chosen = this.opened();
-    if (this.table()) return rows;
-    const visible = rows.slice(0, this.limit());
-    if (chosen && !visible.some((row) => key(row) === key(chosen))) visible.push(chosen);
-    return visible;
-  });
-  readonly unavailable = computed(
-    () =>
-      validUnit(this.target) &&
-      this.query() === this.target &&
-      this.scope() === this.targetScope &&
-      !this.units().some((u) => u.scope === this.targetScope && u.name === this.target),
+  readonly chosenIndex = computed(() =>
+    this.rows().findIndex((unit) => key(unit) === this.target()),
   );
-  inspectFailed(unit: Unit) {
-    this.reset();
-    this.opened.set(unit);
-  }
-  // Pin the chosen unit until it disappears, the stream changes or the user closes it.
-  readonly opened = linkedSignal<{ rows: Unit[]; stream?: string }, Unit | null>({
-    source: () => ({ rows: this.rows(), stream: this.state.sample()?.streamId }),
-    computation: ({ rows, stream }, previous) => {
-      if (stream && !previous?.source.stream && validUnit(this.target)) {
-        return rows.find((u) => u.name === this.target && u.scope === this.targetScope) ?? null;
-      }
-      const unit = previous?.value;
-      return unit && previous?.source.stream === stream && rows.some((u) => key(u) === key(unit))
-        ? unit
-        : null;
+  private readonly paging = computed(() => ({
+    target: this.target(),
+    query: this.query(),
+    scope: this.scope(),
+    filter: this.filter(),
+    size: this.pageSize(),
+    length: this.rows().length,
+    index: this.chosenIndex(),
+  }));
+  readonly page = linkedSignal<ReturnType<typeof this.paging>, number>({
+    source: this.paging,
+    computation: (next, previous) => {
+      const last = previous?.source;
+      if (
+        next.index >= 0 &&
+        (last?.target !== next.target ||
+          last.size !== next.size ||
+          last.index !== next.index ||
+          last.query !== next.query ||
+          last.scope !== next.scope ||
+          last.filter !== next.filter)
+      )
+        return Math.floor(next.index / next.size);
+      if (
+        !last ||
+        last.query !== next.query ||
+        last.scope !== next.scope ||
+        last.filter !== next.filter
+      )
+        return 0;
+      return Math.min(
+        Math.floor(((previous?.value ?? 0) * last.size) / next.size),
+        Math.max(0, Math.ceil(next.length / next.size) - 1),
+      );
     },
   });
+  readonly start = computed(() => (this.table() ? this.page() * this.pageSize() : 0));
+  readonly displayed = computed(() => {
+    const rows = this.rows();
+    if (this.table()) return rows.slice(this.start(), this.start() + this.pageSize());
+    const visible = rows.slice(0, this.limit());
+    const index = this.chosenIndex();
+    if (index >= this.limit()) visible.push(rows[index]);
+    return visible;
+  });
+  readonly invalidTarget = computed(() => this.currentParams().has('unit') && !this.target());
+  readonly unavailable = computed(
+    () => !!this.target() && !this.units().some((u) => key(u) === this.target()),
+  );
+  // Keep the detail request stable across snapshots, including reordered lists.
+  readonly opened = computed(() => this.rows()[this.chosenIndex()] ?? null, {
+    equal: (a, b) =>
+      a === b ||
+      (!!a &&
+        !!b &&
+        key(a) === key(b) &&
+        a.activeState === b.activeState &&
+        a.subState === b.subState &&
+        a.description === b.description &&
+        a.loadState === b.loadState),
+  });
+  select(unit: Unit | null) {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { unit: unit?.name ?? null, scope: unit?.scope ?? null },
+      queryParamsHandling: 'merge',
+    });
+  }
+  inspectFailed(unit: Unit) {
+    this.reset();
+    this.select(unit);
+  }
+  close(explorer: HTMLElement, search: HTMLInputElement) {
+    (explorer.querySelector<HTMLButtonElement>('article.chosen button') ?? search).focus();
+    this.select(null);
+  }
   reset() {
     this.limit.set(6);
     this.query.set('');

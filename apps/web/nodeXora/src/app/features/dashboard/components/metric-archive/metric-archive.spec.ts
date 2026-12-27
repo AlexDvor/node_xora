@@ -41,6 +41,8 @@ it('freezes archive time, cancels navigation and rejects wrong or duplicate poin
   view.refresh();
   fixture.detectChanges();
   const third = request();
+  expect(third.request.params.get('from')).toBe(body.from);
+  expect(third.request.params.get('to')).toBe(body.to);
   third.flush({
     data: {
       ...body,
@@ -51,6 +53,11 @@ it('freezes archive time, cancels navigation and rejects wrong or duplicate poin
     },
   });
   expect(view.error()).toContain('format');
+  view.latest();
+  fixture.detectChanges();
+  const latest = request();
+  expect(Date.parse(latest.request.params.get('to')!)).toBe(Math.floor(view.end() / 60000) * 60000);
+  expect(view.offset()).toBe(0);
   fixture.destroy();
   http.verify();
 });

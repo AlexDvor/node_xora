@@ -4,10 +4,12 @@ NodeXora — браузерна панель моніторингу й керу�
 
 ## Вибір інструкцій
 
-Звір завдання з [архітектурою](apps/PROJECT_SPEC.md) та [планом](NODEXORA_PLAN.md). Frontend і backend — незалежні npm-проєкти. Виконуй перевірки з каталогу відповідного проєкту.
+Звір завдання з [архітектурою](apps/PROJECT_SPEC.md) та [планом](NODEXORA_PLAN.md). Єдиний план веди в NODEXORA_PLAN.md. Запускай Angular локально через npm start з API на Debian. Після deploy перевір змінений сценарій локальним клієнтом. Frontend і backend — незалежні npm-проєкти. Виконуй перевірки з каталогу відповідного проєкту.
 
 | Ділянка | Що прочитати та застосувати |
 |---|---|
+| Специфікація UI, макети й переходи | [nodexora-ui-spec](.agents/skills/nodexora-ui-spec/SKILL.md) |
+| Візуальне та інтеграційне приймання UI | [nodexora-ui-review](.agents/skills/nodexora-ui-review/SKILL.md) |
 | Angular у `apps/web/nodeXora` | [Правила Web](apps/web/nodeXora/AGENTS.md), [nodexora-web-feature](.agents/skills/nodexora-web-feature/SKILL.md), [Design System](apps/web/nodeXora/DESIGN_SYSTEM.md) та [UI_SPEC](apps/UI_SPEC.md) |
 | Fastify у `apps/api` | [Правила API](apps/api/AGENTS.md), [nodexora-api-feature](.agents/skills/nodexora-api-feature/SKILL.md) та [контракти моніторингу](apps/api/MONITORING_CONTRACTS.md) |
 | Наскрізна зміна | Обидва набори правил і [матриця UI → API → Linux](apps/UI_INTEGRATION.md). Звір схему Fastify, клієнтський декодер, одиниці, час, якість і поведінку за відсутності даних |

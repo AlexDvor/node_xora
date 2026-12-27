@@ -55,16 +55,25 @@ export class MonitorStream implements OnDestroy {
           }[this.status()],
   );
 
+  // Journal delivery is event-driven. Its subscription still needs a valid wire interval.
+  private intervalFor(topic: StreamTopic) {
+    return (
+      this.preferences.seconds() || (topic === 'logs' ? this.preferences.options().lastInterval : 0)
+    );
+  }
+  private canConnect() {
+    return this.channels.size > 0 && (!!this.preferences.seconds() || this.channels.has('logs'));
+  }
   constructor() {
     let previous = this.preferences.seconds();
     effect(() => {
       const interval = this.preferences.seconds();
       if (interval === previous) return;
       previous = interval;
-      if (interval) this.connect();
+      if (this.canConnect()) this.connect();
       else if (!this.socket) this.stop();
       for (const [topic, channel] of this.channels) {
-        if (topic === 'logs' && interval && channel.request) continue;
+        if (topic === 'logs') continue;
         this.send(topic, channel, interval);
       }
     });
@@ -77,7 +86,7 @@ export class MonitorStream implements OnDestroy {
         channel = { events: new Subject() };
         this.channels.set(topic, channel);
         this.connect();
-        this.send(topic, channel, this.preferences.seconds());
+        this.send(topic, channel, this.intervalFor(topic));
       }
       const sub = channel.events.subscribe((sample) =>
         observer.next(sample as LiveEvent<Streams[K]>),
@@ -112,7 +121,7 @@ export class MonitorStream implements OnDestroy {
   }
 
   private connect() {
-    if (this.socket || this.retry || !this.channels.size || !this.preferences.seconds()) return;
+    if (this.socket || this.retry || !this.canConnect()) return;
     const url = new URL(environment.apiBaseUrl + '/ws', location.href);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     this.status.set('connecting');
@@ -127,7 +136,7 @@ export class MonitorStream implements OnDestroy {
     socket.onopen = () => {
       if (socket !== this.socket) return;
       for (const [topic, channel] of this.channels)
-        this.send(topic, channel, this.preferences.seconds());
+        this.send(topic, channel, this.intervalFor(topic));
     };
     const protocolError = (topic?: unknown) => {
       for (const [key, channel] of this.channels) {
@@ -211,7 +220,7 @@ export class MonitorStream implements OnDestroy {
       }
     };
     socket.onerror = () => {
-      if (socket === this.socket && this.preferences.seconds()) this.status.set('offline');
+      if (socket === this.socket && this.canConnect()) this.status.set('offline');
     };
     socket.onclose = () => {
       if (socket !== this.socket) return;
@@ -229,7 +238,7 @@ export class MonitorStream implements OnDestroy {
   }
 
   private reconnect() {
-    if (!this.channels.size || !this.preferences.seconds()) {
+    if (!this.canConnect()) {
       this.stop();
       return;
     }

@@ -7,6 +7,7 @@ import {
   ElementRef,
   viewChild,
 } from '@angular/core';
+import { NetworkTabs } from '../../../../shared/network-tabs';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { routeRows, isDefault, branches, RouteRow } from '../../../../shared/route-rows';
 import { routeVisit, RouteContext } from '../../../../shared/route-navigation';
@@ -17,7 +18,7 @@ import { resourceState } from '../../../../core/api/resource-state';
 
 @Component({
   selector: 'app-routes',
-  imports: [ResourceHeader, RouterLink, RoutePath],
+  imports: [NetworkTabs, ResourceHeader, RouterLink, RoutePath],
   templateUrl: './routes.html',
   styleUrl: './routes.scss',
 })
@@ -138,6 +139,9 @@ export class RoutesPage {
         this.hops()[0]?.device ||
         this.origin?.device,
     };
+  }
+  interfaceContext(device: string): RouteContext {
+    return { ...this.context(), device };
   }
   select(row: RouteRow) {
     this.requested.set(row.rowKey);

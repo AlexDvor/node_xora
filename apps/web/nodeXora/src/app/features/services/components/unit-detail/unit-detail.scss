@@ -1,24 +1,32 @@
 :host {
   display: block;
-  padding: 1em;
-  background: var(--surface);
-  border-radius: var(--radius-control);
   overflow-wrap: anywhere;
+  margin-top: 1em;
+}
+.tabs {
+  width: fit-content;
 }
 dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  margin-block: 1em;
+}
+dl div {
+  display: flex;
+  justify-content: space-between;
   gap: 1em;
-  margin: 1em 0;
+  padding: 0.75em 0;
+  border-bottom: 1px solid var(--color-line);
 }
 dt,
 small {
   color: var(--color-text-muted);
 }
 dd {
-  margin: 0.25em 0;
+  margin: 0;
   font-weight: 600;
 }
-button {
+p {
+  margin-block: 0.9em;
+}
+:host > button {
   margin: 0.5em;
 }

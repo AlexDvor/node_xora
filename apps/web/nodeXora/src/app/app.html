@@ -18,6 +18,15 @@
           · Demo data
         }
       </span>
+      @if (message.active && message.metric === 'disks') {
+        <a routerLink="/storage">Review storage</a>
+      } @else if (message.active) {
+        <a
+          routerLink="/processes"
+          [queryParams]="{ sort: message.metric === 'cpu' ? 'cpuPercent' : 'rssBytes' }"
+          >Review processes</a
+        >
+      }
       <button
         (click)="notifications.dismiss(message.metric)"
         [attr.aria-label]="'Dismiss ' + metricLabels[message.metric] + ' notification'"

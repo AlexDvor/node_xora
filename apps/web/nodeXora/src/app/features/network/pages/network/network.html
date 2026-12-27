@@ -9,7 +9,7 @@
     [status]="state.status()"
     (refresh)="refresh()"
   />
-  <div class="grid summaries">
+  <div class="grid summaries" [class.compact-summary]="view() !== 'overview'">
     <section class="panel">
       <h2>
         <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#square-terminal" /></svg>
@@ -65,7 +65,7 @@
       </h2>
       @if (selected(); as link) {
         <strong>{{ link.addresses.length }} on {{ link.name }}</strong
-        ><small>MTU {{ link.mtu }} · {{ link.kind }}</small>
+        ><small>MTU {{ link.mtu }} B · {{ link.kind }}</small>
       } @else {
         <strong>—</strong>
       }
@@ -100,8 +100,9 @@
         <strong
           >{{ socketsData.connections.length }}
           {{ socketsData.truncated ? 'shown · truncated' : 'visible' }}</strong
-        ><small
-          >TCP / UDP · {{ sockets.failed() || quality(sockets.sample()!) }}
+        ><small>
+          {{ bindings() }} local bindings · TCP / UDP ·
+          {{ sockets.failed() || quality(sockets.sample()!) }}
           {{ sockets.sample()?.collectedAt | date: 'mediumTime' }}</small
         >
       } @else {
@@ -112,255 +113,355 @@
   @if (copied()) {
     <small role="status">{{ copied() }}</small>
   }
-  <div class="grid pair topology">
-    <section class="panel">
-      <div class="row panel-title">
-        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#git-branch" /></svg>
-        <h2>Routing Table</h2>
-        <div class="row tabs">
-          @for (f of ['All', 'IPv4', 'IPv6', 'Default']; track f) {
-            <button [attr.aria-pressed]="family() === f" (click)="filterRoutes(f)">
-              {{ f }}
-            </button>
-          }
-        </div>
-        <a
-          class="end"
-          routerLink="/routes"
-          [queryParams]="{ family: family() }"
-          [info]="returnContext()"
-          >View Routes →</a
-        >
-      </div>
-      @if (routing.failed()) {
-        <p role="alert" class="amber">{{ routing.failed() }} · Last reading only</p>
+
+  <app-network-tabs [active]="view()" [context]="returnContext()" />
+  @if (view() === 'ports' || view() === 'connections') {
+    @if (sockets.failed()) {
+      <p role="alert" class="amber">{{ sockets.failed() }}</p>
+    }
+    @if (sockets.sample(); as sample) {
+      @if (sample.data; as data) {
+        @if (view() === 'ports') {
+          <app-socket-explorer [data]="data" [ports]="true" [(listener)]="listener" />
+        } @else {
+          <app-socket-explorer [data]="data" [ports]="false" />
+        }
+      } @else {
+        <p role="status">{{ quality(sample) || 'Socket data unavailable' }}</p>
       }
-      @if (routing.sample(); as sample) {
-        <small
-          >{{ sample.collectedAt | date: 'mediumTime' }} · {{ sample.source }} {{ quality(sample) }}
-          {{ sample.reason }}</small
-        >
-        @if (sample.data) {
-          @if (routeKey() && !focusRoute()) {
-            <p class="amber">Route no longer listed</p>
+    } @else if (!sockets.failed()) {
+      <p role="status">Loading sockets…</p>
+    }
+  } @else {
+    @if (view() === 'overview') {
+      <div class="grid pair topology">
+        <section class="panel">
+          <div class="row panel-title">
+            <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#git-branch" /></svg>
+            <h2>Routing Table</h2>
+            <div class="row tabs">
+              @for (f of ['All', 'IPv4', 'IPv6', 'Default']; track f) {
+                <button [attr.aria-pressed]="family() === f" (click)="filterRoutes(f)">
+                  {{ f }}
+                </button>
+              }
+            </div>
+            <a
+              class="end"
+              routerLink="/routes"
+              [queryParams]="{ family: family() }"
+              [info]="returnContext()"
+              >View Routes →</a
+            >
+          </div>
+          @if (routing.failed()) {
+            <p role="alert" class="amber">{{ routing.failed() }} · Last reading only</p>
           }
-          <div #list class="scroll">
+          @if (routing.sample(); as sample) {
+            <small
+              >{{ sample.collectedAt | date: 'mediumTime' }} · {{ sample.source }}
+              {{ quality(sample) }} {{ sample.reason }}</small
+            >
+            @if (sample.data) {
+              @if (routeKey() && !focusRoute()) {
+                <p class="amber">Route no longer listed</p>
+              }
+              <div #list class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Destination</th>
+                      <th>Gateway · Interface</th>
+                      <th>Table</th>
+                      <th>Metric</th>
+                      <th>Protocol</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (r of visible(); track r.rowKey) {
+                      <tr [class.chosen]="focusRoute() === r">
+                        <td>
+                          <button
+                            class="route"
+                            [attr.aria-pressed]="routeKey() === r.rowKey"
+                            (click)="routeKey.set(routeKey() === r.rowKey ? undefined : r.rowKey)"
+                          >
+                            {{ r.destination }}
+                          </button>
+                        </td>
+                        <td>
+                          @for (h of r.multipath; track h.rowKey) {
+                            <div>
+                              {{ h.gateway ?? '—' }} · {{ h.interface ?? r.interface ?? '—' }} ·
+                              weight
+                              {{ h.weight ?? '—' }}
+                            </div>
+                          } @empty {
+                            {{ r.gateway ?? '—' }} · {{ r.interface ?? '—' }}
+                          }
+                        </td>
+                        <td>{{ r.table }}</td>
+                        <td>{{ r.metric ?? '—' }}</td>
+                        <td>{{ r.protocol ?? '—' }}</td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="5">No matching routes</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          } @else if (!routing.failed()) {
+            <p>Loading routes…</p>
+          }
+        </section>
+        <section class="panel">
+          <div class="row panel-title">
+            <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
+            <h2>Network Topology</h2>
+            <small class="end">{{
+              focusRoute()?.destination ?? (routeKey() ? 'Selection unavailable' : 'Default routes')
+            }}</small>
+          </div>
+          @if (gateways().length) {
+            <app-route-path
+              class="network-map"
+              [hostname]="host()?.hostname ?? 'Server'"
+              [branches]="gateways()"
+            />
+          } @else {
+            <p>
+              {{
+                !routing.sample()?.data
+                  ? 'Waiting for routing data.'
+                  : routeKey()
+                    ? 'Selected path unavailable.'
+                    : 'No default route in this selection.'
+              }}
+            </p>
+          }
+          <small>Configured paths · reachability not tested</small>
+        </section>
+      </div>
+    }
+    <div class="grid pair">
+      @if (view() === 'interfaces') {
+        <section class="panel">
+          <div class="row panel-title">
+            <h2>Interfaces</h2>
+            <small class="end">{{ interfaces().length }} reported</small>
+          </div>
+          <div class="scroll adapters">
             <table>
               <thead>
                 <tr>
-                  <th>Destination</th>
-                  <th>Gateway · Interface</th>
-                  <th>Table</th>
-                  <th>Metric</th>
-                  <th>Protocol</th>
+                  <th>Interface</th>
+                  <th>Type</th>
+                  <th>State</th>
+                  <th>MTU (B)</th>
                 </tr>
               </thead>
               <tbody>
-                @for (r of visible(); track r.rowKey) {
-                  <tr [class.chosen]="focusRoute() === r">
+                @for (i of interfaces(); track i.id) {
+                  <tr [class.chosen]="selected()?.id === i.id">
                     <td>
                       <button
                         class="route"
-                        [attr.aria-pressed]="routeKey() === r.rowKey"
-                        (click)="routeKey.set(routeKey() === r.rowKey ? undefined : r.rowKey)"
+                        [attr.aria-pressed]="selected()?.id === i.id"
+                        (click)="selectedId.set(i.id); copied.set('')"
                       >
-                        {{ r.destination }}
+                        {{ i.name }}
                       </button>
                     </td>
-                    <td>
-                      @for (h of r.multipath; track h.rowKey) {
-                        <div>
-                          {{ h.gateway ?? '—' }} · {{ h.interface ?? r.interface ?? '—' }} · weight
-                          {{ h.weight ?? '—' }}
-                        </div>
-                      } @empty {
-                        {{ r.gateway ?? '—' }} · {{ r.interface ?? '—' }}
-                      }
-                    </td>
-                    <td>{{ r.table }}</td>
-                    <td>{{ r.metric ?? '—' }}</td>
-                    <td>{{ r.protocol ?? '—' }}</td>
+                    <td>{{ i.kind || '—' }}</td>
+                    <td [class.green]="i.state === 'UP'">{{ i.state }}</td>
+                    <td>{{ i.mtu }}</td>
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="5">No matching routes</td>
+                    <td colspan="4">
+                      {{ data() ? 'No interfaces reported.' : 'Interface data unavailable.' }}
+                    </td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
-        }
-      } @else if (!routing.failed()) {
-        <p>Loading routes…</p>
-      }
-    </section>
-    <section class="panel">
-      <div class="row panel-title">
-        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
-        <h2>Network Topology</h2>
-        <small class="end">{{
-          focusRoute()?.destination ?? (routeKey() ? 'Selection unavailable' : 'Default routes')
-        }}</small>
-      </div>
-      @if (gateways().length) {
-        <app-route-path
-          class="network-map"
-          [hostname]="host()?.hostname ?? 'Server'"
-          [branches]="gateways()"
-        />
-      } @else {
-        <p>
-          {{
-            !routing.sample()?.data
-              ? 'Waiting for routing data.'
-              : routeKey()
-                ? 'Selected path unavailable.'
-                : 'No default route in this selection.'
-          }}
-        </p>
-      }
-      <small>Configured paths · reachability not tested</small>
-    </section>
-  </div>
-  <div class="grid pair">
-    <section class="panel">
-      <div class="row panel-title">
-        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#network" /></svg>
-        <h2>Active Connections</h2>
-        <div class="row tabs">
-          @for (p of ['All', 'TCP', 'UDP']; track p) {
-            <button
-              [attr.aria-pressed]="protocol() === p"
-              (click)="protocol.set(p); listener.set(undefined)"
-            >
-              {{ p }}
-            </button>
-          }
-        </div>
-        <a class="end" routerLink="/firewall">Firewall →</a>
-      </div>
-      @if (listener(); as target) {
-        <button (click)="listener.set(undefined)">
-          Clear filter · {{ endpoint(target.localAddress, target.localPort) }} ×
-        </button>
-      }
-      @if (sockets.failed()) {
-        <p class="amber" role="alert">{{ sockets.failed() }} · Last reading only</p>
-      }
-      @if (sockets.sample(); as sample) {
-        <small
-          >{{ sample.collectedAt | date: 'mediumTime' }} · {{ sample.source }} {{ quality(sample) }}
-          {{ sample.reason }}</small
-        >
-        @if (sample.data; as list) {
-          <small>
-            {{ rows().length }} matching · {{ list.scope }}
-            @if (list.truncated) {
-              <span class="amber">· Truncated list</span>
+          @if (selected(); as link) {
+            <div class="row panel-title">
+              <h2>{{ link.name }}</h2>
+              <a
+                class="end"
+                routerLink="/routes"
+                [info]="{ via: link.name, device: link.name, minutes: minutes() }"
+                >Open routing →</a
+              >
+            </div>
+            @if (!hasIPv4()) {
+              <p>No IPv4 address assigned.</p>
             }
-          </small>
-          <div class="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Local address</th>
-                  <th>Remote address</th>
-                  <th>Protocol</th>
-                  <th>State</th>
-                  <th>Process</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (c of rows(); track c.rowKey) {
-                  <tr>
-                    <td>{{ endpoint(c.localAddress, c.localPort) }}</td>
-                    <td>{{ endpoint(c.remoteAddress, c.remotePort) }}</td>
-                    <td>{{ c.protocol }}</td>
-                    <td>
-                      <span
-                        [class.green]="
-                          socketLabel(c) === 'Established' || socketLabel(c) === 'Listening'
-                        "
-                        >●</span
-                      >
-                      {{ socketLabel(c) }}
-                    </td>
-                    <td title="Process unavailable">—</td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="5">
-                      {{
-                        listener()
-                          ? 'Socket no longer listed in this sample'
-                          : 'No matching sockets'
-                      }}
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <small>Includes listeners · UDP states use Linux hex codes.</small>
-        }
-      } @else if (!sockets.failed()) {
-        <p>Loading sockets…</p>
-      }
-    </section>
-    <section class="panel">
-      <div class="row panel-title chart-controls">
-        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#chart-column" /></svg>
-        <h2>Bandwidth Usage</h2>
-        <select #device aria-label="Interface" class="end" (change)="selectedId.set(device.value)">
-          @if (!selected()) {
-            <option disabled selected>Select interface</option>
+            @for (a of link.addresses; track $index) {
+              <button class="copy address" (click)="copy(a.address)">
+                {{ a.family }} · {{ a.address }}/{{ a.prefix }} · {{ a.scope }}
+                <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#copy" /></svg>
+              </button>
+            }
+            <div class="inset counters">
+              <b>RX {{ link.rxBytes }} B</b><b>TX {{ link.txBytes }} B</b>
+            </div>
           }
-          @for (i of interfaces(); track i.id) {
-            <option [value]="i.id" [selected]="selected()?.id === i.id">
-              {{ i.name }} · {{ i.state }}
-            </option>
-          }
-        </select>
-      </div>
-      @if (selected(); as link) {
-        @if (link.rxBytesPerSecond === null || link.txBytesPerSecond === null) {
-          <p>Rate unavailable · waiting for comparable readings</p>
-        }
-
-        @if (historyAvailable() && state.sample()?.collectedAt) {
-          <app-bandwidth
-            [(minutes)]="minutes"
-            [sample]="state.sample()!"
-            [seconds]="state.seconds()"
-          />
-        } @else {
-          <div class="row rates">
-            <b class="purple">↓ RX {{ rate(link.rxBytesPerSecond) }}</b
-            ><b class="green">↑ TX {{ rate(link.txBytesPerSecond) }}</b>
+        </section>
+      } @else {
+        <section class="panel">
+          <div class="row panel-title">
+            <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#network" /></svg>
+            <h2>Socket activity</h2>
+            <a routerLink="/network" [queryParams]="{ view: 'ports' }">Explore ports →</a>
+            <div class="row tabs">
+              @for (p of ['All', 'TCP', 'UDP']; track p) {
+                <button
+                  [attr.aria-pressed]="protocol() === p"
+                  (click)="protocol.set(p); listener.set(undefined)"
+                >
+                  {{ p }}
+                </button>
+              }
+            </div>
+            <a class="end" routerLink="/firewall">Firewall →</a>
           </div>
-          <p>No bandwidth history for this interface.</p>
-        }
-        <details>
-          <summary>Addresses & counters · {{ link.name }}</summary>
-          @for (a of link.addresses; track $index) {
-            <button class="copy" (click)="copy(a.address)">
-              {{ a.address }}/{{ a.prefix }} · {{ a.scope }}
-              <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#copy" /></svg>
+          @if (listener(); as target) {
+            <button (click)="listener.set(undefined)">
+              Clear filter · {{ endpoint(target.localAddress, target.localPort) }} ×
             </button>
-          } @empty {
-            <p>No addresses</p>
           }
-          <p>RX {{ link.rxBytes }} B · TX {{ link.txBytes }} B</p>
-        </details>
-      } @else if (data()) {
-        <p>
-          {{
-            interfaces().length
-              ? 'Interface no longer listed. Select another interface.'
-              : 'No interfaces reported.'
-          }}
-        </p>
+          @if (sockets.failed()) {
+            <p class="amber" role="alert">{{ sockets.failed() }} · Last reading only</p>
+          }
+          @if (sockets.sample(); as sample) {
+            <small
+              >{{ sample.collectedAt | date: 'mediumTime' }} · {{ sample.source }}
+              {{ quality(sample) }} {{ sample.reason }}</small
+            >
+            @if (sample.data; as list) {
+              <small>
+                {{ rows().length }} matching · {{ list.scope }}
+                @if (list.truncated) {
+                  <span class="amber">· Truncated list</span>
+                }
+              </small>
+              <div class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Local address</th>
+                      <th>Remote address</th>
+                      <th>Protocol</th>
+                      <th>State</th>
+                      <th>Process</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (c of rows(); track c.rowKey) {
+                      <tr>
+                        <td>{{ endpoint(c.localAddress, c.localPort) }}</td>
+                        <td>{{ remoteEndpoint(c) }}</td>
+                        <td>{{ c.protocol }}</td>
+                        <td>
+                          <span
+                            [class.green]="
+                              socketLabel(c) === 'Established' || socketLabel(c) === 'Listening'
+                            "
+                            >●</span
+                          >
+                          {{ socketLabel(c) }}
+                        </td>
+                        <td>Unknown</td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="5">
+                          {{
+                            listener()
+                              ? 'Socket no longer listed in this sample'
+                              : 'No matching sockets'
+                          }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <small>Includes listeners · UDP states use Linux hex codes.</small>
+            }
+          } @else if (!sockets.failed()) {
+            <p>Loading sockets…</p>
+          }
+        </section>
       }
-    </section>
-  </div>
+      <section class="panel">
+        <div class="row panel-title chart-controls">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#chart-column" /></svg>
+          <h2>Bandwidth Usage</h2>
+          <select
+            #device
+            aria-label="Interface"
+            class="end"
+            (change)="selectedId.set(device.value)"
+          >
+            @if (!selected()) {
+              <option disabled selected>Select interface</option>
+            }
+            @for (i of interfaces(); track i.id) {
+              <option [value]="i.id" [selected]="selected()?.id === i.id">
+                {{ i.name }} · {{ i.state }}
+              </option>
+            }
+          </select>
+        </div>
+        @if (selected(); as link) {
+          @if (link.rxBytesPerSecond === null || link.txBytesPerSecond === null) {
+            <p>Rate unavailable · waiting for comparable readings</p>
+          }
+
+          @if (historyAvailable() && state.sample()?.collectedAt) {
+            <app-bandwidth
+              [(minutes)]="minutes"
+              [sample]="state.sample()!"
+              [seconds]="state.seconds()"
+            />
+          } @else {
+            <div class="row rates">
+              <b class="purple">↓ RX {{ rate(link.rxBytesPerSecond) }}</b
+              ><b class="green">↑ TX {{ rate(link.txBytesPerSecond) }}</b>
+            </div>
+            <p>No bandwidth history for this interface.</p>
+          }
+          @if (view() === 'overview') {
+            <details>
+              <summary>Addresses & counters · {{ link.name }}</summary>
+              @for (a of link.addresses; track $index) {
+                <button class="copy" (click)="copy(a.address)">
+                  {{ a.address }}/{{ a.prefix }} · {{ a.scope }}
+                  <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#copy" /></svg>
+                </button>
+              } @empty {
+                <p>No addresses</p>
+              }
+              <p>RX {{ link.rxBytes }} B · TX {{ link.txBytes }} B</p>
+            </details>
+          }
+        } @else if (data()) {
+          <p>
+            {{
+              interfaces().length
+                ? 'Interface no longer listed. Select another interface.'
+                : 'No interfaces reported.'
+            }}
+          </p>
+        }
+      </section>
+    </div>
+  }
 </div>

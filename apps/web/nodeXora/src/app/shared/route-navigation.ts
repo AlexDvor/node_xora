@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, inject, afterRenderEffect, ElementRef } from '@angular/core';
-import { NavigationStart, Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 export interface RouteContext {
@@ -43,7 +43,14 @@ export function routeVisit(
   const visits = inject(RouteVisits);
   const nav = router.currentNavigation();
   const restored = nav?.trigger === 'popstate' ? visits.read() : undefined;
-  if (nav) inject(DestroyRef).onDestroy(() => visits.save(nav.id, snapshot()));
+  if (nav) {
+    // Switching Network views changes the history entry without recreating the page.
+    let entry = nav.id;
+    router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof NavigationEnd) entry = event.id;
+    });
+    inject(DestroyRef).onDestroy(() => visits.save(entry, snapshot()));
+  }
   const context = restored ?? (nav?.extras.info as RouteContext | undefined);
   let pending = !!context?.routeKey;
   afterRenderEffect(() => {

@@ -12,6 +12,11 @@ export const routes: Routes = [
       import('./features/dashboard/pages/dashboard/dashboard').then((module) => module.Dashboard),
   },
   {
+    path: 'processes',
+    loadComponent: () =>
+      import('./features/processes/pages/processes/processes').then((m) => m.Processes),
+  },
+  {
     path: 'network',
     loadComponent: () =>
       import('./features/network/pages/network/network').then((module) => module.Network),

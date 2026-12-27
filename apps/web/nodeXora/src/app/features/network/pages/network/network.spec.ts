@@ -1,4 +1,11 @@
-import { endpoint, socketLabel } from './network';
+import {
+  endpoint,
+  socketLabel,
+  localBinding,
+  remoteEndpoint,
+  binding,
+  socketIdentity,
+} from '../../../../shared/network-sockets';
 import { readingGuard } from '../../../../core/api/current';
 describe('Network readings', () => {
   it('keeps IPv6 ports unambiguous and avoids interpreting UDP as TCP', () => {
@@ -15,6 +22,14 @@ describe('Network readings', () => {
       remotePort: 0,
     };
     expect(socketLabel(socket)).toBe('Listening');
+    expect(localBinding(socket)).toBe(true);
+    expect(remoteEndpoint(socket)).toBe('—');
+    const udp = { ...socket, protocol: 'udp6', state: '07' };
+    expect(localBinding(udp)).toBe(true);
+    expect(localBinding({ ...udp, remotePort: 53 })).toBe(false);
+    expect(socketIdentity(socket)).not.toEqual(socketIdentity({ ...socket, inode: '2' }));
+    expect(binding('0:0:0:0:0:0:0:1')).toBe('Loopback');
+    expect(binding('::')).toBe('Wildcard');
     expect(socketLabel({ ...socket, protocol: 'udp6' })).toBe('0x0A');
   });
   it('accepts precision-safe counters, a missing IPv4 and null initial rates', () => {

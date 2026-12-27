@@ -126,8 +126,29 @@ select,
   }
 }
 @media (max-width: 540px) {
-  .summaries {
+  .summaries .panel {
+    padding: 0.75em;
     grid-template-columns: minmax(0, 1fr);
+    .icon {
+      display: none;
+    }
+    strong,
+    .copy {
+      font-size: 1.04em;
+    }
+    .copy {
+      min-height: 32px;
+    }
+  }
+  .summaries .panel:has(.meters) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .summaries.compact-summary .panel:nth-child(1),
+  .summaries.compact-summary .panel:nth-child(4) {
+    display: none;
+  }
+  .meters span {
+    display: none;
   }
 
   .end {
@@ -227,4 +248,28 @@ app-route-path {
   .scroll table td {
     padding-block: 0.3em;
   }
+}
+
+.adapters.scroll {
+  max-height: 21em;
+}
+.pair .adapters.scroll td:nth-child(-n + 2) {
+  min-width: 0;
+}
+.adapters button {
+  min-height: 36px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+.address {
+  display: flex;
+  max-width: 100%;
+  margin-block: 0.5em;
+  min-height: 36px;
+}
+.counters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1em;
+  margin-block: 1em;
 }
