@@ -55,6 +55,7 @@ export class Services {
     initialValue: this.params,
   });
   readonly localMock = environment.localRestartDemo;
+  readonly protectedControl = environment.protectedAccess;
   readonly restartDemo = computed(
     () => this.localMock && this.currentParams().get('demo') === 'restart',
   );

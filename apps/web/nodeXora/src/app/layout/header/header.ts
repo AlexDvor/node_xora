@@ -5,6 +5,7 @@ import {
   ElementRef,
   computed,
   inject,
+  linkedSignal,
   signal,
   viewChild,
   viewChildren,
@@ -16,6 +17,7 @@ import { pages } from '../navigation';
 import { SystemInfo } from './system-info';
 import { SystemInfoLauncher } from '../system-info-launcher';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Preferences } from '../../core/settings/preferences';
 
 @Component({
   selector: 'app-header',
@@ -31,6 +33,8 @@ export class Header {
       .subscribe(() => this.openInfo());
   }
   protected readonly server = inject(ServerState);
+  protected readonly preferences = inject(Preferences);
+  protected readonly collapsed = linkedSignal(() => this.preferences.options().collapseSidebar);
   protected readonly stream = inject(MonitorStream);
   private readonly router = inject(Router);
   private readonly changes = inject(ChangeDetectorRef);

@@ -1830,7 +1830,8 @@ test('F11 metric notifications share the live stream, confirm usage and recover'
   await page.getByRole('button', { name: 'Notifications', exact: true }).press('Enter');
   const cpu = page.getByRole('group', { name: 'CPU', exact: true });
   await cpu.getByRole('button', { name: 'Enable rule' }).click();
-  await expect(cpu.getByRole('alert')).toContainText('positive whole number');
+  await expect(cpu.getByRole('alert')).toContainText('threshold above 0');
+  await expect(cpu.getByLabel('Alert at (%)')).toBeFocused();
   expect(connected).toBe(0);
 
   for (const label of ['CPU', 'RAM', 'Root filesystem (/)']) {
@@ -1843,6 +1844,14 @@ test('F11 metric notifications share the live stream, confirm usage and recover'
   }
   await expect.poll(() => subscriptions).toBe(1);
   expect(audit.gets.filter((path) => path === '/api/v1/metrics/current')).toHaveLength(0);
+
+  await cpu.getByLabel('Recover at (%)').fill('80');
+  await cpu.getByRole('button', { name: 'Save rule' }).click();
+  await expect(cpu.getByLabel('Recover at (%)')).toBeFocused();
+  await expect(cpu.getByRole('alert')).toContainText('below the alert threshold');
+  await expect(cpu).toContainText('Recovery at or below 70%');
+  await cpu.getByLabel('Recover at (%)').fill('70');
+  await cpu.getByRole('button', { name: 'Save rule' }).click();
 
   const notices = page.locator('.notices .notice');
   readings(90, 0);
@@ -1861,6 +1870,12 @@ test('F11 metric notifications share the live stream, confirm usage and recover'
   await expect(notices).toHaveCount(0);
 
   readings(91, 13000);
+  await expect(notices).toHaveCount(3);
+  const delivery = page.getByRole('checkbox', { name: 'Show in panel' });
+  await delivery.uncheck();
+  await expect(notices).toHaveCount(0);
+  await expect(cpu).toContainText('High usage');
+  await delivery.check();
   await expect(notices).toHaveCount(3);
   await expect(notices.filter({ hasText: 'Root filesystem (/) high usage' })).toContainText(
     'Demo data',
@@ -1964,6 +1979,81 @@ test('Settings previews changes without subscriptions, persists interval and res
   await expect(preview).toContainText('Comfortable');
   await expect(preview).toContainText('Violet');
   await expect(page.getByRole('checkbox', { name: /Connection lost/ })).toBeChecked();
+  expect(audit.sockets).toHaveLength(0);
+});
+
+test('Settings restores valid fields, applies display formats and clears saved rules on reset', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('nx11-seeded')) return;
+    sessionStorage.setItem('nx11-seeded', 'true');
+    localStorage.setItem('nodexora.display', JSON.stringify({ accent: 'Mint', scale: 999 }));
+    localStorage.setItem('nodexora.refreshSeconds', '0');
+    localStorage.setItem(
+      'nodexora.notificationRules',
+      JSON.stringify({ cpu: { threshold: 80, recovery: 70, seconds: 5 } }),
+    );
+  });
+  await page.goto('/settings');
+  await expect(page.getByText('Some saved settings were invalid.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mint', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: '100%', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: '110%', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Reduce motion' }).check();
+  await page.getByLabel('Start page').selectOption({ label: 'Storage' });
+  await expect(page.locator('app-root')).toHaveCSS('zoom', '1.1');
+  await expect(page.locator('app-root')).toHaveClass(/reduce-motion/);
+  for (const width of [1672, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  await page.getByRole('button', { name: 'Monitoring', exact: true }).click();
+  await page.getByRole('button', { name: '1 min', exact: true }).click();
+  await page.getByRole('button', { name: '12 h', exact: true }).click();
+  await page.getByLabel('Time zone').selectOption('utc');
+  await page.getByRole('button', { name: 'KB / MB', exact: true }).click();
+  await expect(page.locator('.preview')).toContainText(/(?:AM|PM) · UTC/);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/storage$/);
+  await expect(page.locator('app-storage')).toContainText('1 KB');
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Restore defaults…', exact: true }).click();
+  await expect(
+    page.getByText('This clears your metric notification rules.', { exact: false }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Restore defaults', exact: true }).click();
+  await expect(page.getByText('Browser defaults restored.', { exact: true })).toBeVisible();
+  await expect(page.locator('app-root')).toHaveCSS('zoom', '1');
+  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+  await expect(
+    page.getByRole('group', { name: 'CPU', exact: true }).getByLabel('Alert at (%)'),
+  ).toBeEmpty();
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test('Settings Access reports the local demo scope without offering sign-in', async ({
+  page,
+  audit,
+}) => {
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Access', exact: true }).press('Enter');
+  const access = page.locator('#settings-panel');
+  await expect(access.getByRole('heading', { name: 'Current access' })).toBeVisible();
+  await expect(access).toContainText('Local demo');
+  await expect(access).toContainText('mock-host');
+  await expect(access).toContainText('Not configured');
+  await expect(access).toContainText('Test service only');
+  await expect(access.getByRole('textbox')).toHaveCount(0);
   expect(audit.sockets).toHaveLength(0);
 });
 

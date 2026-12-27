@@ -1,9 +1,12 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { Preferences } from './core/settings/preferences';
+import { environment } from '../environments/environment';
 
 export const routes: Routes = [
   {
     path: '',
-    redirectTo: 'dashboard',
+    redirectTo: () => inject(Preferences).options().startPage,
     pathMatch: 'full',
   },
   {
@@ -43,6 +46,11 @@ export const routes: Routes = [
     path: 'storage',
     loadComponent: () =>
       import('./features/storage/pages/storage/storage').then((m) => m.StoragePage),
+  },
+  {
+    path: 'audit',
+    canMatch: [() => environment.protectedAccess],
+    loadComponent: () => import('./features/audit/audit').then((m) => m.Audit),
   },
   {
     path: 'settings',

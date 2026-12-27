@@ -9,7 +9,13 @@
   </a>
   <label class="collapse">
     <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#chevrons-left" /></svg>
-    <input type="checkbox" aria-label="Collapse navigation" aria-controls="primary" />
+    <input
+      type="checkbox"
+      aria-label="Collapse navigation"
+      aria-controls="primary"
+      [checked]="collapsed()"
+      (change)="collapsed.set(!collapsed())"
+    />
   </label>
   <div class="row toolbar">
     <button
@@ -44,7 +50,10 @@
       <span>Search pages</span><kbd>Ctrl / ⌘ K</kbd>
     </button>
     <small class="http" [class.red]="server.health() === 'error'"
-      >HTTP {{ server.health() }} <time>{{ server.checkedAt() | date: 'HH:mm:ss' }}</time></small
+      >HTTP {{ server.health() }}
+      <time>{{
+        server.checkedAt() | date: preferences.timeFormat() : preferences.timeZone()
+      }}</time></small
     >
     <a class="settings" routerLink="/settings" aria-label="Settings"
       ><svg class="icon" aria-hidden="true"><use href="ui/icons.svg#settings" /></svg

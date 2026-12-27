@@ -1,38 +1,42 @@
-<app-shell>
-  <router-outlet />
-</app-shell>
-<div class="notices" aria-live="polite">
-  @if (notice()) {
-    <div class="notice row inset" role="status">
-      {{ notice() }}<button (click)="notice.set('')" aria-label="Dismiss notification">×</button>
-    </div>
-  }
-  @for (message of notifications.notices(); track message.metric) {
-    <div class="notice row inset">
-      <span>
-        <strong [class.amber]="message.active" [class.green]="!message.active">
-          {{ metricLabels[message.metric] }} {{ message.active ? 'high usage' : 'recovered' }}
-        </strong>
-        · {{ message.value | number: '1.0-2' }}%
-        @if (message.source === 'mock') {
-          · Demo data
+@if (access.allowed()) {
+  <app-shell>
+    <router-outlet />
+  </app-shell>
+  <div class="notices" aria-live="polite">
+    @if (notice()) {
+      <div class="notice row inset" role="status">
+        {{ notice() }}<button (click)="notice.set('')" aria-label="Dismiss notification">×</button>
+      </div>
+    }
+    @for (message of notifications.notices(); track message.metric) {
+      <div class="notice row inset">
+        <span>
+          <strong [class.amber]="message.active" [class.green]="!message.active">
+            {{ metricLabels[message.metric] }} {{ message.active ? 'high usage' : 'recovered' }}
+          </strong>
+          · {{ message.value | number: '1.0-2' }}%
+          @if (message.source === 'mock') {
+            · Demo data
+          }
+        </span>
+        @if (message.active && message.metric === 'disks') {
+          <a routerLink="/storage">Review storage</a>
+        } @else if (message.active) {
+          <a
+            routerLink="/processes"
+            [queryParams]="{ sort: message.metric === 'cpu' ? 'cpuPercent' : 'rssBytes' }"
+            >Review processes</a
+          >
         }
-      </span>
-      @if (message.active && message.metric === 'disks') {
-        <a routerLink="/storage">Review storage</a>
-      } @else if (message.active) {
-        <a
-          routerLink="/processes"
-          [queryParams]="{ sort: message.metric === 'cpu' ? 'cpuPercent' : 'rssBytes' }"
-          >Review processes</a
+        <button
+          (click)="notifications.dismiss(message.metric)"
+          [attr.aria-label]="'Dismiss ' + metricLabels[message.metric] + ' notification'"
         >
-      }
-      <button
-        (click)="notifications.dismiss(message.metric)"
-        [attr.aria-label]="'Dismiss ' + metricLabels[message.metric] + ' notification'"
-      >
-        ×
-      </button>
-    </div>
-  }
-</div>
+          ×
+        </button>
+      </div>
+    }
+  </div>
+} @else {
+  <app-sign-in />
+}

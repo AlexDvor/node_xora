@@ -38,7 +38,7 @@ export const serviceDemoRoutes: FastifyPluginAsync = async (app) => {
     '/preview',
     { schema: serviceDemoSchemas.preview },
     async ({ body }) => {
-      preview = operations.preview(actor, { ...testUnit, action: body.action });
+      preview = await operations.preview(actor, { ...testUnit, action: body.action });
       return { data: preview };
     },
   );

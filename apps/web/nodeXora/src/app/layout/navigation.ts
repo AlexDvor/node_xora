@@ -1,3 +1,5 @@
+import { environment } from '../../environments/environment';
+
 export const navigation = [
   {
     label: 'Monitoring',
@@ -20,6 +22,9 @@ export const navigation = [
     label: 'System',
     pages: [
       { path: '/logs', name: 'Logs', icon: 'file-text' },
+      ...(environment.protectedAccess
+        ? [{ path: '/audit', name: 'Audit Log', icon: 'shield' }]
+        : []),
       { path: '/settings', name: 'Settings', icon: 'settings' },
     ],
   },

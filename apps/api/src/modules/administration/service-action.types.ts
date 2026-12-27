@@ -20,11 +20,12 @@ export interface TestServiceState {
   readonly active: boolean;
   readonly invocation: string | null;
   readonly revision: number;
+  readonly bootId?: string;
 }
 
 export interface ServiceActionExecutor {
-  read(): TestServiceState;
-  execute(action: ServiceAction, signal: AbortSignal): Promise<void>;
+  read(): TestServiceState | Promise<TestServiceState>;
+  execute(action: ServiceAction, signal: AbortSignal, before: TestServiceState): Promise<void>;
 }
 
 export interface ServiceActionPreview {

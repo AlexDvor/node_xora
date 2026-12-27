@@ -25,6 +25,10 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
   const provider = env.SYSTEM_PROVIDER ?? 'linux';
 
   if (provider !== 'linux' && provider !== 'mock') throw new Error('Invalid SYSTEM_PROVIDER');
+  const protectedAccess = env.NX_ACCESS_PROFILE;
+  if (protectedAccess !== undefined && protectedAccess !== 'protected')
+    throw new Error('Invalid NX_ACCESS_PROFILE');
+  const access = protectedAccess ? readAccessConfig(env, port) : undefined;
 
   // Nginx exposes LAN access; the API itself stays on loopback.
   return {
@@ -32,5 +36,28 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     provider,
     host: '127.0.0.1',
     corsOrigins: parseCorsOrigins(env.CORS_ORIGINS),
+    ...(access ? { access } : {}),
   } as const;
+}
+
+function readAccessConfig(env: NodeJS.ProcessEnv, port: number) {
+  const {
+    NX_ACCESS_ORIGIN: origin,
+    NX_ACCESS_ACCOUNT: accountFile,
+    NX_TLS_CERT: certFile,
+    NX_TLS_KEY: keyFile,
+  } = env;
+  if (
+    port === 3000 ||
+    !origin ||
+    !origin.startsWith('https://') ||
+    URL.parse(origin)?.origin !== origin ||
+    !accountFile ||
+    !certFile ||
+    !keyFile
+  )
+    throw new Error(
+      'Protected profile requires its own port, canonical HTTPS origin, account, certificate and key',
+    );
+  return { origin, accountFile, certFile, keyFile };
 }

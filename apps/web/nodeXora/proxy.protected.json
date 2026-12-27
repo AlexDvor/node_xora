@@ -1,0 +1,4 @@
+{
+  "/api": { "target": "https://localhost:43443", "ws": true },
+  "/api/**": { "target": "https://localhost:43443", "ws": true }
+}

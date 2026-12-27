@@ -58,6 +58,14 @@
               ],
               "outputHashing": "all"
             },
+            "protected": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.protected.ts"
+                }
+              ]
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,
@@ -86,6 +94,16 @@
             },
             "production": {
               "buildTarget": "nodeXora:build:production"
+            },
+            "protected": {
+              "buildTarget": "nodeXora:build:protected",
+              "proxyConfig": "proxy.protected.json",
+              "host": "localhost",
+              "port": 4201,
+              "ssl": true,
+              "liveReload": false,
+              "hmr": false,
+              "prebundle": false
             },
             "development": {
               "buildTarget": "nodeXora:build:development"

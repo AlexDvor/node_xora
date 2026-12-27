@@ -1,13 +1,16 @@
 import type { Sample } from '../core/api/resources';
 const decimal = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
-export function bytes(value: number | null | undefined) {
+export function bytes(value: number | null | undefined, metric = false) {
   if (value == null) return '—';
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
-  const i = Math.min(units.length - 1, Math.floor(Math.log2(Math.max(1, value)) / 10));
-  return decimal.format(value / 1024 ** i) + ' ' + units[i];
+  const units = metric
+    ? ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
+    : ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+  const base = metric ? 1000 : 1024;
+  const i = Math.min(units.length - 1, Math.floor(Math.log2(Math.max(1, value)) / Math.log2(base)));
+  return decimal.format(value / base ** i) + ' ' + units[i];
 }
-export function rate(value: number | null | undefined) {
-  return value == null ? '—' : bytes(value) + '/s';
+export function rate(value: number | null | undefined, metric = false) {
+  return value == null ? '—' : bytes(value, metric) + '/s';
 }
 export function percent(value: number | null | undefined) {
   return value == null ? '—' : decimal.format(value) + '%';

@@ -2,7 +2,7 @@ import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import type { FastifyInstance } from 'fastify';
 
-export async function registerDocumentation(app: FastifyInstance) {
+export async function registerDocumentation(app: FastifyInstance, protectedAccess = false) {
   // Register before application routes so OpenAPI discovers their runtime schemas.
   await app.register(swagger, {
     openapi: {
@@ -13,11 +13,29 @@ export async function registerDocumentation(app: FastifyInstance) {
         description: 'Read-only Debian monitoring for local development.',
       },
       servers: [{ url: '/', description: 'Current server' }],
+      ...(protectedAccess
+        ? {
+            components: {
+              securitySchemes: {
+                operatorSession: { type: 'apiKey', in: 'cookie', name: '__Host-nodexora' },
+              },
+            },
+            security: [{ operatorSession: [] }],
+          }
+        : {}),
       tags: [
         { name: 'Health', description: 'API availability' },
         { name: 'System', description: 'System resource monitoring' },
       ],
     },
+    ...(protectedAccess
+      ? {
+          transform: ({ schema, url }) => ({
+            schema: url === '/api/v1/health' ? { ...schema, security: [] } : schema,
+            url,
+          }),
+        }
+      : {}),
   });
   await app.register(swaggerUi, {
     routePrefix: '/api',

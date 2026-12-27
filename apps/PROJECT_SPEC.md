@@ -922,12 +922,36 @@ Linux permissions must be respected.
 
 ---
 
-# 15. Future Administration Security — Deferred
+# 15. Access Control and Administration Security
 
-This section describes future requirements for administration or wider access.
-It does not introduce authentication, credentials or guards into the current
-local read-only monitoring API. API input validation and OS permission boundaries
-remain part of data correctness.
+NX12 adds an opt-in protected monitoring profile alongside the existing HTTP LAN
+profile. The protected Fastify instance listens on Debian loopback with TLS.
+Local Angular connects through an SSH tunnel and an HTTPS same-origin proxy for
+REST and WSS. The protected profile keeps its history separate from the LAN
+archive. See the [protected deployment instructions](api/deployment/README.md#окремий-захищений-профіль-nx12).
+
+The operator account is provisioned or reset on Debian with the account CLI.
+Passwords are stored as salted scrypt digests. Session tokens are opaque,
+stored server-side in memory and sent in a host-only Secure, HttpOnly,
+SameSite=Strict cookie. The idle timeout is 30 minutes and the absolute limit
+is 8 hours. Passive session checks and streaming frames do not renew idle time.
+Sign-out revokes one session. Password changes, CLI revocation and restart
+invalidate all sessions. The browser removes the protected workspace, cached
+host readings and notices when access ends.
+
+Health is available without a session. Sign-in requires the configured HTTPS
+origin and valid credentials. Protected monitoring, the existing service journal,
+Swagger and WebSocket subscriptions require an operator session. Login, logout
+and WS upgrade check the exact origin. See the [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+and [WebSocket guidance](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html).
+
+NX13 adds Start, Stop and Restart for the single approved user unit
+`nodexora-f13-test.service`. The protected operator session and exact HTTPS
+origin are required for writes. The API binds a preview to the session, checks
+the current unit state, commits intent to SQLite, then invokes systemctl as the
+unprivileged API user. The audit persists for 30 days. Reconciliation reads
+systemd state by operation ID. Read access to a service does not grant control.
+See the [systemctl reference](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html).
 
 ## Mandatory Rules
 

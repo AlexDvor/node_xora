@@ -5,6 +5,7 @@ import { endpoints, Readings, readingGuard } from '../api/current';
 import { count, isRecord } from '../api/decoders';
 import { isLogPage, LogPage } from '../api/logs-api';
 import { Preferences } from '../settings/preferences';
+import { AccessSession } from '../access/access-session';
 
 type Streams = Readings & { logs: { page: LogPage; sequence: number } };
 type StreamTopic = keyof Streams;
@@ -26,6 +27,7 @@ interface Channel {
 @Injectable({ providedIn: 'root' })
 export class MonitorStream implements OnDestroy {
   private readonly preferences = inject(Preferences);
+  private readonly access = inject(AccessSession);
   private readonly channels = new Map<StreamTopic, Channel>();
   private readonly recovery = new Subject<LogRecovery>();
   readonly logRecovery = this.recovery.asObservable();
@@ -62,9 +64,20 @@ export class MonitorStream implements OnDestroy {
     );
   }
   private canConnect() {
-    return this.channels.size > 0 && (!!this.preferences.seconds() || this.channels.has('logs'));
+    return (
+      this.access.allowed() &&
+      this.channels.size > 0 &&
+      (!!this.preferences.seconds() || this.channels.has('logs'))
+    );
   }
   constructor() {
+    if (this.access.enabled) {
+      effect(() => {
+        if (this.access.allowed()) return;
+        this.stop();
+        this.lastUpdate.set(null);
+      });
+    }
     let previous = this.preferences.seconds();
     effect(() => {
       const interval = this.preferences.seconds();
@@ -222,9 +235,14 @@ export class MonitorStream implements OnDestroy {
     socket.onerror = () => {
       if (socket === this.socket && this.canConnect()) this.status.set('offline');
     };
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       if (socket !== this.socket) return;
       this.socket = undefined;
+      if (this.access.enabled && event.code === 4001) {
+        this.access.expire();
+        this.stop();
+        return;
+      }
       const journal = this.channels.get('logs');
       if (journal?.request)
         journal.events.next({ error: 'Connection lost. Waiting to reconnect.' });

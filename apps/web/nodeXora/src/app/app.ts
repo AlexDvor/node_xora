@@ -6,15 +6,23 @@ import { MonitorStream } from './core/realtime/monitor-stream';
 import { DecimalPipe } from '@angular/common';
 import { ServerNotifications } from './core/notifications/server-notifications';
 import { metricLabels } from './core/settings/notification-rules';
+import { AccessSession } from './core/access/access-session';
+import { SignIn } from './features/settings/components/sign-in/sign-in';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, AppShell, RouterOutlet, DecimalPipe],
+  imports: [RouterLink, AppShell, RouterOutlet, DecimalPipe, SignIn],
   templateUrl: './app.html',
   styleUrl: './app.scss',
-  host: { '[attr.data-accent]': 'options().accent', '[class.compact]': 'options().compact' },
+  host: {
+    '[attr.data-accent]': 'options().accent',
+    '[class.compact]': 'options().compact',
+    '[class.reduce-motion]': 'options().reduceMotion',
+    '[style.zoom.%]': 'options().scale',
+  },
 })
 export class App {
+  readonly access = inject(AccessSession);
   readonly options = inject(Preferences).options;
   readonly notice = signal('');
   readonly notifications = inject(ServerNotifications);

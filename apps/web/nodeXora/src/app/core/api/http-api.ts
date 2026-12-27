@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { map } from 'rxjs';
+import { map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { decodeEnvelope } from './decoders';
+import { AccessSession } from '../access/access-session';
 
 export function readFailure(error: unknown): string {
   if (!(error instanceof HttpErrorResponse))
@@ -26,15 +27,27 @@ export function readFailure(error: unknown): string {
 @Injectable({ providedIn: 'root' })
 export class HttpApi {
   private readonly http = inject(HttpClient);
+  private readonly access = inject(AccessSession);
+  private readonly sessionFailure = tap({
+    error: (error: unknown) => {
+      if (error instanceof HttpErrorResponse && error.status === 401) this.access.expire();
+    },
+  });
   get<T>(path: string, guard: (value: unknown) => value is T, params?: HttpParams) {
     return this.http
       .get<unknown>(environment.apiBaseUrl + path, { params, timeout: environment.httpTimeoutMs })
-      .pipe(map((response) => decodeEnvelope(response, guard)));
+      .pipe(
+        this.sessionFailure,
+        map((response) => decodeEnvelope(response, guard)),
+      );
   }
 
   post<T>(path: string, guard: (value: unknown) => value is T, body: object = {}) {
     return this.http
       .post<unknown>(environment.apiBaseUrl + path, body, { timeout: environment.httpTimeoutMs })
-      .pipe(map((response) => decodeEnvelope(response, guard)));
+      .pipe(
+        this.sessionFailure,
+        map((response) => decodeEnvelope(response, guard)),
+      );
   }
 }

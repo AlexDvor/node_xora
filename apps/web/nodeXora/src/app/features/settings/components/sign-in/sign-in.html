@@ -1,0 +1,40 @@
+<main class="panel">
+  <h1>NodeXora</h1>
+  @if (access.status() === 'checking') {
+    <p role="status">Checking your session…</p>
+  } @else if (access.status() === 'unavailable') {
+    <h2>Connection unavailable</h2>
+    @if (access.secure) {
+      <p>Check your connection to the protected profile.</p>
+      <button (click)="access.check()">Check again</button>
+    } @else {
+      <p>Open the protected workspace over HTTPS to sign in.</p>
+    }
+  } @else {
+    @if (access.status() === 'expired') {
+      <p class="amber" role="status">Session ended. Sign in again to continue.</p>
+    }
+    <h2>Sign in</h2>
+    <form (submit)="submit($event, account.value)">
+      <label
+        >Account <input #account name="account" autocomplete="username" required maxlength="32"
+      /></label>
+      <label
+        >Password
+        <input
+          #password
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          maxlength="128"
+          required
+      /></label>
+      @if (access.error()) {
+        <p class="amber" role="alert">{{ access.error() }}</p>
+      }
+      <button class="primary" type="submit" [disabled]="access.busy()">
+        {{ access.busy() ? 'Signing in…' : 'Sign in' }}
+      </button>
+    </form>
+  }
+</main>

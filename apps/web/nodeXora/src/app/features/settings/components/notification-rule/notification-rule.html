@@ -5,7 +5,8 @@
       <strong [class.amber]="state().active">{{ status() }}</strong>
       @if (saved() && state().reading; as reading) {
         · {{ reading.source === 'mock' ? 'Demo data' : 'Linux' }} · Last reading
-        {{ reading.value | number: '1.0-2' }}% · {{ reading.at | date: 'medium' }}
+        {{ reading.value | number: '1.0-2' }}% ·
+        {{ reading.at | date: preferences.dateTimeFormat() : preferences.timeZone() }}
       }
     </p>
     @if (saved(); as rule) {
@@ -15,37 +16,24 @@
       </p>
     }
     <div class="rule-fields">
-      <label>
-        Alert at (%)
-        <input
-          [formField]="fields.threshold"
-          inputmode="decimal"
-          [attr.aria-describedby]="invalid() ? metric() + '-rule-error' : null"
-        />
-      </label>
-      <label>
-        Recover at (%)
-        <input
-          [formField]="fields.recovery"
-          inputmode="decimal"
-          [attr.aria-describedby]="invalid() ? metric() + '-rule-error' : null"
-        />
-      </label>
-      <label>
-        Hold for (seconds)
-        <input
-          [formField]="fields.seconds"
-          inputmode="numeric"
-          [attr.aria-describedby]="invalid() ? metric() + '-rule-error' : null"
-        />
-      </label>
+      @for (input of inputs; track input.field) {
+        <label>
+          {{ input.label }}
+          <input
+            [formField]="fields[input.field]"
+            [attr.inputmode]="input.mode"
+            [attr.data-rule-field]="input.field"
+            [attr.aria-invalid]="invalid() === input.field ? true : null"
+            [attr.aria-describedby]="invalid() === input.field ? metric() + '-rule-error' : null"
+          />
+          @if (invalid() === input.field) {
+            <small class="amber" role="alert" [id]="metric() + '-rule-error'">{{
+              input.error
+            }}</small>
+          }
+        </label>
+      }
     </div>
-    @if (invalid()) {
-      <p class="amber" role="alert" [id]="metric() + '-rule-error'">
-        Enter an alert threshold above 0 and up to 100%, a lower recovery threshold of at least 0%,
-        and a positive whole number of seconds.
-      </p>
-    }
     <div class="row rule-actions">
       <button type="submit">{{ saved() ? 'Save rule' : 'Enable rule' }}</button>
       @if (saved()) {

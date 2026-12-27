@@ -1,0 +1,131 @@
+<div class="page">
+  <header class="row heading">
+    <div>
+      <h1>Audit Log</h1>
+      <p>Review test service commands and their outcomes.</p>
+    </div>
+    <button class="end" type="button" (click)="refresh()">Refresh</button>
+  </header>
+  <div class="workspace">
+    <section class="panel">
+      <h2>Activity history</h2>
+      <form
+        class="row filters"
+        (submit)="$event.preventDefault(); filter(query.value, result.value)"
+      >
+        <label>Find audit ID, action or unit <input #query type="search" maxlength="80" /></label>
+        <div class="filter-field">
+          <label for="audit-result">Result</label>
+          <select #result id="audit-result">
+            <option value="">All results</option>
+            @for (outcome of outcomes; track outcome) {
+              <option [value]="outcome">{{ labels[outcome] }}</option>
+            }
+          </select>
+        </div>
+        <button type="submit">Apply filters</button>
+      </form>
+      @if (list()?.loading) {
+        <p role="status">Loading audit records…</p>
+      } @else if (list()?.error; as error) {
+        <p role="alert" class="amber">{{ error }}</p>
+      } @else if (list()?.data; as data) {
+        @if (data.items.length) {
+          <div class="columns" aria-hidden="true">
+            <span>Time</span><span>Audit ID</span><span>Operator</span><span>Action</span>
+            <span>Target</span><span>Result</span>
+          </div>
+          <ul class="events">
+            @for (entry of data.items; track entry.id) {
+              <li>
+                <a
+                  class="inset event"
+                  routerLink="."
+                  [queryParams]="{ id: entry.id }"
+                  [attr.aria-current]="selected() === entry.id ? 'true' : null"
+                >
+                  <time [attr.datetime]="entry.at">{{
+                    entry.at | date: preferences.dateTimeFormat() : preferences.timeZone()
+                  }}</time>
+                  <small class="identifier">{{ entry.id }}</small>
+                  <small class="actor">{{ entry.actor }}</small>
+                  <strong class="action">{{
+                    entry.action ? (entry.action | titlecase) : 'Service action'
+                  }}</strong>
+                  <small class="target">{{ entry.target?.unit ?? 'Target unavailable' }}</small>
+                  <span
+                    class="result"
+                    [class.amber]="entry.status === 'denied' || entry.status === 'unknown'"
+                    [class.green]="entry.status === 'verified'"
+                    >{{ labels[entry.status] }}</span
+                  >
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p role="status">No audit records match the current filters.</p>
+        }
+        <div class="row pagination">
+          <button type="button" [disabled]="pages().length === 1" (click)="previous()">
+            Previous
+          </button>
+          <button
+            type="button"
+            [disabled]="data.next === null"
+            (click)="data.next !== null && next(data.next)"
+          >
+            Next
+          </button>
+        </div>
+      }
+    </section>
+    @if (detail(); as selectedRecord) {
+      <section class="panel detail" aria-labelledby="audit-details">
+        <h2 id="audit-details">Operation timeline</h2>
+        @if (selectedRecord.loading) {
+          <p role="status">Loading audit record…</p>
+        } @else if (selectedRecord.error) {
+          <p class="amber" role="alert">{{ selectedRecord.error }}</p>
+        } @else if (selectedRecord.data; as record) {
+          <dl>
+            <dt>Audit ID</dt>
+            <dd class="identifier">{{ record.summary.id }}</dd>
+            <dt>Operator</dt>
+            <dd>{{ record.summary.actor }}</dd>
+            @if (record.summary.target; as target) {
+              <dt>Target</dt>
+              <dd>{{ target.scope }} / {{ target.unit }}</dd>
+            }
+            <dt>Result</dt>
+            <dd>{{ labels[record.summary.status] }}</dd>
+          </dl>
+          <ol class="timeline">
+            @for (event of record.timeline; track event.kind) {
+              <li>
+                <strong>{{ event.kind | titlecase }}</strong>
+                <time [attr.datetime]="event.at">{{
+                  event.at | date: preferences.dateTimeFormat() : preferences.timeZone()
+                }}</time>
+                @if (event.reason) {
+                  <small>{{ event.reason }}</small>
+                }
+              </li>
+            }
+          </ol>
+          @if (record.summary.target) {
+            <a
+              class="purple"
+              routerLink="/services"
+              [queryParams]="{
+                unit: record.summary.target.unit,
+                scope: record.summary.target.scope,
+              }"
+              >Open test service</a
+            >
+          }
+        }
+      </section>
+    }
+  </div>
+</div>

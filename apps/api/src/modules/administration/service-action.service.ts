@@ -17,9 +17,9 @@ type Audit = Pick<SqliteServiceAudit, 'read' | 'claim' | 'append'>;
 type Outcome = Exclude<ServiceActionResult, { status: 'pending' }>;
 
 const impact = {
-  start: 'The simulated test service will start.',
-  stop: 'The simulated test service will stop.',
-  restart: 'The simulated test service may be briefly unavailable.',
+  start: 'The test service will start.',
+  stop: 'The test service will stop.',
+  restart: 'The test service may be briefly unavailable.',
 } as const;
 
 function isTestAction(request: ServiceActionRequest): request is TestActionTarget {
@@ -31,11 +31,12 @@ function isTestAction(request: ServiceActionRequest): request is TestActionTarge
   );
 }
 
-function sameState(left: TestServiceState, right: TestServiceState): boolean {
+export function sameState(left: TestServiceState, right: TestServiceState): boolean {
   return (
     left.active === right.active &&
     left.invocation === right.invocation &&
-    left.revision === right.revision
+    left.revision === right.revision &&
+    left.bootId === right.bootId
   );
 }
 
@@ -66,9 +67,9 @@ export class LocalServiceActions {
     private readonly timeoutMs: number,
   ) {}
 
-  preview(actor: string, request: ServiceActionRequest): ServiceActionPreview {
+  async preview(actor: string, request: ServiceActionRequest): Promise<ServiceActionPreview> {
     const target = this.validate(actor, request);
-    const before = Object.freeze({ ...this.executor.read() });
+    const before = Object.freeze({ ...(await this.readState()) });
     const requiresActive = target.action !== 'start';
     if (before.active !== requiresActive) {
       this.reject(actor, 'INVALID_SERVICE_STATE', 409, target);
@@ -90,7 +91,11 @@ export class LocalServiceActions {
     return preview;
   }
 
-  async confirm(actor: string, preview: ServiceActionPreview): Promise<ServiceActionResult> {
+  async confirm(
+    actor: string,
+    preview: ServiceActionPreview,
+    stillAuthorized: () => boolean = () => true,
+  ): Promise<ServiceActionResult> {
     const target = this.validate(actor, preview.target);
     if (actor !== preview.actor) this.reject(actor, 'ACCESS_DENIED', 403, target);
 
@@ -103,7 +108,8 @@ export class LocalServiceActions {
     }
     if (!this.issued.has(preview)) this.reject(actor, 'PREVIEW_REQUIRED', 409, target);
 
-    const current = this.executor.read();
+    const current = await this.readState();
+    if (!stillAuthorized()) this.reject(actor, 'ACCESS_DENIED', 403, target);
     if (!sameState(current, preview.before)) {
       this.issued.delete(preview);
       this.reject(actor, 'STALE_PREVIEW', 409, target);
@@ -135,18 +141,26 @@ export class LocalServiceActions {
     }
   }
 
-  reconcile(actor: string, id: string): ServiceActionResult {
+  async reconcile(actor: string, id: string): Promise<ServiceActionResult> {
     const { events, intent } = this.attempt(actor, id);
     const result = this.result(events, id);
     if (result.status !== 'unknown') return result;
 
-    const observed = this.observe(intent.preview);
+    const observed = await this.observe(intent.preview);
     return observed.status === 'verified' ? this.record(observed, 'reconciliation') : result;
   }
 
   status(actor: string, id: string) {
     const { events, intent } = this.attempt(actor, id);
     return { action: intent.preview.target.action, result: this.result(events, id) };
+  }
+
+  async readState() {
+    try {
+      return await this.executor.read();
+    } catch {
+      throw new AppError('SERVICE_UNAVAILABLE', 'Test service state unavailable', 503);
+    }
   }
 
   private attempt(actor: string, id: string) {
@@ -206,7 +220,7 @@ export class LocalServiceActions {
 
     try {
       await Promise.race([
-        this.executor.execute(preview.target.action, controller.signal),
+        this.executor.execute(preview.target.action, controller.signal, preview.before),
         timeout,
       ]);
       return this.observe(preview);
@@ -221,9 +235,9 @@ export class LocalServiceActions {
     }
   }
 
-  private observe(preview: ServiceActionPreview): Outcome {
+  private async observe(preview: ServiceActionPreview): Promise<Outcome> {
     try {
-      const observed = this.executor.read();
+      const observed = await this.executor.read();
       const { action } = preview.target;
       const expectedState =
         action === 'stop'
@@ -231,7 +245,16 @@ export class LocalServiceActions {
           : observed.active &&
             observed.invocation !== null &&
             observed.invocation !== preview.before.invocation;
-      if (observed.revision > preview.before.revision && expectedState)
+      // systemd may unload a stopped unit and return revision zero when queried again.
+      // A fresh inactive read on the same boot still proves the previous invocation is gone.
+      const observedTransition =
+        observed.revision > preview.before.revision ||
+        (action === 'stop' &&
+          !!observed.bootId &&
+          observed.revision === 0 &&
+          preview.before.active &&
+          preview.before.invocation !== null);
+      if (observed.bootId === preview.before.bootId && observedTransition && expectedState)
         return { id: preview.id, status: 'verified', invocation: observed.invocation };
       return {
         id: preview.id,

@@ -7,6 +7,7 @@ import {
   type NotificationRules,
 } from '../settings/notification-rules';
 import { Preferences } from '../settings/preferences';
+import { AccessSession } from '../access/access-session';
 import { evaluateAlert, initialAlertState, interrupt, type AlertState } from './alert-evaluation';
 
 interface MetricNotice {
@@ -39,8 +40,11 @@ function percentage(sections: Sections, metric: AlertMetric) {
 export class ServerNotifications {
   private readonly preferences = inject(Preferences);
   private readonly stream = inject(MonitorStream);
-  private readonly enabled = computed(() =>
-    alertMetrics.some((metric) => this.preferences.notificationRules()[metric]),
+  private readonly access = inject(AccessSession);
+  private readonly enabled = computed(
+    () =>
+      this.access.allowed() &&
+      alertMetrics.some((metric) => this.preferences.notificationRules()[metric]),
   );
   private readonly topicFailed = signal(false);
   private readonly states = signal<Record<AlertMetric, AlertState>>({
@@ -52,7 +56,7 @@ export class ServerNotifications {
   private rules: NotificationRules = {};
 
   readonly latest = this.states.asReadonly();
-  readonly notices = this.messages.asReadonly();
+  readonly notices = computed(() => (this.preferences.options().showAlerts ? this.messages() : []));
   readonly channel = computed(() => {
     if (!this.enabled()) return 'Off';
     if (!this.preferences.seconds()) return 'Paused';
@@ -62,6 +66,18 @@ export class ServerNotifications {
   });
 
   constructor() {
+    if (this.access.enabled) {
+      effect(() => {
+        if (this.access.allowed()) return;
+        this.states.set({
+          cpu: initialAlertState,
+          memory: initialAlertState,
+          disks: initialAlertState,
+        });
+        this.messages.set([]);
+        this.topicFailed.set(false);
+      });
+    }
     effect(() => {
       const rules = this.preferences.notificationRules();
       untracked(() => this.applyRules(rules));
@@ -146,7 +162,9 @@ export class ServerNotifications {
         const { value, source } = next.reading;
         this.messages.update((messages) => [
           ...messages.filter((message) => message.metric !== metric),
-          { metric, active: next.active, value, source },
+          ...(next.active || this.preferences.options().notifyRecovery
+            ? [{ metric, active: next.active, value, source }]
+            : []),
         ]);
       }
     }

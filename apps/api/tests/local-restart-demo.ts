@@ -14,7 +14,7 @@ const actor = 'local-demo-owner';
 const service = new LocalServiceActions(executor, audit, (subject) => subject === actor, 1000);
 
 try {
-  const preview = service.preview(actor, testRestart);
+  const preview = await service.preview(actor, testRestart);
   const result = await service.confirm(actor, preview);
 
   assert.equal(result.status, 'verified');

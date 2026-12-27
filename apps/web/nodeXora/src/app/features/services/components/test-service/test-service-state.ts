@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, finalize, map, of, shareReplay } from 'rxjs';
+import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { catchError, filter, finalize, map, of, shareReplay, takeUntil } from 'rxjs';
+import { AccessSession } from '../../../../core/access/access-session';
 import {
   TestServiceApi,
   type ServiceAction,
@@ -12,6 +13,8 @@ import {
 @Injectable({ providedIn: 'root' })
 export class TestServiceState {
   private readonly api = inject(TestServiceApi);
+  private readonly access = inject(AccessSession);
+  private readonly ended = toObservable(this.access.allowed).pipe(filter((allowed) => !allowed));
   private readonly destroy = inject(DestroyRef);
   private readonly current = signal<TestServiceSnapshot | null>(null);
   private readonly operation = signal<'status' | 'confirm' | null>(null);
@@ -27,23 +30,40 @@ export class TestServiceState {
     const snapshot = this.snapshot();
     return (
       snapshot !== null &&
+      !snapshot.blocked &&
       !this.busy() &&
       !this.awaiting() &&
       (!snapshot.result || snapshot.result.status === 'verified')
     );
   });
 
+  constructor() {
+    if (this.access.enabled)
+      effect(() => {
+        if (this.access.allowed()) return;
+        this.current.set(null);
+        this.uncertain.set(null);
+        this.confirmation.set(null);
+        this.failure.set('');
+      });
+  }
+
   canRun(action: ServiceAction) {
     return this.idle() && this.snapshot()?.state.active === (action !== 'start');
   }
 
-  refresh() {
+  refresh(reconcile = false) {
     if (this.busy()) return;
     this.failure.set('');
     this.operation.set('status');
-    this.api
-      .status()
+    const id = this.awaiting()?.id ?? this.snapshot()?.result?.id;
+    const request =
+      reconcile && id && this.access.enabled
+        ? this.api.reconcile(id)
+        : this.api.status(this.awaiting()?.id);
+    request
       .pipe(
+        takeUntil(this.ended),
         takeUntilDestroyed(this.destroy),
         finalize(() => this.operation.set(null)),
       )
@@ -80,6 +100,7 @@ export class TestServiceState {
         return of(undefined);
       }),
       takeUntilDestroyed(this.destroy),
+      takeUntil(this.ended),
       finalize(() => {
         this.confirmation.set(null);
         this.operation.set(null);

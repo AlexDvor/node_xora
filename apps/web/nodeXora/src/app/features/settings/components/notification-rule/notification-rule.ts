@@ -4,7 +4,7 @@ import { form, FormField } from '@angular/forms/signals';
 import { ServerNotifications } from '../../../../core/notifications/server-notifications';
 import {
   AlertMetric,
-  isAlertRule,
+  invalidRuleField,
   metricLabels,
 } from '../../../../core/settings/notification-rules';
 import { Preferences } from '../../../../core/settings/preferences';
@@ -30,7 +30,7 @@ function numberValue(value: string) {
 })
 export class NotificationRule {
   readonly metric = input.required<AlertMetric>();
-  private readonly preferences = inject(Preferences);
+  readonly preferences = inject(Preferences);
   private readonly notifications = inject(ServerNotifications);
   readonly label = computed(() => metricLabels[this.metric()]);
   readonly saved = computed(() => this.preferences.notificationRules()[this.metric()]);
@@ -52,7 +52,27 @@ export class NotificationRule {
     };
   });
   readonly fields = form(this.draft);
-  readonly invalid = signal(false);
+  readonly invalid = signal<ReturnType<typeof invalidRuleField>>(null);
+  readonly inputs = [
+    {
+      field: 'threshold',
+      label: 'Alert at (%)',
+      mode: 'decimal',
+      error: 'Enter a threshold above 0 and up to 100%.',
+    },
+    {
+      field: 'recovery',
+      label: 'Recover at (%)',
+      mode: 'decimal',
+      error: 'Enter a recovery threshold of at least 0% and below the alert threshold.',
+    },
+    {
+      field: 'seconds',
+      label: 'Hold for (seconds)',
+      mode: 'numeric',
+      error: 'Enter a positive whole number of seconds in the supported range.',
+    },
+  ] as const;
 
   save(event: Event) {
     event.preventDefault();
@@ -62,17 +82,20 @@ export class NotificationRule {
       recovery: numberValue(recovery),
       seconds: numberValue(seconds),
     };
-    if (!isAlertRule(rule)) {
-      this.invalid.set(true);
+    const invalid = invalidRuleField(rule);
+    this.invalid.set(invalid);
+    if (invalid) {
+      (event.currentTarget as HTMLFormElement)
+        .querySelector<HTMLElement>(`[data-rule-field="${invalid}"]`)
+        ?.focus();
       return;
     }
 
-    this.invalid.set(false);
     this.preferences.setNotificationRule(this.metric(), rule);
   }
 
   disable() {
-    this.invalid.set(false);
+    this.invalid.set(null);
     this.preferences.setNotificationRule(this.metric(), null);
   }
 }

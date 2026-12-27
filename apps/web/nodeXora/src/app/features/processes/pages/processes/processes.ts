@@ -1,4 +1,5 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { Preferences } from '../../../../core/settings/preferences';
 import {
   Component,
   computed,
@@ -70,7 +71,7 @@ export class Processes {
   readonly percent = percent;
   readonly quality = quality;
   readonly label = stateLabel;
-  readonly pageSize = 10;
+  readonly pageSize = inject(Preferences).options().pageSize;
   readonly columns = [
     { key: 'name', label: 'Process' },
     { key: 'pid', label: 'PID' },

@@ -2,8 +2,9 @@
 
 Updated: 2026-11-26. Scope: single Debian LAN server, read-only API. This is a
 development contract, not a claim of production readiness. Architecture remains
-Route → Controller → Service → Linux Provider. No application login, credentials,
-roles or administration endpoints. Angular implementation is outside this task.
+Route → Controller → Service → Linux Provider. The legacy LAN profile provides
+read-only monitoring without application credentials. NX12 adds a separate
+[protected profile](#protected-access-profile).
 
 ## Sources and shared collection
 
@@ -244,3 +245,31 @@ F10 persists only the aggregates below. System journal retention is unchanged.
 - Point time is UTC epoch milliseconds at minute start. count, min, max and arithmetic mean cover valid observations only. A partial input, invalid sample, first minute or graceful shutdown within the minute marks partial. Never fabricate zeros or fill empty minutes. A restart within a minute merges counts and sums, marks the minute partial and records the last streamId. Break the line on stream changes or skipped minutes. Sensor IDs reflect the Linux device path and may change after a reboot.
 - The collector supplies the same values as RAM history to a bounded accumulator. A worker handles SQLite, expiry and reads. It writes up to 69 aggregates per transaction, checks for closed minutes every 5 s and flushes on graceful shutdown. An abrupt exit or failed write can leave a gap. There is no replay. Expiry runs on flush, oldest first, up to 512 rows per deletion. The primary key is (series, minute), with an extra expiry index on minute. SQLite page count caps the main file at 256 MiB. Temporary rollback journals, migration copies and manual backups require separate space.
 - The archive is independent of the 15-minute RAM endpoint and has no WebSocket topic. Mock instances use an in-memory database. Existing LAN access policy applies.
+## Protected access profile
+
+The optional NX12 profile requires HTTPS for REST and WSS on Debian loopback.
+Use the [deployment instructions](deployment/README.md#окремий-захищений-профіль-nx12).
+Unchanged LAN endpoints continue to use their existing authorization policy.
+
+| Method and path | Protected-profile behavior |
+|---|---|
+| GET /api/v1/health | Public availability check |
+| POST /api/v1/auth/login | Exact origin, JSON `account` and `password`. Sets the operator session cookie and returns `data.account` and `data.expiresAt` |
+| GET /api/v1/auth/session | Returns the same session shape. Does not extend idle time |
+| POST /api/v1/auth/logout | Exact origin. Revokes the session and expires the cookie. Returns 204 |
+| Monitoring, journal and Swagger | Require the operator cookie. Protected responses use `Cache-Control: no-store` |
+| WSS /api/v1/ws | Requires the configured origin and session at upgrade. Ends delivery and closes with 4001 when the session is revoked or expires |
+
+### NX13 test service and audit
+
+Routes are under `/api/v1` in the protected Linux profile. Writes require the operator session and the configured HTTPS origin. The catalog contains Start, Stop and Restart for `local/user/nodexora-f13-test.service`. The user systemd test unit runs as the same unprivileged user as the API.
+
+| Route | Behavior |
+|---|---|
+| GET /admin/service | Stable active/inactive state, dispatch block and latest operation for the operator |
+| POST /admin/service/preview | Exact `server`, `unit`, `scope` and `action`; returns a 60-second preview bound to this session |
+| POST /admin/service/{id}/confirm | Records intent before dispatch and returns the verified, pending or unknown outcome. Repeats use the existing ID |
+| GET /admin/service/{id} and POST /admin/service/{id}/reconcile | Read the attempt or compare its expected outcome with current systemd state. Neither dispatches a service action |
+| GET /audit and GET /audit/{id} | Operator-scoped log and timeline. List supports `q`, `status`, and the numeric `before` cursor returned as `next` |
+
+Audit records are retained for 30 days. If an unresolved intent ages out, a boolean safety hold remains and further commands fail closed. Result verification compares state within the same Debian boot. Raw process metadata, session tokens and command output are excluded from audit responses.

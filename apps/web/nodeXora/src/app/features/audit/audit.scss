@@ -1,0 +1,120 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.heading,
+.filters {
+  flex-wrap: wrap;
+}
+.filters {
+  align-items: end;
+  margin-top: 1rem;
+  padding-block-end: 1rem;
+}
+.filters > label,
+.filter-field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+input,
+select {
+  background: var(--color-bg);
+  color: inherit;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  padding: 0.6rem;
+  width: 100%;
+}
+.events {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.event,
+.columns {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.6fr) minmax(0, 0.6fr) minmax(0, 1.2fr)
+    minmax(0, 0.8fr);
+  gap: 0.3rem 0.6rem;
+  padding: 0.65rem;
+  text-decoration: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.columns {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.event[aria-current] {
+  border-color: var(--color-accent);
+  background: var(--active);
+}
+.identifier {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+time {
+  font-variant-numeric: tabular-nums;
+}
+.pagination {
+  margin-top: 1rem;
+}
+.detail {
+  overflow-wrap: anywhere;
+}
+.detail h2 {
+  margin-bottom: 1rem;
+}
+dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+}
+dd {
+  margin: 0;
+}
+.timeline li {
+  padding: 0.55rem 0;
+}
+.timeline time,
+.timeline small {
+  display: block;
+}
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 1180px) {
+  .columns {
+    display: none;
+  }
+  .event {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    grid-template-areas: 'action result' 'target target' 'time actor' 'identifier identifier';
+  }
+  .event time {
+    grid-area: time;
+  }
+  .event .identifier {
+    grid-area: identifier;
+  }
+  .event .actor {
+    grid-area: actor;
+  }
+  .event .action {
+    grid-area: action;
+  }
+  .event .target {
+    grid-area: target;
+  }
+  .event .result {
+    grid-area: result;
+  }
+}

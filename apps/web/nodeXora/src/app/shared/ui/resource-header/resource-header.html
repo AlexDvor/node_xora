@@ -42,8 +42,15 @@
     }}</span
   >
   @if (sample() || overview(); as s) {
-    <small
-      >Last reading {{ (s.collectedAt | date: 'medium') || 'unavailable' }} ·
+    <small>
+      @if (preferences.options().sampleTime) {
+        Last reading
+        {{
+          (s.collectedAt | date: preferences.dateTimeFormat() : preferences.timeZone()) ||
+            'unavailable'
+        }}
+        ·
+      }
       {{ s.source === 'mock' ? 'Demo data' : 'Linux' }}</small
     >
     @if (sample(); as reading) {

@@ -1,6 +1,8 @@
 import { buildApp } from './app.js';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { TestUnitExecutor } from './infrastructure/linux/test-unit.executor.js';
 import { readConfig } from './config/env.js';
 import { LinuxSystemProvider } from './infrastructure/linux/system.provider.js';
 import { MockSystemProvider } from './infrastructure/linux/mock-system.provider.js';
@@ -10,10 +12,23 @@ import {
 } from './infrastructure/linux/monitoring.provider.js';
 
 const config = readConfig();
+const auditFile = process.env.NX_SERVICE_AUDIT_FILE;
+if (auditFile && (!config.access || config.provider !== 'linux'))
+  throw new Error('Service control requires protected Linux mode');
 
 const app = await buildApp({
   archiveFile:
-    config.provider === 'linux' ? join(homedir(), 'nodexora', 'data', 'metrics.sqlite') : undefined,
+    config.provider === 'linux' && !config.access
+      ? join(homedir(), 'nodexora', 'data', 'metrics.sqlite')
+      : undefined,
+  access: config.access,
+  serviceAdmin: auditFile ? { file: auditFile, executor: new TestUnitExecutor() } : undefined,
+  tls: config.access
+    ? {
+        cert: readFileSync(config.access.certFile),
+        key: readFileSync(config.access.keyFile),
+      }
+    : undefined,
   corsOrigins: config.corsOrigins,
   provider: config.provider === 'linux' ? new LinuxSystemProvider() : new MockSystemProvider(),
   monitoringSources: config.provider === 'linux' ? createLinuxSources() : createMockSources(),

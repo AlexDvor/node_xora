@@ -1,0 +1,8 @@
+[Unit]
+Description=NodeXora service-control acceptance target
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/sleep infinity
+NoNewPrivileges=yes
+PrivateTmp=yes

@@ -1,0 +1,25 @@
+:host {
+  display: grid;
+  place-items: start center;
+  min-height: 100dvh;
+  padding: clamp(1rem, 8vh, 6rem) 1rem;
+}
+.panel {
+  width: min(100%, 28rem);
+}
+form,
+label {
+  display: grid;
+  gap: var(--gap);
+}
+form {
+  margin-block: 1rem;
+}
+input {
+  min-width: 0;
+  padding: 0.65rem;
+  color: inherit;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+}

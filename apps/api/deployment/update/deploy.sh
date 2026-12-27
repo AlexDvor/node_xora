@@ -141,6 +141,76 @@ SMOKE
     printf 'Deployment complete: %s (systemd user service %s). Nginx unchanged.\n' "$target" "$unit"
 )
 
+activate_protected() (
+    [[ $(uname -s) == Linux && $(id -u) != 0 ]] || die 'Run as the Debian API user.'
+    export PATH="$HOME/.local/bin:$PATH"
+    base=$(realpath -e "$HOME/nodexora")
+    stage=$(realpath -e "$1")
+    [[ $# == 2 && $2 =~ ^[0-9]+$ && $stage == "$base"/.deploy.* && ! -L $stage ]] ||
+        die 'Invalid protected staging directory.'
+    profile="$base/protected"
+    [[ $(realpath -e "$profile") == "$profile" && ! -L $profile ]] ||
+        die 'Provision the protected profile first.'
+    for name in account.json cert.pem key.pem; do
+        [[ -f $profile/$name && ! -L $profile/$name ]] || die "Missing protected $name."
+    done
+    [[ $(node -p 'process.versions.node.split(".")[0]') == "$2" ]] || die 'Node.js major mismatch.'
+    cd -- "$stage"
+    npm ci --omit=dev --ignore-scripts
+
+    exec 9> "$profile/.deploy.lock"
+    flock -n 9 || die 'A protected deployment is running.'
+    unit=nodexora-api-protected
+    previous=$(readlink "$profile/current" || true)
+    if systemctl --user is-active --quiet "$unit"; then
+        [[ $previous == "$base"/.deploy.* && -f $previous/dist/server.js ]] ||
+            die 'Cannot verify the active protected release.'
+        systemctl --user stop "$unit"
+    else
+        previous=''
+        [[ -z $(ss -H -ltn 'sport = :3443') ]] || die 'Protected port 3443 is already in use.'
+    fi
+
+    start_protected() {
+        systemd-run --user --quiet --collect --unit="$unit" --working-directory="$1" \
+            --setenv=PORT=3443 --setenv=SYSTEM_PROVIDER=linux --setenv=NX_ACCESS_PROFILE=protected \
+            --setenv=NX_ACCESS_ORIGIN=https://localhost:4201 \
+            --setenv="NX_ACCESS_ACCOUNT=$profile/account.json" \
+            --setenv="NX_SERVICE_AUDIT_FILE=$profile/service-audit.sqlite" \
+            --setenv="NX_TLS_CERT=$profile/cert.pem" --setenv="NX_TLS_KEY=$profile/key.pem" \
+            "$(command -v node)" "$1/dist/server.js"
+    }
+
+    healthy() {
+        local status
+        for ((attempt=0; attempt<30; attempt++)); do
+            if curl -fsS --cacert "$profile/cert.pem" --resolve localhost:3443:127.0.0.1 \
+                --max-time 2 --output /dev/null https://localhost:3443/api/v1/health 2>/dev/null; then
+                status=$(curl -sS --cacert "$profile/cert.pem" --resolve localhost:3443:127.0.0.1 \
+                    --max-time 2 --output /dev/null --write-out '%{http_code}' \
+                    https://localhost:3443/api/v1/system/info)
+                [[ $status == 401 ]] && return 0
+            fi
+            sleep 0.2
+        done
+        return 1
+    }
+
+    if ! start_protected "$stage" || ! healthy; then
+        systemctl --user stop "$unit" || true
+        if [[ -n $previous ]]; then
+            start_protected "$previous" && healthy || die 'Protected rollback failed.'
+        fi
+        die 'Protected activation failed. Inspect the protected unit journal.'
+    fi
+    ln -sfn -- "$stage" "$profile/current"
+    printf 'Protected deployment complete on loopback HTTPS port 3443.\n'
+)
+
+if [[ ${1:-} == --activate-protected ]]; then
+    activate_protected "${2:-}" "${3:-}"
+    exit
+fi
 if [[ ${1:-} == --activate ]]; then
     activate_release "${2:-}" "${3:-}"
     exit
@@ -149,7 +219,7 @@ api_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 deploy_host=$(node "$api_dir/deployment/target.mjs")
 if [[ ${1:-} == --help ]]; then
     printf '%s\n' \
-        'Usage: bash deployment/update/deploy.sh' \
+        'Usage: bash deployment/update/deploy.sh [--protected]' \
         'Run locally using Git Bash on Windows, or Bash on Linux.' \
         'Optional: DEPLOY_HOST=user@host SSH_KEY=/path/to/key bash deployment/update/deploy.sh' \
         "Target: $deploy_host (DEPLOY_HOST > deployment/.env > deployment/.env.example)." \
@@ -158,7 +228,12 @@ if [[ ${1:-} == --help ]]; then
         'Requires ~/nodexora/api, enabled nodexora-api user service with linger, and Nginx /api/ route.'
     exit
 fi
-[[ $# == 0 ]] || die 'Unknown argument; use --help.'
+activation=--activate
+if [[ $# == 1 && $1 == --protected ]]; then
+    activation=--activate-protected
+else
+    [[ $# == 0 ]] || die 'Unknown argument; use --help.'
+fi
 
 ssh_key=${SSH_KEY:-$HOME/.ssh/id_ed25519_hermes_server}
 [[ -n $deploy_host ]] || die 'Missing deployment target.'
@@ -177,7 +252,16 @@ cleanup_local() {
 }
 trap cleanup_local EXIT
 
-cd -- "$api_dir"
+build_dir="$api_dir"
+if [[ $activation == --activate-protected ]]; then
+    build_dir="$work_dir/build"
+    mkdir -- "$build_dir"
+    cp -R -- "$api_dir/src" "$api_dir/tests" "$build_dir/"
+    cp -- "$api_dir/package.json" "$api_dir/package-lock.json" "$api_dir/tsconfig.json" \
+        "$api_dir/tsconfig.build.json" "$build_dir/"
+fi
+
+cd -- "$build_dir"
 printf '%s\n' '1/4 Install, type-check, test and build locally.'
 npm ci --ignore-scripts
 npm run check
@@ -188,16 +272,18 @@ build_node_major=$(node -p 'process.versions.node.split(".")[0]')
 tar -czf "$work_dir/release.tgz" -C "$work_dir" dist \
     -C "$api_dir" package.json package-lock.json
 
-ssh_options=(-i "$ssh_key" -o IdentitiesOnly=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
+ssh_options=(-i "$ssh_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
 printf '2/4 Create staging directory on %s.\n' "$deploy_host"
 remote_stage=$(ssh "${ssh_options[@]}" "$deploy_host" \
     'set -eu; test -d "$HOME/nodexora/api"; test ! -L "$HOME/nodexora"; mktemp -d "$HOME/nodexora/.deploy.XXXXXX"')
 [[ $remote_stage =~ ^/[a-zA-Z0-9_./-]+/nodexora/\.deploy\.[a-zA-Z0-9]+$ ]] || die 'Unexpected remote staging path.'
 printf '%s\n' '3/4 Copy compiled JavaScript and package manifests (not Windows node_modules or secrets).'
 scp "${ssh_options[@]}" "$work_dir/release.tgz" "$deploy_host:$remote_stage/release.tgz"
-printf -v remote_command 'tar -xzf %q -C %q && rm -f -- %q && tr -d %q | bash -s -- --activate %q %q' \
-    "$remote_stage/release.tgz" "$remote_stage" "$remote_stage/release.tgz" $'\r' "$remote_stage" "$build_node_major"
-printf '%s\n' '4/4 Verify Linux release, restart API and check Nginx; roll back if activation fails.'
+printf -v remote_command 'tar -xzf %q -C %q && rm -f -- %q && tr -d %q | bash -s -- %q %q %q' \
+    "$remote_stage/release.tgz" "$remote_stage" "$remote_stage/release.tgz" $'\r' "$activation" "$remote_stage" "$build_node_major"
+printf '%s\n' '4/4 Activate and verify the selected Debian profile.'
 # Execute the activation instructions through stdin; do not install the script in the release.
 ssh "${ssh_options[@]}" "$deploy_host" "$remote_command" < "$api_dir/deployment/update/deploy.sh"
-printf 'Swagger: http://%s/api/\n' "${deploy_host#*@}"
+if [[ $activation == --activate ]]; then
+    printf 'Swagger: http://%s/api/\n' "${deploy_host#*@}"
+fi

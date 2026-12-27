@@ -38,7 +38,7 @@
   <section class="panel test-service" aria-label="Test service">
     <div class="panel-title row">
       <h2>Test service</h2>
-      <small class="end">Local simulation</small>
+      <small class="end">{{ protectedControl ? 'Debian · user scope' : 'Local simulation' }}</small>
     </div>
     @if (state.snapshot(); as data) {
       <p>
@@ -61,6 +61,13 @@
       <button type="button" [disabled]="!!state.busy() || preparing()" (click)="refresh()">
         Refresh status
       </button>
+      @if (
+        protectedControl && (state.awaiting() || state.snapshot()?.result?.status === 'unknown')
+      ) {
+        <button type="button" [disabled]="!!state.busy() || preparing()" (click)="refresh(true)">
+          Reconcile outcome
+        </button>
+      }
     </div>
     <div role="status">
       @if (state.confirming(); as action) {
@@ -93,10 +100,13 @@
     @if (previewError() || state.error(); as error) {
       <p role="alert" class="amber">{{ error }}</p>
     }
+    @if (protectedControl && auditId(); as id) {
+      <a class="purple" routerLink="/audit" [queryParams]="{ id }">Open audit record</a>
+    }
   </section>
 }
 
-<dialog #dialog aria-labelledby="restart-confirm-title" (cancel)="close($event)" (close)="closed()">
+<dialog #dialog aria-labelledby="restart-confirm-title" (cancel)="close($event)">
   @let action = preview()?.target?.action;
   <h2 id="restart-confirm-title">{{ action ? labels[action] : 'Manage' }} test service?</h2>
   @if (preview(); as attempt) {

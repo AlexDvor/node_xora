@@ -1,5 +1,6 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { Preferences } from '../../../../core/settings/preferences';
 import { geometry } from '../../../../shared/ui/sparkline/sparkline';
 import { rate } from '../../../../shared/format';
 
@@ -40,7 +41,9 @@ export class DiskChart {
   readonly points = input.required<readonly DiskReading[]>();
   readonly from = input.required<number>();
   readonly to = input.required<number>();
-  readonly rate = rate;
+  private readonly preferences = inject(Preferences);
+  readonly rate = (value: number | null | undefined) =>
+    rate(value, this.preferences.options().decimalStorage);
   readonly series = computed(() => diskSeries(this.points(), this.from(), this.to()));
   readonly cursor = signal<number | null>(null);
   readonly index = computed(() => {

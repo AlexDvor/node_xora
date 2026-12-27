@@ -36,6 +36,32 @@
         defaults…
       </button>
     </nav>
+    @if (category() === 'Appearance' && !confirming()) {
+      <section class="panel accent-panel" aria-labelledby="accent-title">
+        <h2 id="accent-title">Accent color</h2>
+        <div class="swatches monitor-line" role="group" aria-label="Accent color">
+          @for (accent of accents; track accent) {
+            <button
+              [attr.data-tone]="accent"
+              [attr.aria-label]="accent"
+              [attr.aria-pressed]="display().accent === accent"
+              (click)="preferences.update({ accent })"
+            >
+              <span class="row swatch-label">
+                <i aria-hidden="true"></i>{{ accent }}
+                @if (display().accent === accent) {
+                  <small class="end" aria-hidden="true">✓ Selected</small>
+                }
+              </span>
+              <span class="sample" aria-hidden="true">
+                <span>Dashboard</span>
+                <span class="sample-layout"><span></span><span></span><span></span></span>
+              </span>
+            </button>
+          }
+        </div>
+      </section>
+    }
     <section class="panel" id="settings-panel">
       @if (confirming()) {
         <div
@@ -47,64 +73,63 @@
           <h2>Restore browser settings?</h2>
           <p>
             This restores violet accents, comfortable spacing, updates every 5 seconds and both
-            connection notifications. This also clears your metric notification rules.
+            connection notifications. Other display, monitoring and delivery preferences also return
+            to their defaults. This clears your metric notification rules.
           </p>
           <div class="row monitor-line">
             <button #cancel (click)="confirming.set(false); reset.focus()">Cancel</button>
-            <button (click)="preferences.reset(); confirming.set(false); reset.focus()">
-              Restore defaults
-            </button>
+            <button (click)="restoreDefaults(); reset.focus()">Restore defaults</button>
           </div>
         </div>
       } @else {
         @switch (category()) {
           @case ('Appearance') {
             <div class="row panel-title">
-              <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#monitor" /></svg>
-              <h2>Appearance</h2>
+              <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
+              <h2>Layout &amp; motion</h2>
             </div>
-            <div class="list-item">
-              <h3>Accent color</h3>
-              <p>Choose the highlight for navigation and controls.</p>
-              <div class="swatches monitor-line" role="group" aria-label="Accent color">
-                @for (accent of accents; track accent) {
+            <div class="row list-item setting">
+              <span>Interface scale</span>
+              <div class="row monitor-line" role="group" aria-label="Interface scale">
+                @for (scale of scales; track scale) {
                   <button
-                    [attr.data-tone]="accent"
-                    [attr.aria-pressed]="display().accent === accent"
-                    (click)="preferences.update({ accent })"
+                    [attr.aria-pressed]="display().scale === scale"
+                    (click)="preferences.update({ scale })"
                   >
-                    <span class="sample" aria-hidden="true"
-                      ><svg viewBox="0 0 100 40" preserveAspectRatio="none">
-                        <path
-                          d="M0 33L16 23 25 27 39 15 52 21 68 7 82 14 100 4"
-                          stroke="currentColor"
-                          fill="none"
-                          stroke-width="2"
-                        /></svg
-                    ></span>
-                    <span>
-                      @if (display().accent === accent) {
-                        <span aria-hidden="true">✓ </span>
-                      } @else {
-                        <i></i>
-                      }
-                      {{ accent }}</span
-                    >
+                    {{ scale }}%
                   </button>
                 }
               </div>
             </div>
-            <div class="list-item">
-              <h3>Interface density</h3>
-              <label class="row list-item"
-                ><span>Compact layout<small>Use tighter spacing for tables and cards.</small></span
-                ><input
-                  type="checkbox"
-                  class="end"
-                  [checked]="display().compact"
-                  (change)="preferences.update({ compact: !display().compact })"
-              /></label>
-            </div>
+            <label class="row list-item setting">
+              <span>Start page</span>
+              <select
+                #startPage
+                (change)="
+                  preferences.update({ startPage: startPages[startPage.selectedIndex].path })
+                "
+              >
+                @for (page of startPages; track page.path) {
+                  <option [selected]="display().startPage === page.path">{{ page.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="row list-item"
+              ><span>Compact layout<small>Use tighter spacing for tables and cards.</small></span
+              ><input
+                type="checkbox"
+                class="end"
+                [checked]="display().compact"
+                (change)="preferences.update({ compact: !display().compact })"
+            /></label>
+            <ng-container
+              *ngTemplateOutlet="switches; context: { $implicit: toggles.appearance }"
+            />
+            @if (display().learningHints) {
+              <p class="hint">
+                The start page opens when you visit the workspace without a page link.
+              </p>
+            }
           }
           @case ('Monitoring') {
             <div class="row panel-title">
@@ -137,6 +162,84 @@
               }
               <p class="hint" role="status">{{ intervalHelp[preferences.seconds()] }}</p>
             </div>
+            <div class="row list-item setting">
+              <span>Default Disk I/O window</span>
+              <div class="row monitor-line" role="group" aria-label="Graph window">
+                @for (graphWindow of windows; track graphWindow) {
+                  <button
+                    [attr.aria-pressed]="display().graphWindow === graphWindow"
+                    (click)="preferences.update({ graphWindow })"
+                  >
+                    {{ graphWindow }} min
+                  </button>
+                }
+              </div>
+            </div>
+            <label class="row list-item">
+              <span>Show sample time in page headers</span>
+              <input
+                type="checkbox"
+                class="end"
+                [checked]="display().sampleTime"
+                (change)="preferences.update({ sampleTime: !display().sampleTime })"
+              />
+            </label>
+            <h3>Tables</h3>
+            <div class="row list-item setting">
+              <span>Rows per page in Processes</span>
+              <div class="row monitor-line" role="group" aria-label="Rows per page">
+                @for (pageSize of pageSizes; track pageSize) {
+                  <button
+                    [attr.aria-pressed]="display().pageSize === pageSize"
+                    (click)="preferences.update({ pageSize })"
+                  >
+                    {{ pageSize }}
+                  </button>
+                }
+              </div>
+            </div>
+            <h3>Formats</h3>
+            <div class="row list-item setting">
+              <span>Clock</span>
+              <div class="row monitor-line" role="group" aria-label="Clock">
+                <button
+                  [attr.aria-pressed]="display().clock24"
+                  (click)="preferences.update({ clock24: true })"
+                >
+                  24 h
+                </button>
+                <button
+                  [attr.aria-pressed]="!display().clock24"
+                  (click)="preferences.update({ clock24: false })"
+                >
+                  12 h
+                </button>
+              </div>
+            </div>
+            <label class="row list-item setting">
+              <span>Time zone</span>
+              <select #zone (change)="preferences.update({ utc: zone.value === 'utc' })">
+                <option value="local" [selected]="!display().utc">Browser time</option>
+                <option value="utc" [selected]="display().utc">UTC</option>
+              </select>
+            </label>
+            <div class="row list-item setting">
+              <span>Storage units</span>
+              <div class="row monitor-line" role="group" aria-label="Storage units">
+                <button
+                  [attr.aria-pressed]="!display().decimalStorage"
+                  (click)="preferences.update({ decimalStorage: false })"
+                >
+                  KiB / MiB
+                </button>
+                <button
+                  [attr.aria-pressed]="display().decimalStorage"
+                  (click)="preferences.update({ decimalStorage: true })"
+                >
+                  KB / MB
+                </button>
+              </div>
+            </div>
           }
           @case ('Notifications') {
             <div class="row panel-title">
@@ -150,12 +253,62 @@
             @for (metric of alertMetrics; track metric) {
               <app-notification-rule [metric]="metric" />
             }
+            <h3>Delivery</h3>
+            <ng-container *ngTemplateOutlet="switches; context: { $implicit: toggles.delivery }" />
+            <button (click)="showConnection()">Connection notices</button>
+          }
+          @case ('Access') {
+            <div class="row panel-title">
+              <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#shield" /></svg>
+              <h2>Current access</h2>
+            </div>
+            <div class="row list-item">
+              Access mode
+              <b class="end">{{
+                access.enabled
+                  ? 'Protected monitoring'
+                  : demoControls
+                    ? 'Local demo'
+                    : 'LAN monitoring'
+              }}</b>
+            </div>
+            <div class="row list-item">
+              Host <b class="end">{{ server.host()?.hostname ?? 'Host unavailable' }}</b>
+            </div>
+            <div class="row list-item">
+              API transport <b class="end">{{ apiTransport }}</b>
+            </div>
+            <div class="row list-item">
+              Protected session
+              <b class="end" [class.amber]="!access.enabled">{{
+                access.session()?.account ?? 'Not configured'
+              }}</b>
+            </div>
+            <div class="row list-item">
+              Administrative actions
+              <b class="end">{{
+                access.enabled || demoControls ? 'Test service only' : 'Unavailable'
+              }}</b>
+            </div>
+            @if (access.enabled) {
+              <a class="purple" routerLink="/audit">Open Audit Log</a>
+              <button (click)="access.signOut()" [disabled]="access.busy()">Sign out</button>
+              @if (access.error()) {
+                <p class="amber" role="alert">{{ access.error() }}</p>
+              }
+            } @else {
+              <p class="hint">Monitoring access is limited to the configured network.</p>
+            }
           }
           @case ('Connection') {
             <div class="row panel-title">
               <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#radio" /></svg>
               <h2>Connection</h2>
-              <button [disabled]="server.health() === 'checking'" (click)="server.check()">
+              <button
+                #checkAgain
+                [disabled]="server.health() === 'checking'"
+                (click)="server.check()"
+              >
                 Check again
               </button>
             </div>
@@ -171,7 +324,10 @@
             </div>
             <div class="row list-item">
               HTTP checked
-              <b class="end">{{ (server.checkedAt() | date: 'medium') || 'Pending' }}</b>
+              <b class="end">{{
+                (server.checkedAt()
+                  | date: preferences.dateTimeFormat() : preferences.timeZone()) || 'Pending'
+              }}</b>
             </div>
             <div class="row list-item">
               Live stream <b class="end">{{ stream.label() }}</b>
@@ -181,7 +337,7 @@
               <b class="end">
                 @if (stream.lastUpdate(); as update) {
                   {{ update.source === 'mock' ? 'Demo data' : 'Linux' }} ·
-                  {{ update.at | date: 'medium' }}
+                  {{ update.at | date: preferences.dateTimeFormat() : preferences.timeZone() }}
                 } @else {
                   No readings yet
                 }
@@ -242,7 +398,28 @@
           <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
           <h2>Live Preview</h2>
         </div>
-        <p>Your current layout and accent.</p>
+        @if (server.readings()?.memory; as memory) {
+          <div class="inset host-card">
+            <div class="row">
+              Last memory reading
+              <small class="end">{{ memory.source === 'mock' ? 'Demo data' : 'Linux' }}</small>
+            </div>
+            @if (memory.data; as reading) {
+              <strong>{{ percent(reading.usedPercent) }}</strong>
+              <app-progress-bar [value]="reading.usedPercent + ''" />
+              <small>{{ size(reading.usedBytes) }} / {{ size(reading.totalBytes) }}</small>
+            }
+            <small>
+              @if (memory.quality !== 'ok') {
+                {{ memory.quality.replaceAll('_', ' ') }} ·
+              }
+              {{
+                (memory.collectedAt
+                  | date: preferences.dateTimeFormat() : preferences.timeZone()) || 'No reading'
+              }}
+            </small>
+          </div>
+        }
         <div class="inset host-card">
           <div class="row">
             <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#square-terminal" /></svg
@@ -273,6 +450,18 @@
             preferences.seconds() ? 'Every ' + preferences.seconds() + ' s' : 'Paused'
           }}</b>
         </div>
+        @if (category() === 'Monitoring') {
+          <div class="row list-item">
+            Disk I/O window <b class="end">{{ display().graphWindow }} min</b>
+          </div>
+          <div class="row list-item">
+            Clock
+            <b class="end">
+              {{ server.checkedAt() | date: preferences.timeFormat() : preferences.timeZone() }}
+              · {{ display().utc ? 'UTC' : 'Browser time' }}
+            </b>
+          </div>
+        }
         @if (category() === 'Connection') {
           <div class="row list-item">
             Connection lost <b class="end">{{ display().disconnect ? 'On' : 'Off' }}</b>
@@ -285,7 +474,7 @@
       <section class="panel">
         <div class="row panel-title">
           <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#info" /></svg>
-          <h2>Local preferences</h2>
+          <h2>Settings storage</h2>
         </div>
         <p>
           {{
@@ -294,8 +483,23 @@
               : 'Session only · Reloading may discard changes.'
           }}
         </p>
-        <small>Server configuration and collection intervals stay unchanged.</small>
+        <small>These preferences apply to this browser.</small>
+        <p role="status">{{ resetResult() }}</p>
       </section>
     </aside>
   </div>
 </div>
+
+<ng-template #switches let-controls>
+  @for (control of controls; track control.key) {
+    <label class="row list-item">
+      <span>{{ control.label }}</span>
+      <input
+        type="checkbox"
+        class="end"
+        [checked]="checked(control.key)"
+        (change)="toggle(control.key)"
+      />
+    </label>
+  }
+</ng-template>

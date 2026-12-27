@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
 import {
   AlertMetric,
   AlertRule,
@@ -8,12 +8,36 @@ import {
 } from './notification-rules';
 
 export const accents = ['Violet', 'Ocean', 'Mint'] as const;
+export const interfaceScales = [90, 100, 110] as const;
+export const graphWindows = [1, 5, 15] as const;
+export const pageSizes = [10, 25, 50] as const;
+export const startPages = [
+  'dashboard',
+  'processes',
+  'storage',
+  'network',
+  'services',
+  'logs',
+] as const;
 const defaults = {
   accent: 'Violet' as (typeof accents)[number],
   compact: false,
   lastInterval: 5,
   disconnect: true,
   recovery: true,
+  scale: 100 as (typeof interfaceScales)[number],
+  startPage: 'dashboard' as (typeof startPages)[number],
+  collapseSidebar: false,
+  reduceMotion: false,
+  learningHints: true,
+  graphWindow: 15 as (typeof graphWindows)[number],
+  sampleTime: true,
+  pageSize: 10 as (typeof pageSizes)[number],
+  clock24: true,
+  utc: false,
+  decimalStorage: false,
+  showAlerts: true,
+  notifyRecovery: true,
 };
 type Display = typeof defaults;
 const displayKey = 'nodexora.display';
@@ -33,6 +57,9 @@ export class Preferences {
 
   private readonly display = signal(this.readDisplay());
   readonly options = this.display.asReadonly();
+  readonly timeFormat = computed(() => (this.display().clock24 ? 'HH:mm:ss' : 'h:mm:ss a'));
+  readonly dateTimeFormat = computed(() => 'MMM d, y, ' + this.timeFormat());
+  readonly timeZone = computed(() => (this.display().utc ? 'UTC' : undefined));
   private readonly rules = signal(this.readRules());
   readonly notificationRules = this.rules.asReadonly();
 
@@ -114,6 +141,20 @@ export class Preferences {
             intervals.find((n) => n === values['lastInterval']) ?? defaults.lastInterval,
           disconnect: values['disconnect'] !== false,
           recovery: values['recovery'] !== false,
+          scale: interfaceScales.find((n) => n === values['scale']) ?? defaults.scale,
+          startPage: startPages.find((page) => page === values['startPage']) ?? defaults.startPage,
+          collapseSidebar: values['collapseSidebar'] === true,
+          reduceMotion: values['reduceMotion'] === true,
+          learningHints: values['learningHints'] !== false,
+          graphWindow:
+            graphWindows.find((n) => n === values['graphWindow']) ?? defaults.graphWindow,
+          sampleTime: values['sampleTime'] !== false,
+          pageSize: pageSizes.find((n) => n === values['pageSize']) ?? defaults.pageSize,
+          clock24: values['clock24'] !== false,
+          utc: values['utc'] === true,
+          decimalStorage: values['decimalStorage'] === true,
+          showAlerts: values['showAlerts'] !== false,
+          notifyRecovery: values['notifyRecovery'] !== false,
         };
         if (
           Object.entries(display).some(

@@ -19,6 +19,7 @@ import {
   type TestServicePreview,
 } from './test-service-api';
 import { TestServiceState } from './test-service-state';
+import { environment } from '../../../../../environments/environment';
 
 @Component({
   selector: 'app-test-service',
@@ -35,6 +36,7 @@ export class TestService {
   private readonly cancelButton = viewChild.required<ElementRef<HTMLButtonElement>>('cancelButton');
   private trigger?: HTMLButtonElement;
   readonly compact = input(false);
+  readonly protectedControl = environment.protectedAccess;
   readonly state = inject(TestServiceState);
   readonly preview = signal<TestServicePreview | null>(null);
   readonly preparing = signal(false);
@@ -66,9 +68,9 @@ export class TestService {
     this.state.refresh();
   }
 
-  refresh() {
+  refresh(reconcile = false) {
     this.previewError.set('');
-    this.state.refresh();
+    this.state.refresh(reconcile);
   }
 
   canRun(action: ServiceAction) {
@@ -103,23 +105,25 @@ export class TestService {
     this.state
       .confirm(preview)
       ?.pipe(takeUntilDestroyed(this.destroy))
-      .subscribe(() => this.dialog().nativeElement.close());
+      .subscribe(() => this.closeDialog());
   }
 
   close(event?: Event) {
+    event?.preventDefault();
     if (this.state.busy() === 'confirm') {
-      event?.preventDefault();
       return;
     }
-    this.dialog().nativeElement.close();
+    this.closeDialog();
   }
 
-  closed() {
+  private closeDialog() {
+    this.preview.set(null);
+    this.dialog().nativeElement.close();
     const previous = this.trigger;
     this.trigger = undefined;
-    this.preview.set(null);
     afterNextRender(
       () => {
+        if (this.dialog().nativeElement.open) return;
         const target = previous?.isConnected ? previous : this.primary()?.nativeElement;
         target?.focus({ preventScroll: true });
       },

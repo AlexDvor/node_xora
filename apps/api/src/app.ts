@@ -1,4 +1,5 @@
-import Fastify from 'fastify';
+import Fastify, { type RawServerDefault } from 'fastify';
+import { createServer, type ServerOptions } from 'node:https';
 import { parseCorsOrigins } from './config/env.js';
 import { registerCors } from './plugins/cors.plugin.js';
 import { healthRoutes } from './modules/health/health.routes.js';
@@ -23,6 +24,13 @@ import { routingRoutes } from './modules/routing/routing.routes.js';
 import { logsRoutes } from './modules/logs/logs.routes.js';
 import { LogsService } from './modules/logs/logs.service.js';
 import { registerRealtime } from './realtime/ws.gateway.js';
+import {
+  registerAccess,
+  registerAccessRoutes,
+  type AccessOptions,
+} from './modules/access/access.routes.js';
+import { registerServiceAdmin } from './modules/administration/service-admin.routes.js';
+import type { ServiceActionExecutor } from './modules/administration/service-action.types.js';
 
 export async function buildApp(options: {
   provider: SystemProvider;
@@ -31,15 +39,29 @@ export async function buildApp(options: {
   logger?: boolean;
   corsOrigins?: string[];
   archiveFile?: string;
+  access?: AccessOptions;
+  tls?: ServerOptions;
+  serviceAdmin?: { file: string; executor: ServiceActionExecutor };
 }) {
-  const app = Fastify({
+  const tls = options.tls;
+  const app = Fastify<RawServerDefault>({
     ajv: { customOptions: { removeAdditional: false } },
     logger: options.logger ?? true,
     bodyLimit: 16 * 1024,
+    // Both listeners expose the same HTTP/1 request, response and upgrade interface.
+    ...(tls
+      ? { serverFactory: (handler) => createServer(tls, handler) as unknown as RawServerDefault }
+      : {}),
   });
 
   installErrorHandler(app);
-  await registerDocumentation(app);
+  const access = options.access
+    ? registerAccess(app, { ...options.access, serviceControl: !!options.serviceAdmin })
+    : undefined;
+  await registerDocumentation(app, !!access);
+  if (access) registerAccessRoutes(app, access);
+  if (access && options.serviceAdmin)
+    registerServiceAdmin(app, access, options.serviceAdmin.file, options.serviceAdmin.executor);
 
   const collector = options.monitoringSources
     ? new MetricsCollector(options.monitoringSources)
@@ -52,7 +74,7 @@ export async function buildApp(options: {
     : undefined;
   if (collector && archive) {
     app.addHook('onClose', () => archive.close());
-    await registerRealtime(app, collector);
+    await registerRealtime(app, collector, access);
     app.addHook('onReady', () => {
       archive.start(collector);
       return collector.start();
@@ -62,7 +84,7 @@ export async function buildApp(options: {
 
   app.register(
     async (api) => {
-      await registerCors(api, options.corsOrigins ?? parseCorsOrigins());
+      if (!access) await registerCors(api, options.corsOrigins ?? parseCorsOrigins());
 
       if (collector && archive) {
         api.register(archiveRoutes, { prefix: '/metrics', archive });

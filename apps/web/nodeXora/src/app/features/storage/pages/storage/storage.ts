@@ -8,6 +8,7 @@ import { ProgressBar } from '../../../../shared/ui/progress-bar/progress-bar';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { bytes, rate } from '../../../../shared/format';
+import { graphWindows, Preferences } from '../../../../core/settings/preferences';
 
 type Disk = Resources['system.disks'];
 export function appendPoint(points: DiskReading[], s: Sample<Disk>) {
@@ -55,6 +56,7 @@ export function capacitySummary(d: Disk) {
 })
 export class StoragePage {
   readonly state = resourceState('system.disks');
+  private readonly preferences = inject(Preferences);
   private identity = '';
   private readonly history = signal<DiskReading[]>([]);
   constructor() {
@@ -70,11 +72,12 @@ export class StoragePage {
       this.identity = id;
     });
   }
-  readonly size = bytes;
+  readonly size = (value: number | null | undefined) =>
+    bytes(value, this.preferences.options().decimalStorage);
   readonly expanded = signal(false);
   readonly showChart = signal(false);
-  readonly ranges = [1, 5, 15];
-  readonly minutes = signal(15);
+  readonly ranges = graphWindows;
+  readonly minutes = signal(this.preferences.options().graphWindow);
   readonly end = computed(() => Date.parse(this.state.sample()?.collectedAt ?? ''));
   readonly start = computed(() => this.end() - this.minutes() * 60000);
   readonly points = computed(() =>
@@ -87,7 +90,8 @@ export class StoragePage {
       ? last
       : null;
   });
-  readonly rate = rate;
+  readonly rate = (value: number | null | undefined) =>
+    rate(value, this.preferences.options().decimalStorage);
   readonly tabs = [
     { id: 'overview', label: 'Overview' },
     { id: 'filesystems', label: 'Filesystems' },

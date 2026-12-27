@@ -24,3 +24,11 @@ a {
     scroll-behavior: auto !important;
   }
 }
+app-root.reduce-motion,
+app-root.reduce-motion *,
+app-root.reduce-motion *::before,
+app-root.reduce-motion *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
