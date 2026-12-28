@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { Preferences } from './core/settings/preferences';
 import { environment } from '../environments/environment';
+import type { Files } from './features/files/files';
 
 export const routes: Routes = [
   {
@@ -50,6 +51,7 @@ export const routes: Routes = [
   {
     path: 'files',
     canMatch: [() => environment.protectedAccess],
+    canDeactivate: [(page: Files) => page.canLeave()],
     loadComponent: () => import('./features/files/files').then((m) => m.Files),
   },
   {

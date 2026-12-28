@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { buildApp } from '../src/app.js';
 import { AppError } from '../src/common/errors/app-error.js';
+import { LinuxFileLocations } from '../src/infrastructure/linux/file-locations.provider.js';
 import { LinuxWorkspace } from '../src/infrastructure/linux/workspace.provider.js';
 import { MockSystemProvider } from '../src/infrastructure/linux/mock-system.provider.js';
 import { makeAccount } from '../src/modules/access/account.js';
@@ -55,9 +56,10 @@ test('workspace and Nginx routes require an operator and keep writes out of scop
     mode: 0o600,
   });
   const fixtures = {
+    fileLocations: new LinuxFileLocations(),
     workspace: {
       async list(path: string) {
-        return { path, truncated: false, entries: [] };
+        return { path, truncated: false, entries: [], next: null };
       },
       async preview(path: string) {
         return {
@@ -66,6 +68,7 @@ test('workspace and Nginx routes require an operator and keep writes out of scop
           size: 2,
           modifiedAt: '2026-01-01T00:00:00.000Z',
           content: 'hi',
+          version: 'sample',
         };
       },
     },
@@ -91,6 +94,7 @@ test('workspace and Nginx routes require an operator and keep writes out of scop
 
   for (const url of [
     '/api/v1/files',
+    '/api/v1/files/locations',
     '/api/v1/files/preview?path=note.txt',
     '/api/v1/nginx/site',
   ]) {
@@ -106,8 +110,27 @@ test('workspace and Nginx routes require an operator and keep writes out of scop
   assert.equal(login.statusCode, 200);
   const cookie = String(login.headers['set-cookie']).split(';')[0]!;
   const headers = { origin, cookie };
+  const locations = await app.inject({ url: '/api/v1/files/locations', headers });
+  assert.equal(locations.statusCode, 200);
+  assert.ok(locations.json().data.devices === null || Array.isArray(locations.json().data.devices));
+  for (const [location, path, status] of [
+    ['system', 'home', 403],
+    ['system', 'proc', 403],
+    ['system', 'var/lib', 403],
+    ['system', '..', 403],
+    ['disk-00000000000000000000000000000000', '', process.platform === 'linux' ? 403 : 503],
+    ['%2Fetc', '', 400],
+  ]) {
+    const reply = await app.inject({
+      url: `/api/v1/files?location=${location}&path=${path}`,
+      headers,
+    });
+    assert.equal(reply.statusCode, status);
+  }
   const folder = await app.inject({ url: '/api/v1/files?path=Guides', headers });
-  assert.deepEqual(folder.json(), { data: { path: 'Guides', truncated: false, entries: [] } });
+  assert.deepEqual(folder.json(), {
+    data: { path: 'Guides', truncated: false, entries: [], next: null },
+  });
   const preview = await app.inject({ url: '/api/v1/files/preview?path=note.txt', headers });
   assert.equal(preview.json().data.content, 'hi');
   assert.equal((await app.inject({ url: '/api/v1/nginx/site', headers })).json().data.site, null);
@@ -117,6 +140,7 @@ test('workspace and Nginx routes require an operator and keep writes out of scop
   );
   const openapi = await app.inject({ url: '/api/json', headers });
   assert.ok(openapi.json().paths['/api/v1/files/preview'].get);
+  assert.ok(openapi.json().paths['/api/v1/files/locations'].get);
 });
 
 test(

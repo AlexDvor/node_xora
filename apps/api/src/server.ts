@@ -1,9 +1,10 @@
 import { buildApp } from './app.js';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { TestUnitExecutor } from './infrastructure/linux/test-unit.executor.js';
-import { LinuxWorkspace } from './infrastructure/linux/workspace.provider.js';
+import { LinuxWorkspaceFiles } from './infrastructure/linux/workspace-files.provider.js';
+import { LinuxFileLocations } from './infrastructure/linux/file-locations.provider.js';
 import { LinuxNginxSite } from './infrastructure/linux/nginx-site.provider.js';
 import { LinuxUfwStatus } from './infrastructure/linux/ufw-status.provider.js';
 import { readConfig } from './config/env.js';
@@ -19,6 +20,9 @@ const auditFile = process.env.NX_SERVICE_AUDIT_FILE;
 if (auditFile && (!config.access || config.provider !== 'linux'))
   throw new Error('Service control requires protected Linux mode');
 const protectedLinux = config.access && config.provider === 'linux';
+const workspace = protectedLinux
+  ? new LinuxWorkspaceFiles(join(homedir(), 'nodexora', 'workspace'))
+  : undefined;
 
 const app = await buildApp({
   archiveFile:
@@ -27,9 +31,15 @@ const app = await buildApp({
       : undefined,
   access: config.access,
   serviceAdmin: auditFile ? { file: auditFile, executor: new TestUnitExecutor() } : undefined,
-  workspace: protectedLinux
-    ? new LinuxWorkspace(join(homedir(), 'nodexora', 'workspace'))
-    : undefined,
+  workspace,
+  fileLocations: protectedLinux ? new LinuxFileLocations() : undefined,
+  workspaceWrite:
+    workspace && config.access
+      ? {
+          provider: workspace,
+          auditFile: join(dirname(config.access.accountFile), 'workspace-audit.sqlite'),
+        }
+      : undefined,
   nginxSite: protectedLinux
     ? new LinuxNginxSite('/etc/nginx/sites-available/default', '/etc/nginx/sites-enabled/default')
     : undefined,

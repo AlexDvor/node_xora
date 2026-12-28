@@ -289,16 +289,44 @@ Audit records are retained for 30 days. If an unresolved intent ages out, a bool
 
 ### NX14 read-only workspace and Nginx
 
-The following routes are available in the protected Linux profile. They require
-an operator session and do not accept write methods.
+These GET routes require a protected Linux operator session.
 
 | Route | Behavior |
 |---|---|
-| GET /api/v1/files?path= | Lists folders and regular files in the private `~/nodexora/workspace`. The path is relative and omitted at the root. Timestamps are ISO, sizes are bytes and folder size is null. A listing is bounded to 200 visible entries and 1,000 scanned entries |
-| GET /api/v1/files/preview?path= | Returns bounded UTF-8 text for TXT, Markdown and CSV files up to 64 KiB. Denied entries, missing entries, changing files, oversized files and unsupported data have separate outcomes |
+| GET /api/v1/files/locations | Lists block devices from `lsblk` joined to mount points from `/proc/self/mountinfo`. Each device reports its path, type, byte size, filesystem, mount path and nullable browse target. `devices: null` signals unavailable inventory |
+| GET /api/v1/files?location=&path=&cursor= | Lists up to 200 entries per page from a bounded scan of up to 5,000 entries. The location defaults to `workspace`. Use `system` for `/` or an opaque disk target from the inventory. The relative path is omitted at the location root. Entries include opaque version, UTC timestamp, byte size or null for folders, owner label, numeric group ID, Linux permission bits and optional `blocked: true` for an inaccessible folder. An invalidated cursor returns 409. The response exposes `next` and `truncated` |
+| GET /api/v1/files/preview?location=&path= | Returns versioned UTF-8 text for eligible TXT, Markdown and CSV files up to 64 KiB. For system files this is limited to publicly readable documentation under `/usr/share/doc`. Eligible disk text must also be publicly readable. Denied, missing, changing, oversized and unsupported entries have separate outcomes |
 | GET /api/v1/nginx/site | Returns the one approved enabled site's declared names, listeners, TLS flags, include presence and file modification time. Returns `site: null` when the source is unsupported or unavailable. The systemd unit is read separately through /services/nginx.service |
 
 Workspace operations deny relative traversal, hidden names, symbolic links,
-cross-mount descent and files with multiple hard links. Nginx metadata is a
+cross-mount descent and files with multiple hard links. Read-only disk targets
+are limited to separately mounted filesystem roots under `/media` or `/mnt`.
+The opened mount identity is checked again on every read. System browsing
+excludes private and virtual locations including `/home`, `/root`, `/run`,
+`/tmp`, `/sys`, `/proc`, `/dev` and private subdirectories of `/var`.
+File mutations and downloads accept only the private workspace. Nginx metadata is a
 projection of the approved file on disk. It excludes raw source, certificate
 paths and keys, included contents, upstreams and logs.
+
+### NX14 file operations
+
+The same protected profile exposes `POST /api/v1/files/operations` for
+create folder, create text file, save, rename, copy, move, recycle and
+restore. Mutations require the exact configured origin and operator session.
+Source mutations require the version seen by the client. Copy and restore
+never overwrite an existing destination. Save writes a backup of the prior
+bytes before replacing the file. Recycled entries and editor backups live
+in the private workspace recovery area, beyond normal listing and downloads.
+
+- `GET /api/v1/files/trash` lists recoverable entries. Restore takes the entry
+  ID and, optionally, a new workspace-relative destination.
+- `POST /api/v1/files/upload?id=&path=` accepts a raw octet stream and stages it
+  before publication. `GET /api/v1/files/download?path=` serves a safe attachment.
+- `GET/POST /api/v1/files/settings` reads or changes server-side transfer and
+  recovery limits in MiB. Defaults are 1 and 8 MiB. Allowed ranges are
+  1–64 and 8–512 MiB respectively. Existing recovery data is preserved.
+- `GET /api/v1/files/operations` returns the latest 100 operation records for
+  the operator. `GET /api/v1/files/operations/{id}` checks an individual
+  outcome. After manual verification, `POST /api/v1/files/operations/{id}/acknowledge`
+  clears the hold for that unknown result. The record remains unknown.
+  Reusing an operation ID returns the existing result.

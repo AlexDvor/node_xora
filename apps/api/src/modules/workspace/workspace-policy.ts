@@ -26,6 +26,8 @@ export function workspaceParts(path: string) {
 export function workspaceFailure(error: unknown): never {
   if (error instanceof AppError) throw error;
   const code = (error as NodeJS.ErrnoException)?.code;
+  if (code === 'EEXIST' || code === 'ENOTEMPTY')
+    throw new AppError('WORKSPACE_CONFLICT', 'The destination already exists', 409);
   if (code === 'ENOENT')
     throw new AppError('WORKSPACE_ENTRY_MISSING', 'Workspace entry unavailable', 404);
   if (code === 'EACCES' || code === 'EPERM' || code === 'ENOTDIR' || code === 'ELOOP')

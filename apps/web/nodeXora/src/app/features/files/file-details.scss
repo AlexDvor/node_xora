@@ -1,0 +1,129 @@
+.transfer-summary {
+  flex-wrap: wrap;
+}
+
+.transfer-search {
+  width: 100%;
+}
+
+.transfers-table td:first-child {
+  text-align: left;
+}
+
+.transfer-progress {
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+progress {
+  width: min(4.5rem, 100%);
+  height: 0.55rem;
+  accent-color: var(--green);
+}
+
+.editor textarea {
+  width: 100%;
+  min-height: 17rem;
+  resize: vertical;
+  padding: 0.8rem;
+  background: var(--color-bg);
+  color: inherit;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  font-family: monospace;
+}
+
+.diff-view {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.diff-view pre {
+  margin-top: 0.4rem;
+}
+
+.previous-text {
+  border-inline-start: 3px solid #e87a87;
+}
+
+.draft-text {
+  border-inline-start: 3px solid #5ec98b;
+}
+
+.change-summary {
+  display: grid;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  margin-bottom: 0.7rem;
+}
+
+.change-summary code {
+  padding: 0.45rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  margin-block: 0.8rem 0;
+  max-width: 100%;
+  max-height: 28rem;
+  overflow: auto;
+  padding: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.operation-dialog {
+  width: min(33rem, calc(100vw - 1.5rem));
+  max-height: 85vh;
+  margin: auto;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.operation-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.operation-dialog input:not([type='checkbox']) {
+  display: block;
+  width: 100%;
+  margin-block: 0.45rem;
+}
+
+.operation-dialog .tools,
+.paging {
+  margin-top: 0.85rem;
+}
+
+.file-settings label {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.auxiliary-row,
+.operation-results p {
+  overflow-wrap: anywhere;
+}
+
+.auxiliary-row {
+  flex-wrap: wrap;
+  margin-block: 0.65rem;
+  padding: 0.65rem;
+}
+
+input:not([type='checkbox']) {
+  max-width: 100%;
+  padding: 0.6rem;
+  background: var(--color-bg);
+  color: inherit;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+}
+
+@media (max-width: 490px) {
+  .detail-layout .diff-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

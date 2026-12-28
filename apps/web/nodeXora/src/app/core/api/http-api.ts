@@ -42,9 +42,29 @@ export class HttpApi {
       );
   }
 
-  post<T>(path: string, guard: (value: unknown) => value is T, body: object = {}) {
+  download(path: string, params: HttpParams) {
     return this.http
-      .post<unknown>(environment.apiBaseUrl + path, body, { timeout: environment.httpTimeoutMs })
+      .get(environment.apiBaseUrl + path, { params, responseType: 'blob', timeout: 120_000 })
+      .pipe(
+        this.sessionFailure,
+        map((value) => {
+          if (!(value instanceof Blob)) throw new Error('Invalid download response');
+          return value;
+        }),
+      );
+  }
+
+  post<T>(
+    path: string,
+    guard: (value: unknown) => value is T,
+    body: object = {},
+    options: { headers?: Record<string, string>; timeout?: number } = {},
+  ) {
+    return this.http
+      .post<unknown>(environment.apiBaseUrl + path, body, {
+        timeout: environment.httpTimeoutMs,
+        ...options,
+      })
       .pipe(
         this.sessionFailure,
         map((response) => decodeEnvelope(response, guard)),

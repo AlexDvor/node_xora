@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { AppError } from '../../common/errors/app-error.js';
 import { AccessService, expiredCookie, sessionCookie, sessionToken } from './access.service.js';
 import { serviceWrites } from '../administration/service-admin.schemas.js';
+import { workspaceWrites } from '../workspace/workspace-write.routes.js';
 
 const root = '/api/v1/auth';
 const signIn = root + '/login';
@@ -29,6 +30,7 @@ export interface AccessOptions {
   origin: string;
   clock?: () => number;
   serviceControl?: boolean;
+  workspaceControl?: boolean;
 }
 
 export function registerAccess(app: FastifyInstance, options: AccessOptions) {
@@ -53,7 +55,12 @@ export function registerAccess(app: FastifyInstance, options: AccessOptions) {
     }
     if (
       !read &&
-      !(options.serviceControl && method === 'POST' && path && serviceWrites.includes(path))
+      !(
+        method === 'POST' &&
+        path &&
+        ((options.serviceControl && serviceWrites.includes(path)) ||
+          (options.workspaceControl && workspaceWrites.includes(path)))
+      )
     )
       throw new AppError('ACCESS_DENIED', 'This operation is unavailable', 403);
   });

@@ -1,129 +1,866 @@
-<div class="page">
-  <header class="row heading">
+<div class="page file-manager">
+  <header class="row heading file-heading">
     <div>
+      <p class="location">
+        Management <span aria-hidden="true">›</span> File Manager <span aria-hidden="true">›</span>
+        {{
+          activeEditor()
+            ? 'File editor'
+            : view() === 'trash'
+              ? 'Recycle Bin'
+              : view() === 'transfers'
+                ? 'Transfers'
+                : view() === 'settings'
+                  ? 'File settings'
+                  : view() === 'activity'
+                    ? 'File activity'
+                    : 'Explorer'
+        }}
+      </p>
       <h1>File Manager</h1>
-      <p>Browse the approved workspace.</p>
     </div>
-    <button class="end" type="button" (click)="refresh()">Refresh</button>
+    <button class="end" type="button" (click)="refresh()">
+      <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#refresh-cw" /></svg>
+      Refresh
+    </button>
   </header>
 
-  <div class="row tools">
-    @if (path()) {
-      <a class="inset parent" routerLink="/files" [queryParams]="{ path: parent() || null }"
-        >Parent folder</a
+  <div class="row view-bar">
+    <nav class="row segmented" aria-label="File Manager views">
+      <a
+        routerLink="/files"
+        [queryParams]="link(path(), file())"
+        [attr.aria-current]="view() === 'explorer' && !activeEditor() ? 'page' : null"
+        (click)="navigate($event)"
+        >Explorer</a
       >
-    }
-    <nav class="row inset breadcrumbs" aria-label="Workspace path">
-      <a routerLink="/files" [attr.aria-current]="path() ? null : 'page'">Workspace</a>
-      @for (crumb of crumbs(); track crumb.path; let last = $last) {
-        <span aria-hidden="true">›</span>
-        @if (last) {
-          <strong aria-current="page">{{ crumb.name }}</strong>
-        } @else {
-          <a routerLink="/files" [queryParams]="{ path: crumb.path }">{{ crumb.name }}</a>
-        }
-      }
+      <button
+        type="button"
+        [disabled]="!writable() || (!activeEditor() && !reading()?.data)"
+        [attr.aria-pressed]="!!activeEditor()"
+        (click)="!activeEditor() && edit()"
+      >
+        Editor
+      </button>
+      <a
+        routerLink="/files"
+        [queryParams]="link(path(), undefined, 'transfers')"
+        [attr.aria-current]="view() === 'transfers' ? 'page' : null"
+        (click)="navigate($event)"
+        >Transfers</a
+      >
     </nav>
-    <input
-      type="search"
-      aria-label="Search this folder"
-      placeholder="Search this folder"
-      [value]="search()"
-      (input)="search.set($any($event.target).value)"
-      maxlength="255"
-    />
+    <nav class="row utility-links" aria-label="File Manager tools">
+      <a
+        routerLink="/files"
+        [queryParams]="link(path(), undefined, 'trash')"
+        [attr.aria-current]="view() === 'trash' ? 'page' : null"
+        (click)="navigate($event)"
+        >Recycle Bin</a
+      >
+      <a
+        routerLink="/files"
+        [queryParams]="link(path(), undefined, 'activity')"
+        [attr.aria-current]="view() === 'activity' ? 'page' : null"
+        (click)="navigate($event)"
+        >File activity</a
+      >
+      <a
+        routerLink="/files"
+        [queryParams]="link(path(), undefined, 'settings')"
+        [attr.aria-current]="view() === 'settings' ? 'page' : null"
+        (click)="navigate($event)"
+        >File settings</a
+      >
+    </nav>
   </div>
-
-  <div class="workspace" [class.with-preview]="!!file()">
-    <section class="panel">
-      <div class="row heading">
-        <h2>Files</h2>
-        <div class="row end" role="group" aria-label="File view">
-          <button type="button" [attr.aria-pressed]="!grid()" (click)="grid.set(false)">
-            List
-          </button>
-          <button type="button" [attr.aria-pressed]="grid()" (click)="grid.set(true)">Grid</button>
-        </div>
-      </div>
-      @if (listing().loading) {
-        <p role="status">Loading folder…</p>
-      } @else if (listing().error; as error) {
-        <p role="alert" class="amber">{{ error }}</p>
-        @if (path()) {
-          <a class="purple" routerLink="/files">Return to workspace</a>
-        }
-      } @else if (listing().data; as folder) {
-        @if (folder.truncated) {
-          <p class="amber" role="status">
-            Only part of this folder was loaded. Search filters the visible entries.
-          </p>
-        }
-        @if (entries().length) {
-          <button type="button" class="sort" (click)="descending.set(!descending())">
-            {{ descending() ? 'Name ↓' : 'Name ↑' }}
-          </button>
-          <ul class="entries" [class.tiles]="grid()">
-            @for (item of entries(); track item.name) {
-              <li>
-                <a
-                  class="inset entry"
-                  routerLink="/files"
-                  [queryParams]="
-                    item.kind === 'folder'
-                      ? { path: child(item.name) }
-                      : { path: path() || null, file: item.name }
-                  "
-                  [attr.aria-current]="file() === item.name ? 'true' : null"
-                >
-                  <span class="row filename">
-                    <svg class="icon" aria-hidden="true">
-                      <use
-                        [attr.href]="
-                          item.kind === 'folder' ? 'ui/icons.svg#layers' : 'ui/icons.svg#file-text'
-                        "
-                      />
-                    </svg>
-                    <strong>{{ item.name }}</strong>
-                  </span>
-                  <small>{{ item.kind === 'folder' ? 'Folder' : size(item.size) }}</small>
-                  <time [attr.datetime]="item.modifiedAt">{{
-                    item.modifiedAt | date: preferences.dateTimeFormat() : preferences.timeZone()
-                  }}</time>
-                </a>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p role="status">
-            {{
-              search().trim()
-                ? 'No visible entries match this search.'
-                : 'This folder has no visible entries.'
-            }}
-          </p>
-        }
+  @if (error()) {
+    <p class="amber" role="alert">{{ error() }}</p>
+  }
+  @if (visibleNotifications().length) {
+    <section class="panel operation-results" aria-label="File operation results" aria-live="polite">
+      @for (result of visibleNotifications(); track $index) {
+        <p [class.amber]="result.failed">
+          <strong>{{ result.name }}</strong> · {{ result.message }}
+        </p>
       }
     </section>
-    @if (file()) {
-      <aside class="panel preview" aria-labelledby="file-preview-title">
-        <div class="row heading">
-          <h2 #previewHeading id="file-preview-title" tabindex="-1">File preview</h2>
-          <a class="end purple" routerLink="/files" [queryParams]="{ path: path() || null }"
-            >Close preview</a
-          >
+  }
+  @if (view() === 'settings') {
+    <section class="panel file-settings">
+      <h2>File settings</h2>
+      @if (limits(); as value) {
+        <div class="row tools">
+          <label
+            >Maximum transfer per file (MiB)
+            <input
+              #transfer
+              type="number"
+              min="1"
+              max="64"
+              step="1"
+              [value]="value.transferMiB"
+              (input)="setLimit('transferMiB', transfer.valueAsNumber)"
+            />
+          </label>
+          <label
+            >Recycle Bin and backup space (MiB)
+            <input
+              #recovery
+              type="number"
+              min="8"
+              max="512"
+              step="1"
+              [value]="value.recoveryMiB"
+              (input)="setLimit('recoveryMiB', recovery.valueAsNumber)"
+            />
+          </label>
         </div>
-        @if (listing().loading || reading()?.loading) {
+        <p>
+          Reducing the recovery limit preserves existing items. Restore files to free Recycle Bin
+          space.
+        </p>
+        <button type="button" [disabled]="!validLimits() || limitsSaving()" (click)="saveLimits()">
+          Save limits
+        </button>
+      } @else if (!error()) {
+        <p role="status">Loading file settings…</p>
+      }
+    </section>
+  } @else if (view() === 'trash' || view() === 'activity') {
+    <section class="panel auxiliary">
+      <h2>{{ view() === 'trash' ? 'Recycle Bin' : 'File activity' }}</h2>
+      @if (auxiliary()?.error; as issue) {
+        <p class="amber" role="alert">{{ issue }}</p>
+      } @else if (auxiliary(); as data) {
+        @if (view() === 'trash') {
+          @for (item of data.trash; track item.id) {
+            <div class="row inset auxiliary-row">
+              <div>
+                <strong>{{ item.path }}</strong>
+                <p>
+                  {{ item.kind }} · {{ size(item.size) }} · {{ item.removedAt | date: 'medium' }}
+                </p>
+              </div>
+              <button type="button" class="end" (click)="restore(item)">Restore</button>
+            </div>
+          } @empty {
+            <p>The Recycle Bin is empty.</p>
+          }
+        } @else {
+          @for (item of data.activity; track item.id) {
+            <div class="row inset auxiliary-row">
+              <div>
+                <strong>{{ item.action }} · {{ item.path }}</strong>
+                <p>{{ item.status }} · {{ item.at | date: 'medium' }}</p>
+                @if (item.destination !== null && item.destination !== item.path) {
+                  <p>To {{ item.destination }}</p>
+                }
+                <small>{{ item.id }}</small>
+              </div>
+              @if (item.status === 'unknown' && item.code !== 'OPERATOR_CHECKED') {
+                <button class="end" type="button" (click)="acknowledge(item)">Mark checked</button>
+              }
+            </div>
+          } @empty {
+            <p>No file operations recorded.</p>
+          }
+        }
+      } @else {
+        <p role="status">Loading…</p>
+      }
+    </section>
+  } @else if (view() === 'transfers') {
+    <div class="detail-layout">
+      <section class="panel">
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#arrow-down-up" /></svg>
+          <h2>Transfers</h2>
+        </div>
+        <input
+          type="search"
+          class="monitor-search transfer-search"
+          aria-label="Filter transfers"
+          placeholder="Filter queue"
+          [value]="transferSearch()"
+          (input)="transferSearch.set($any($event.target).value)"
+        />
+        @if (auxiliary()?.error; as issue) {
+          <p role="status" class="amber">{{ issue }}</p>
+        }
+        <div class="file-table-scroll">
+          <table class="file-table transfers-table">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Direction</th>
+                <th scope="col">Progress</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of visibleTransfers(); track item.id) {
+                <tr [class.selected]="activeTransfer()?.id === item.id">
+                  <td>
+                    <button
+                      class="table-name"
+                      type="button"
+                      [attr.aria-pressed]="activeTransfer()?.id === item.id"
+                      (click)="transferSelected.set(item.id)"
+                    >
+                      {{ item.name }}
+                    </button>
+                  </td>
+                  <td>{{ item.direction }}</td>
+                  <td>
+                    @if (item.status === 'Completed' || item.status === 'Received by browser') {
+                      <div class="row transfer-progress">
+                        <span>100%</span
+                        ><progress max="100" value="100" aria-label="Transfer complete"></progress>
+                      </div>
+                    } @else if (item.status === 'Sending' || item.status === 'Receiving') {
+                      <progress max="100" aria-label="Transfer in progress"></progress>
+                    } @else {
+                      <span aria-label="Progress unknown">—</span>
+                    }
+                  </td>
+                  <td>
+                    <span
+                      class="state-chip"
+                      [class.green]="
+                        item.status === 'Completed' || item.status === 'Received by browser'
+                      "
+                      [class.amber]="item.status === 'Failed' || item.status === 'Result unknown'"
+                      >{{ item.status }}</span
+                    >
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4">
+                    {{
+                      transferSearch().trim() ? 'No matching transfers.' : 'No transfers recorded.'
+                    }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <aside class="panel inspector">
+        @if (activeTransfer(); as item) {
+          <div class="row panel-title">
+            <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#file-text" /></svg>
+            <h2>{{ item.name }}</h2>
+          </div>
+          <dl class="file-facts">
+            <dt>Workspace path</dt>
+            <dd>{{ item.path }}</dd>
+            <dt>Size</dt>
+            <dd>{{ size(item.size) }}</dd>
+            <dt>Status</dt>
+            <dd>{{ item.status }}</dd>
+          </dl>
+        } @else {
+          <div class="row panel-title"><h2>Transfer details</h2></div>
+          <p>Select a transfer to inspect its path and status.</p>
+        }
+      </aside>
+    </div>
+  } @else if (activeEditor(); as editing) {
+    <div class="row editor-path">
+      <button type="button" (click)="discard()">← Explorer</button>
+      <p class="path-text">Workspace <span aria-hidden="true">›</span> {{ editing.path }}</p>
+      @if (dirty()) {
+        <span class="state-chip amber end">Unsaved changes</span>
+      }
+    </div>
+    <div class="detail-layout">
+      <section class="panel editor">
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#file-text" /></svg>
+          <h2>{{ editing.path.split('/').at(-1) }}</h2>
+          <span class="end muted">UTF-8 · {{ size(draftBytes()) }}</span>
+        </div>
+        <div class="row editor-tools">
+          <div class="row segmented" role="group" aria-label="Editor mode">
+            <button
+              type="button"
+              [attr.aria-pressed]="editingMode() === 'editor'"
+              (click)="editingMode.set('editor')"
+            >
+              Editor
+            </button>
+            <button
+              type="button"
+              [attr.aria-pressed]="editingMode() === 'diff'"
+              (click)="editingMode.set('diff')"
+            >
+              Diff
+            </button>
+          </div>
+          <div class="row tools end">
+            <button type="button" [disabled]="!undoDraft().length" (click)="stepDraft(true)">
+              Undo
+            </button>
+            <button type="button" [disabled]="!redoDraft().length" (click)="stepDraft(false)">
+              Redo
+            </button>
+            <button
+              type="button"
+              [attr.aria-expanded]="findOpen()"
+              (click)="editingMode.set('editor'); findOpen.set(!findOpen())"
+            >
+              Find &amp; replace
+            </button>
+          </div>
+        </div>
+        @if (editingMode() === 'editor') {
+          @if (findOpen()) {
+            <div class="row tools find-tools">
+              <input
+                aria-label="Find text"
+                placeholder="Find text"
+                [value]="find()"
+                (input)="find.set($any($event.target).value)"
+              />
+              <button type="button" [disabled]="!find()" (click)="findNext(document)">
+                Find next
+              </button>
+              <input
+                aria-label="Replacement text"
+                placeholder="Replace with"
+                [value]="replacement()"
+                (input)="replacement.set($any($event.target).value)"
+              />
+              <button
+                type="button"
+                [disabled]="!find() || !draft().includes(find())"
+                (click)="replaceMatches()"
+              >
+                Replace all
+              </button>
+            </div>
+          }
+          <textarea
+            #document
+            aria-label="File editor"
+            [value]="draft()"
+            (input)="setDraft(document.value)"
+            spellcheck="false"
+          ></textarea>
+        } @else {
+          <div class="diff-view">
+            <section>
+              <h3>Opened version</h3>
+              <pre class="inset previous-text">{{ editing.content }}</pre>
+            </section>
+            <section>
+              <h3>Your draft</h3>
+              <pre class="inset draft-text">{{ draft() }}</pre>
+            </section>
+          </div>
+        }
+        <div class="row tools editor-footer">
+          <button type="button" (click)="discard()">Discard</button>
+          <button
+            type="button"
+            class="primary"
+            [disabled]="!dirty() || draftBytes() > 65536"
+            (click)="save()"
+          >
+            Review &amp; save
+          </button>
+          @if (dirty()) {
+            <button type="button" [disabled]="draftBytes() > 65536" (click)="saveDraftAs()">
+              Save draft as
+            </button>
+          }
+        </div>
+      </section>
+      <aside class="panel inspector">
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
+          <h2>Change summary</h2>
+        </div>
+        @if (firstDifference(); as difference) {
+          <div class="change-summary" aria-label="First changed line">
+            @if (difference.previous !== undefined) {
+              <code class="previous-text">− {{ difference.previous }}</code>
+            }
+            @if (difference.updated !== undefined) {
+              <code class="draft-text">+ {{ difference.updated }}</code>
+            }
+          </div>
+        }
+        <dl class="file-facts">
+          <dt>Owner</dt>
+          <dd>{{ selected()?.owner ?? '—' }}</dd>
+          <dt>Permissions</dt>
+          <dd>{{ modeLabel(selected()?.mode) }}</dd>
+          <dt>Current version</dt>
+          <dd>
+            {{
+              reading()?.data?.version === editing.version
+                ? 'Matches'
+                : reading()?.data
+                  ? 'Changed'
+                  : 'Unavailable'
+            }}
+          </dd>
+          <dt>Backup on save</dt>
+          <dd>Required</dd>
+        </dl>
+        @if (reading()?.data; as latest) {
+          @if (latest.version !== editing.version) {
+            <p class="amber" role="status">
+              The server file changed. Compare the versions before saving.
+            </p>
+            <details>
+              <summary>Current server version</summary>
+              <pre class="inset">{{ latest.content }}</pre>
+            </details>
+            <button type="button" (click)="useCurrentVersion()">Use current version as base</button>
+          }
+        }
+      </aside>
+    </div>
+  } @else {
+    <div class="row explorer-toolbar">
+      <div class="row history-tools" role="group" aria-label="Folder navigation">
+        <button
+          type="button"
+          aria-label="Previous folder"
+          [disabled]="history().index === 0"
+          (click)="goHistory(-1)"
+        >
+          ←
+        </button>
+        <button
+          type="button"
+          aria-label="Next folder"
+          [disabled]="history().index >= history().paths.length - 1"
+          (click)="goHistory(1)"
+        >
+          →
+        </button>
+        @if (path()) {
+          <a
+            class="file-control"
+            routerLink="/files"
+            [queryParams]="link(parent())"
+            aria-label="Parent folder"
+            >↑</a
+          >
+        } @else {
+          <button type="button" aria-label="Parent folder" disabled>↑</button>
+        }
+      </div>
+      <nav class="row inset breadcrumbs" aria-label="Folder path">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
+        <a routerLink="/files" [queryParams]="link()" [attr.aria-current]="path() ? null : 'page'">
+          {{ locationLabel() }}
+        </a>
+        @for (crumb of crumbs(); track crumb.path; let last = $last) {
+          <span aria-hidden="true">›</span>
+          @if (last) {
+            <strong aria-current="page">{{ crumb.name }}</strong>
+          } @else {
+            <a routerLink="/files" [queryParams]="link(crumb.path)">{{ crumb.name }}</a>
+          }
+        }
+      </nav>
+      <label class="folder-search">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#search" /></svg>
+        <input
+          type="search"
+          aria-label="Search this folder"
+          placeholder="Search this folder"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+          maxlength="255"
+        />
+      </label>
+      @if (writable()) {
+        <div class="row create-tools">
+          <details #newMenu class="action-menu">
+            <summary class="file-control">+ New <span aria-hidden="true">⌄</span></summary>
+            <div class="menu-surface">
+              <button
+                type="button"
+                [disabled]="listing().loading || !!listing().error"
+                (click)="newMenu.open = false; editAction('mkdir')"
+              >
+                New folder
+              </button>
+              <button
+                type="button"
+                [disabled]="listing().loading || !!listing().error"
+                (click)="newMenu.open = false; editAction('create')"
+              >
+                New text file
+              </button>
+            </div>
+          </details>
+          <button
+            class="primary"
+            type="button"
+            [disabled]="listing().loading || !!listing().error"
+            (click)="upload.click()"
+          >
+            ↑ Upload
+          </button>
+          <input #upload type="file" multiple hidden (change)="chooseFiles(upload)" />
+        </div>
+      }
+    </div>
+
+    <div class="workspace">
+      <aside class="panel folder-panel" aria-label="Folders">
+        <nav class="file-locations" aria-label="Locations">
+          <a routerLink="/files" [attr.aria-current]="writable() ? 'location' : null">Workspace</a>
+          <a
+            routerLink="/files"
+            [queryParams]="{ location: 'system' }"
+            [attr.aria-current]="location() === 'system' ? 'location' : null"
+            >Debian /</a
+          >
+          <details class="disk-locations" open>
+            <summary>Disks</summary>
+            @if (deviceInventory(); as devices) {
+              <ul>
+                @for (disk of devices; track disk.device + ':' + disk.mountPath) {
+                  <li>
+                    @if (disk.target; as target) {
+                      <a
+                        routerLink="/files"
+                        [queryParams]="{ location: target }"
+                        [attr.aria-current]="
+                          location() === target && target !== 'system' ? 'location' : null
+                        "
+                        >{{ disk.device }} · {{ disk.mountPath }}</a
+                      >
+                    } @else {
+                      <span>{{ disk.device }}</span>
+                    }
+                    <small>
+                      {{ size(disk.size) }}
+                      @if (disk.filesystem && disk.filesystem !== 'swap') {
+                        · {{ disk.filesystem }}
+                      }
+                      @if (!disk.target) {
+                        @if (disk.filesystem === 'swap') {
+                          · Swap
+                        } @else if (disk.mountPath) {
+                          · Restricted
+                        } @else if (disk.type === 'disk' && !disk.filesystem) {
+                          · Disk
+                        } @else {
+                          · Not mounted
+                        }
+                      }
+                    </small>
+                  </li>
+                } @empty {
+                  <li>No disks detected.</li>
+                }
+              </ul>
+            } @else if (deviceInventory() === null) {
+              <p>Disk inventory unavailable.</p>
+            } @else {
+              <p role="status">Loading disks…</p>
+            }
+          </details>
+        </nav>
+        <app-folder-tree [path]="path()" [location]="location()" [revision]="revision()" />
+      </aside>
+      <section
+        class="panel files-panel"
+        (dragover)="$event.preventDefault()"
+        (drop)="drop($event)"
+        (keydown)="keyboard($event)"
+      >
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
+          <h2>Files</h2>
+          @if (!writable()) {
+            <span class="state-chip end">Read only</span>
+          }
+        </div>
+        <div class="row file-actions" aria-label="File actions">
+          @if (writable()) {
+            <button type="button" [disabled]="!selection().length" (click)="editAction('copy')">
+              Copy
+            </button>
+            <button type="button" [disabled]="!selection().length" (click)="editAction('move')">
+              Move
+            </button>
+            <button
+              type="button"
+              [disabled]="selection().length !== 1"
+              (click)="editAction('rename')"
+            >
+              Rename
+            </button>
+            <button
+              type="button"
+              [disabled]="selection().length !== 1 || selection()[0]?.kind !== 'file'"
+              (click)="download(selection()[0].name)"
+            >
+              Download
+            </button>
+            <details #more class="action-menu">
+              <summary class="file-control">More <span aria-hidden="true">⌄</span></summary>
+              <div class="menu-surface">
+                <button
+                  type="button"
+                  [disabled]="!selection().length"
+                  (click)="more.open = false; copyToClipboard('copy')"
+                >
+                  Copy to clipboard
+                </button>
+                <button
+                  type="button"
+                  [disabled]="!selection().length"
+                  (click)="more.open = false; copyToClipboard('move')"
+                >
+                  Cut
+                </button>
+                <button
+                  type="button"
+                  [disabled]="!clipboard()"
+                  (click)="more.open = false; paste()"
+                >
+                  Paste
+                </button>
+                <button
+                  type="button"
+                  [disabled]="!selection().length"
+                  (click)="more.open = false; editAction('trash')"
+                >
+                  Delete
+                </button>
+              </div>
+            </details>
+          }
+          <div class="row segmented end" role="group" aria-label="File view">
+            <button type="button" [attr.aria-pressed]="!grid()" (click)="grid.set(false)">
+              List
+            </button>
+            <button type="button" [attr.aria-pressed]="grid()" (click)="grid.set(true)">
+              Grid
+            </button>
+          </div>
+        </div>
+
+        <ng-template #fileCheckbox let-item>
+          @if (writable()) {
+            <input
+              type="checkbox"
+              [checked]="checked().includes(item.name)"
+              (change)="toggle(item.name)"
+              [attr.aria-label]="'Select ' + item.name"
+            />
+          }
+        </ng-template>
+        <ng-template #fileLink let-item>
+          @if (item.blocked) {
+            <span class="row filename">
+              <strong>{{ item.name }}</strong>
+              <small>Restricted</small>
+            </span>
+          } @else {
+            <a
+              class="row filename"
+              routerLink="/files"
+              [queryParams]="
+                item.kind === 'folder' ? link(child(item.name)) : link(path(), item.name)
+              "
+              [attr.aria-current]="file() === item.name ? 'true' : null"
+            >
+              <svg
+                class="icon"
+                viewBox="0 0 24 24"
+                [class.folder-icon]="item.kind === 'folder'"
+                aria-hidden="true"
+              >
+                @if (item.kind === 'folder') {
+                  <path
+                    d="M2.5 6.5a1 1 0 0 1 1-1h5l2 2h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                  />
+                } @else {
+                  <use href="ui/icons.svg#file-text" />
+                }
+              </svg>
+              <strong>{{ item.name }}</strong>
+            </a>
+          }
+        </ng-template>
+
+        @if (listing().loading) {
+          <p role="status">Loading folder…</p>
+        } @else if (listing().error; as issue) {
+          <p role="alert" class="amber">{{ issue }}</p>
+          @if (path()) {
+            <a class="purple" routerLink="/files" [queryParams]="link()">Return to location root</a>
+          }
+        } @else if (listing().data; as folder) {
+          @if (folder.truncated) {
+            <p class="amber" role="status">The scan limit was reached. Some entries are omitted.</p>
+          }
+          @if (grid()) {
+            <button type="button" class="sort" (click)="descending.set(!descending())">
+              {{ descending() ? 'Name ↓' : 'Name ↑' }}
+            </button>
+            <ul class="tiles">
+              @for (item of entries(); track item.name) {
+                <li
+                  class="inset tile"
+                  [class.read-only]="!writable()"
+                  [class.selected]="file() === item.name || checked().includes(item.name)"
+                >
+                  <ng-container *ngTemplateOutlet="fileCheckbox; context: { $implicit: item }" />
+                  <ng-container *ngTemplateOutlet="fileLink; context: { $implicit: item }" />
+                  <small>{{ item.kind === 'folder' ? 'Folder' : size(item.size) }}</small>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="file-table-scroll">
+              <table class="file-table entries">
+                <thead>
+                  <tr>
+                    @if (writable()) {
+                      <th scope="col" class="check-column" aria-label="Selection"></th>
+                    }
+                    <th scope="col" [attr.aria-sort]="descending() ? 'descending' : 'ascending'">
+                      <button
+                        type="button"
+                        class="table-name"
+                        (click)="descending.set(!descending())"
+                      >
+                        {{ descending() ? 'Name ↓' : 'Name ↑' }}
+                      </button>
+                    </th>
+                    <th scope="col" class="size-column">Size</th>
+                    <th scope="col" class="desktop-column">Owner</th>
+                    <th scope="col" class="desktop-column">Permissions</th>
+                    <th scope="col" class="modified-column">Modified</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of entries(); track item.name) {
+                    <tr [class.selected]="file() === item.name || checked().includes(item.name)">
+                      @if (writable()) {
+                        <td class="check-column">
+                          <ng-container
+                            *ngTemplateOutlet="fileCheckbox; context: { $implicit: item }"
+                          />
+                        </td>
+                      }
+                      <td>
+                        <ng-container *ngTemplateOutlet="fileLink; context: { $implicit: item }" />
+                      </td>
+                      <td class="size-column">{{ size(item.size) }}</td>
+                      <td class="desktop-column">{{ item.owner ?? '—' }}</td>
+                      <td class="desktop-column mode">{{ permissions(item.mode) }}</td>
+                      <td class="modified-column">
+                        <time [attr.datetime]="item.modifiedAt">{{
+                          item.modifiedAt
+                            | date: preferences.dateTimeFormat() : preferences.timeZone()
+                        }}</time>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (!entries().length) {
+            <p role="status" class="folder-empty">
+              {{
+                search().trim()
+                  ? 'No visible entries match this search.'
+                  : 'This folder has no visible entries.'
+              }}
+            </p>
+          }
+          <div class="row file-footer">
+            <span>{{ entries().length }} items</span>
+            @if (writable()) {
+              <span>· {{ selection().length }} selected</span>
+              <span class="end">Drop files here to upload</span>
+            }
+          </div>
+          @if (folder.next || pages().length > 1) {
+            <div class="row tools paging" aria-label="Folder pages">
+              <button type="button" [disabled]="pages().length === 1" (click)="previousPage()">
+                Previous
+              </button>
+              <span>Page {{ pages().length }} · Search filters this page</span>
+              <button type="button" [disabled]="!folder.next" (click)="nextPage()">Next</button>
+            </div>
+          }
+        }
+      </section>
+
+      <aside
+        class="panel inspector"
+        [class.empty-inspector]="!file()"
+        aria-labelledby="file-preview-title"
+      >
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#file-text" /></svg>
+          <h2 #previewHeading id="file-preview-title" tabindex="-1">
+            {{ selected()?.name ?? 'Preview' }}
+          </h2>
+          @if (file()) {
+            <a
+              class="end purple close-preview"
+              routerLink="/files"
+              [queryParams]="link(path())"
+              aria-label="Close preview"
+              >×</a
+            >
+          }
+        </div>
+        @if (file() && (listing().loading || reading()?.loading)) {
           <p role="status">Loading preview…</p>
         } @else if (selected(); as item) {
-          <h3>{{ item.name }}</h3>
-          <p>
-            {{ size(item.size) }} ·
-            {{ item.modifiedAt | date: preferences.dateTimeFormat() : preferences.timeZone() }}
-          </p>
+          <div class="row file-type">
+            <span class="state-chip">{{
+              item.name.split('.').at(-1) === item.name
+                ? 'File'
+                : item.name.split('.').at(-1)?.toUpperCase()
+            }}</span><span>{{ size(item.size) }}</span>
+          </div>
+          <dl class="file-facts">
+            <dt>Owner</dt>
+            <dd>{{ item.owner ?? '—' }}</dd>
+            <dt>Group</dt>
+            <dd>{{ item.groupId ?? '—' }}</dd>
+            <dt>Permissions</dt>
+            <dd class="mode">{{ modeLabel(item.mode) }}</dd>
+            <dt>Modified</dt>
+            <dd>
+              {{ item.modifiedAt | date: preferences.dateTimeFormat() : preferences.timeZone() }}
+            </dd>
+          </dl>
+          <h3>Preview</h3>
           @if (!item.preview) {
-            <p>Preview is available for TXT, Markdown and CSV files up to 64 KiB.</p>
-          } @else if (reading()?.error; as error) {
-            <p class="amber" role="alert">{{ error }}</p>
+            <p>
+              {{
+                writable()
+                  ? 'Preview is available for TXT, Markdown and CSV files up to 64 KiB.'
+                  : 'No text preview is available for this file.'
+              }}
+            </p>
+          } @else if (reading()?.error; as issue) {
+            <p class="amber" role="alert">{{ issue }}</p>
           } @else if (reading()?.data; as value) {
             @if (value.content) {
               <pre class="inset" tabindex="0" aria-label="File contents">{{ value.content }}</pre>
@@ -131,10 +868,125 @@
               <p>This file is empty.</p>
             }
           }
+          @if (writable()) {
+            <div class="row tools inspector-actions">
+              @if (reading()?.data) {
+                <button class="primary" type="button" (click)="edit()">Open editor →</button>
+              }
+              <button type="button" (click)="download(item.name)">Download</button>
+            </div>
+          }
         } @else {
-          <p role="status">This file is unavailable in the visible folder.</p>
+          <p>
+            {{
+              file()
+                ? 'This file is unavailable in the visible folder.'
+                : 'Select a file to see its details and preview.'
+            }}
+          </p>
         }
       </aside>
+    </div>
+    @if (transfers()[0]; as item) {
+      <div class="row inset transfer-summary">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#arrow-down-up" /></svg>
+        <strong>Transfers</strong><span class="state-chip">{{ item.status }}</span
+        ><span class="filename">{{ item.name }}</span>
+        <a
+          class="end purple"
+          routerLink="/files"
+          [queryParams]="link(path(), undefined, 'transfers')"
+          >View transfers →</a
+        >
+      </div>
     }
-  </div>
+  }
+  <dialog
+    #operationDialog
+    class="operation-dialog panel"
+    aria-labelledby="file-operation-heading"
+    (cancel)="$event.preventDefault(); closeDialog()"
+  >
+    @if (dialog(); as task) {
+      <h2 id="file-operation-heading">{{ task.title }}</h2>
+      @if (task.items.length) {
+        <p>From {{ task.folder || 'Workspace' }}</p>
+        <ul>
+          @for (item of task.items; track item.name) {
+            <li>{{ item.name }}</li>
+          }
+        </ul>
+      }
+      @switch (task.action) {
+        @case ('trash') {
+          <p>Move the listed items to the Recycle Bin? You can restore them to the workspace.</p>
+        }
+        @case ('upload') {
+          <p>To {{ task.folder || 'Workspace' }}</p>
+          <ul>
+            @for (item of uploads(); track $index) {
+              <li>
+                <label
+                  ><input
+                    #include
+                    type="checkbox"
+                    [disabled]="running()"
+                    [checked]="item.selected"
+                    (change)="updateUpload($index, { selected: include.checked })"
+                  />
+                  {{ item.file.name }} · {{ size(item.file.size) }}</label
+                >
+                <input
+                  #uploadName
+                  [attr.aria-label]="'Save as ' + item.file.name"
+                  [value]="item.name"
+                  (input)="updateUpload($index, { name: uploadName.value })"
+                  [disabled]="!item.selected || running()"
+                  maxlength="255"
+                />
+              </li>
+            }
+          </ul>
+        }
+        @case ('save') {
+          <p>{{ task.folder }} · The previous version will be backed up before saving.</p>
+        }
+        @default {
+          <label>
+            {{
+              task.action === 'restore' || task.action === 'copy' || task.action === 'move'
+                ? 'Destination path in workspace'
+                : 'Name'
+            }}
+            <input
+              #name
+              [value]="destination()"
+              (input)="destination.set(name.value)"
+              maxlength="1024"
+            />
+          </label>
+          @if (task.action === 'copy' || task.action === 'move') {
+            <p>Leave blank to use the workspace root.</p>
+          }
+        }
+      }
+      <div class="row tools">
+        @if (running() && task.action === 'upload') {
+          <button type="button" [disabled]="cancelling()" (click)="cancelUpload()">
+            {{ cancelling() ? 'Cancelling…' : 'Cancel transfer' }}
+          </button>
+        } @else {
+          <button type="button" [disabled]="running()" (click)="closeDialog()">Cancel</button>
+        }
+        <button
+          type="button"
+          class="end"
+          [disabled]="running() || !canConfirm()"
+          (click)="confirm()"
+        >
+          {{ running() ? 'Working…' : task.title }}
+        </button>
+      </div>
+    }
+  </dialog>
 </div>

@@ -32,9 +32,12 @@ import {
 import { registerServiceAdmin } from './modules/administration/service-admin.routes.js';
 import type { ServiceActionExecutor } from './modules/administration/service-action.types.js';
 import { registerWorkspace } from './modules/workspace/workspace.routes.js';
+import { registerWorkspaceWrites } from './modules/workspace/workspace-write.routes.js';
+import type { LinuxWorkspaceFiles } from './infrastructure/linux/workspace-files.provider.js';
 import { registerNginx } from './modules/nginx/nginx.routes.js';
 import { registerFirewall } from './modules/firewall/firewall.routes.js';
 import type { LinuxWorkspace } from './infrastructure/linux/workspace.provider.js';
+import type { LinuxFileLocations } from './infrastructure/linux/file-locations.provider.js';
 import type { LinuxNginxSite } from './infrastructure/linux/nginx-site.provider.js';
 import type { LinuxUfwStatus } from './infrastructure/linux/ufw-status.provider.js';
 
@@ -49,6 +52,8 @@ export async function buildApp(options: {
   tls?: ServerOptions;
   serviceAdmin?: { file: string; executor: ServiceActionExecutor };
   workspace?: Pick<LinuxWorkspace, 'list' | 'preview'>;
+  fileLocations?: LinuxFileLocations;
+  workspaceWrite?: { provider: LinuxWorkspaceFiles; auditFile: string };
   nginxSite?: Pick<LinuxNginxSite, 'metadata'>;
   firewall?: Pick<LinuxUfwStatus, 'read'>;
 }) {
@@ -65,13 +70,24 @@ export async function buildApp(options: {
 
   installErrorHandler(app);
   const access = options.access
-    ? registerAccess(app, { ...options.access, serviceControl: !!options.serviceAdmin })
+    ? registerAccess(app, {
+        ...options.access,
+        serviceControl: !!options.serviceAdmin,
+        workspaceControl: !!options.workspaceWrite,
+      })
     : undefined;
   await registerDocumentation(app, !!access);
   if (access) registerAccessRoutes(app, access);
   if (access && options.serviceAdmin)
     registerServiceAdmin(app, access, options.serviceAdmin.file, options.serviceAdmin.executor);
-  if (access && options.workspace) registerWorkspace(app, options.workspace);
+  if (access && options.workspace) registerWorkspace(app, options.workspace, options.fileLocations);
+  if (access && options.workspaceWrite)
+    registerWorkspaceWrites(
+      app,
+      access,
+      options.workspaceWrite.provider,
+      options.workspaceWrite.auditFile,
+    );
   if (access && options.nginxSite) registerNginx(app, options.nginxSite);
   if (access && options.firewall) registerFirewall(app, options.firewall);
 

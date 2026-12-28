@@ -1,96 +1,168 @@
-.heading,
+.file-heading,
 .tools,
-.breadcrumbs {
+.breadcrumbs,
+.view-bar,
+.editor-path,
+.explorer-toolbar,
+.file-actions,
+.editor-tools {
   flex-wrap: wrap;
 }
-.tools {
-  align-items: stretch;
+
+.file-heading {
+  justify-content: space-between;
 }
-.breadcrumbs {
-  flex: 1 1 16rem;
-  padding: 0.6rem 0.8rem;
+
+.file-heading h1 {
+  margin-block: 0.3rem 0;
 }
-.breadcrumbs > *,
-.filename,
-h3 {
-  overflow-wrap: anywhere;
-  min-width: 0;
+
+.location,
+.muted,
+.file-footer,
+.file-facts dt {
+  color: var(--color-text-muted);
 }
-.parent {
+
+.location {
+  margin: 0;
+}
+
+.location span,
+.path-text span {
+  margin-inline: 0.35rem;
+  color: var(--color-accent);
+}
+
+.view-bar {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.segmented {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  padding: 0.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-inset);
+}
+
+.segmented a,
+.segmented button {
   display: inline-flex;
   align-items: center;
-  padding: 0.6rem;
-}
-input {
-  max-width: 100%;
-  padding: 0.65rem;
-  background: var(--color-bg);
-  color: inherit;
-  border: 1px solid var(--color-line);
+  justify-content: center;
+  min-height: 36px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
-}
-.workspace {
-  display: grid;
-  gap: var(--gap);
-}
-.workspace.with-preview {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  align-items: start;
-}
-.sort {
-  margin: 0.6rem 0;
-}
-.entries {
-  display: grid;
-  gap: 0.45rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.entry {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 0.6fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.65rem;
+  background: transparent;
+  color: inherit;
   text-decoration: none;
-  overflow-wrap: anywhere;
 }
-.entry[aria-current] {
-  border-color: var(--color-accent);
-  background: var(--active);
+
+.segmented [aria-current='page'],
+.segmented [aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--color-accent) 46%, var(--color-border));
+  background: color-mix(in srgb, var(--color-accent) 37%, var(--color-inset));
 }
-.tiles {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+
+.utility-links {
+  flex-wrap: wrap;
 }
-.tiles .entry {
-  grid-template-columns: 1fr;
+
+.utility-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 0.35rem;
 }
-.filename .icon {
-  flex: none;
+
+.utility-links [aria-current='page'] {
+  color: var(--color-accent);
+  font-weight: 600;
 }
-pre {
-  margin-block: 1rem 0;
-  max-height: 28rem;
-  max-width: 100%;
-  overflow: auto;
-  padding: 0.75rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+
+@media (max-width: 1250px) {
+  .workspace {
+    grid-template-columns: minmax(9rem, 1fr) minmax(0, 4fr);
+  }
+
+  .workspace > .inspector {
+    grid-column: 2;
+  }
 }
-@media (max-width: 900px) {
-  .workspace.with-preview {
+
+@media (max-width: 930px) {
+  .desktop-column {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .workspace,
+  .detail-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .workspace > .inspector {
+    grid-column: auto;
+  }
+
+  .workspace > .empty-inspector {
+    display: none;
+  }
+
+  .folder-search {
+    flex: 1 1 12rem;
+  }
+
+  .folder-panel {
+    padding-bottom: 0;
+  }
+
+  .segmented a,
+  .segmented button,
+  .utility-links a,
+  .file-actions button,
+  .file-actions .file-control {
+    min-height: 44px;
+  }
 }
-@media (max-width: 600px) {
-  .entry {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .entry time {
-    grid-column: 1 / -1;
-  }
-  input {
-    width: 100%;
-  }
+
+.file-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0 0 1rem;
+}
+
+.file-facts dt,
+.file-facts dd {
+  min-width: 0;
+  margin: 0;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.file-facts dd {
+  padding-inline-start: 0.6rem;
+  text-align: right;
+}
+
+.close-preview {
+  font-size: 1.2rem;
+  text-decoration: none;
+}
+
+.state-chip {
+  align-self: center;
+  padding: 0.2rem 0.47rem;
+  border-radius: 0.34rem;
+  background: var(--color-inset);
+  font-size: 0.84rem;
+  line-height: 1.2;
 }

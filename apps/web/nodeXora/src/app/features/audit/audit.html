@@ -2,6 +2,7 @@
   <header class="row heading">
     <div>
       <h1>Audit Log</h1>
+      <a class="purple" routerLink="/files" [queryParams]="{ view: 'activity' }">File activity</a>
       <p>Review test service commands and their outcomes.</p>
     </div>
     <button class="end" type="button" (click)="refresh()">Refresh</button>

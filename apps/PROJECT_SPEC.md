@@ -958,12 +958,14 @@ unprivileged API user. The audit persists for 30 days. Reconciliation reads
 systemd state by operation ID. Read access to a service does not grant control.
 See the [systemctl reference](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html).
 
-NX14 allows authenticated read access to a private, dedicated workspace and
-metadata for the approved Nginx site. Linux opens workspace paths relative to
-pinned directory descriptors, denies links and mount crossing, and bounds
-preview size. Nginx declared metadata stays separate from the systemd unit and
-from effective runtime configuration. File writes and Nginx apply require a
-separate access policy and recovery approval.
+NX14 allows authenticated browsing of the private workspace, the Debian root,
+eligible mounted disks, and metadata for the approved Nginx site. Each browse
+location is scoped to one mount. Linux opens paths relative to pinned directory
+descriptors, denies links and mount crossing, and bounds preview size. File
+writes are limited to the private workspace. Deletion requires confirmation and
+moves items to a recoverable Recycle Bin. Nginx declared metadata stays separate
+from the systemd unit and from effective runtime configuration. Nginx apply
+requires a separate access policy and recovery approval.
 
 ## Mandatory Rules
 

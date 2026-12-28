@@ -1,5 +1,7 @@
 import { constants } from 'node:fs';
 import { lstat, open, opendir, readFile, type FileHandle } from 'node:fs/promises';
+import { userInfo } from 'node:os';
+import type { BigIntStats } from 'node:fs';
 import { AppError } from '../../common/errors/app-error.js';
 import {
   previewable,
@@ -12,33 +14,62 @@ import {
 const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 const fileFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 const entryLimit = 200;
-const scanLimit = 1000;
+const scanLimit = 5000;
 const sortNames = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
-const descriptor = (file: FileHandle) => '/proc/self/fd/' + file.fd;
+export const descriptor = (file: FileHandle) => '/proc/self/fd/' + file.fd;
 
-async function mountId(file: FileHandle) {
+export async function mountId(file: FileHandle) {
   const info = await readFile('/proc/self/fdinfo/' + file.fd, 'utf8');
   const id = /^mnt_id:\s+(\d+)$/m.exec(info)?.[1];
   if (!id) throw new Error('Workspace mount identity unavailable');
   return id;
 }
 
-function denied(): never {
+export function denied(): never {
   throw new AppError('WORKSPACE_PATH_DENIED', 'Workspace entry unavailable', 403);
 }
 
-export class LinuxWorkspace {
-  constructor(private readonly root: string) {}
+type ReadScope = {
+  openRoot: () => Promise<FileHandle>;
+  canBrowse: (parts: string[]) => boolean;
+  canPreview: (parts: string[], stat: BigIntStats) => boolean;
+};
 
-  private async inFolder<T>(
+export async function openLocation(parts: string[], expectedMount?: string) {
+  let folder = await open('/', directoryFlags);
+  try {
+    for (const part of parts) {
+      const child = await open(descriptor(folder) + '/' + part, directoryFlags);
+      const parent = folder;
+      folder = child;
+      await parent.close();
+    }
+    if (expectedMount !== undefined && (await mountId(folder)) !== expectedMount) denied();
+    return folder;
+  } catch (error) {
+    await folder.close();
+    throw error;
+  }
+}
+
+export class LinuxWorkspace {
+  constructor(
+    private readonly root: string,
+    private readonly scope?: ReadScope,
+  ) {}
+
+  protected async inFolder<T>(
     parts: string[],
     use: (folder: FileHandle, mount: string) => Promise<T>,
   ) {
     try {
-      let folder = await open(this.root, directoryFlags);
+      if (this.scope && !this.scope.canBrowse(parts)) denied();
+      let folder = this.scope ? await this.scope.openRoot() : await open(this.root, directoryFlags);
       try {
-        const owner = await folder.stat();
-        if (owner.uid !== process.getuid?.() || (owner.mode & 0o077) !== 0) denied();
+        if (!this.scope) {
+          const owner = await folder.stat();
+          if (owner.uid !== process.getuid?.() || (owner.mode & 0o077) !== 0) denied();
+        }
         const mount = await mountId(folder);
         for (const part of parts) {
           const child = await open(descriptor(folder) + '/' + part, directoryFlags);
@@ -56,49 +87,88 @@ export class LinuxWorkspace {
     }
   }
 
-  list(path: string) {
-    return this.inFolder(workspaceParts(path), async (folder, mount) => {
+  list(path: string, cursor?: string) {
+    const parts = workspaceParts(path);
+    return this.inFolder(parts, async (folder, mount) => {
+      const owner = userInfo();
+      const version = entryVersion(await folder.stat({ bigint: true }));
+      const offset = cursor ? Number(cursor.split(':').at(-1)) : 0;
+      if (
+        cursor &&
+        (!Number.isSafeInteger(offset) ||
+          offset < entryLimit ||
+          offset % entryLimit ||
+          cursor !== version + ':' + offset)
+      ) {
+        throw new AppError(
+          'WORKSPACE_ENTRY_CHANGED',
+          'The folder changed. Reload the first page',
+          409,
+        );
+      }
       const entries: {
         name: string;
         kind: 'folder' | 'file';
         size: number | null;
         modifiedAt: string;
         preview: boolean;
+        version: string;
+        owner: string;
+        groupId: number;
+        mode: number;
+        blocked?: boolean;
       }[] = [];
       const iterator = await opendir(descriptor(folder));
       let scanned = 0;
       let truncated = false;
       for await (const entry of iterator) {
-        if (++scanned > scanLimit || entries.length >= entryLimit) {
+        if (++scanned > scanLimit) {
           truncated = true;
           break;
         }
         if (!safeName(entry.name) || (!entry.isDirectory() && !entry.isFile())) continue;
-        const stat = await lstat(descriptor(folder) + '/' + entry.name).catch(
+        const stat = await lstat(descriptor(folder) + '/' + entry.name, { bigint: true }).catch(
           (error: NodeJS.ErrnoException) => {
             if (error.code === 'ENOENT') return null;
             throw error;
           },
         );
-        if (!stat || (!stat.isDirectory() && (!stat.isFile() || stat.nlink !== 1))) continue;
+        if (!stat || (!stat.isDirectory() && (!stat.isFile() || stat.nlink !== 1n))) continue;
         const kind = stat.isDirectory() ? 'folder' : 'file';
+        const entryParts = [...parts, entry.name];
+        let blocked = false;
         if (kind === 'folder') {
-          const child = await open(descriptor(folder) + '/' + entry.name, directoryFlags).catch(
-            () => null,
-          );
-          if (!child) continue;
-          try {
-            if ((await mountId(child)) !== mount) continue;
-          } finally {
-            await child.close();
+          blocked = this.scope?.canBrowse(entryParts) === false;
+          if (!blocked) {
+            const child = await open(descriptor(folder) + '/' + entry.name, directoryFlags).catch(
+              () => null,
+            );
+            blocked = !child;
+            if (child) {
+              try {
+                blocked = (await mountId(child)) !== mount;
+              } finally {
+                await child.close();
+              }
+            }
           }
+          if (blocked && !this.scope) continue;
         }
         entries.push({
           name: entry.name,
           kind,
-          size: kind === 'file' ? stat.size : null,
+          size: kind === 'file' ? Number(stat.size) : null,
           modifiedAt: stat.mtime.toISOString(),
-          preview: kind === 'file' && stat.size <= previewBytes && previewable(entry.name),
+          preview:
+            kind === 'file' &&
+            stat.size <= previewBytes &&
+            previewable(entry.name) &&
+            this.scope?.canPreview(entryParts, stat) !== false,
+          version: entryVersion(stat),
+          owner: stat.uid === BigInt(owner.uid) ? owner.username : 'UID ' + stat.uid,
+          groupId: Number(stat.gid),
+          mode: Number(stat.mode & 0o7777n),
+          ...(blocked ? { blocked } : {}),
         });
       }
       entries.sort((a, b) =>
@@ -108,7 +178,15 @@ export class LinuxWorkspace {
             ? -1
             : 1,
       );
-      return { path, entries, truncated };
+      if (entryVersion(await folder.stat({ bigint: true })) !== version)
+        throw new AppError(
+          'WORKSPACE_ENTRY_CHANGED',
+          'The folder changed. Reload the first page',
+          409,
+        );
+      const next =
+        offset + entryLimit < entries.length ? version + ':' + (offset + entryLimit) : null;
+      return { path, entries: entries.slice(offset, offset + entryLimit), truncated, next };
     });
   }
 
@@ -126,6 +204,7 @@ export class LinuxWorkspace {
       try {
         const before = await file.stat({ bigint: true });
         if (!before.isFile() || before.nlink !== 1n || (await mountId(file)) !== mount) denied();
+        if (this.scope?.canPreview([...parts, name], before) === false) denied();
         if (before.size > previewBytes)
           throw new AppError('WORKSPACE_PREVIEW_TOO_LARGE', 'File is too large to preview', 413);
         const limit = Number(before.size) + 1;
@@ -159,10 +238,21 @@ export class LinuxWorkspace {
             415,
           );
         }
-        return { path, name, size: length, modifiedAt: before.mtime.toISOString(), content };
+        return {
+          path,
+          name,
+          size: length,
+          modifiedAt: before.mtime.toISOString(),
+          content,
+          version: entryVersion(before),
+        };
       } finally {
         await file.close();
       }
     });
   }
+}
+
+export function entryVersion(stat: import('node:fs').BigIntStats) {
+  return [stat.dev, stat.ino, stat.ctimeNs, stat.mtimeNs, stat.size].join(':');
 }
