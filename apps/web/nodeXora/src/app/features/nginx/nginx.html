@@ -1,0 +1,87 @@
+<div class="page">
+  <header class="row heading">
+    <div>
+      <h1>Nginx</h1>
+      <p>Inspect the service and approved site metadata.</p>
+    </div>
+    <button class="end" type="button" [disabled]="current()?.loading" (click)="refresh()">
+      Refresh now
+    </button>
+  </header>
+
+  <div class="summary">
+    <section class="panel">
+      <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
+        <h2>System service</h2>
+      </div>
+      <strong [class.green]="running()">{{ status() | titlecase }}</strong>
+      <p>system / {{ unit.name }}</p>
+      @if (current()?.unit) {
+        <a
+          class="purple"
+          routerLink="/services"
+          [queryParams]="{ unit: unit.name, scope: unit.scope }"
+          >View service details</a
+        >
+      }
+    </section>
+    <section class="panel">
+      <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#radio" /></svg>
+        <h2>Approved site</h2>
+      </div>
+      @if (current()?.config?.site; as value) {
+        <strong>
+          {{
+            value.names.length === 1 && value.names[0] === '_'
+              ? 'Server name: _'
+              : value.names.join(', ') || 'No supported server names declared'
+          }}
+        </strong>
+        <p>Configuration on disk</p>
+      } @else {
+        <p role="status">
+          {{ current()?.loading ? 'Reading configuration…' : 'Site metadata unavailable.' }}
+        </p>
+      }
+    </section>
+    <section class="panel">
+      <div class="row panel-title">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#shield" /></svg>
+        <h2>TLS listeners</h2>
+      </div>
+      <strong>{{ declaredTls() }}</strong>
+      <p>Declarations in this file</p>
+    </section>
+  </div>
+
+  @if (current()?.config?.site; as value) {
+    <section class="panel listeners">
+      <h2>Declared listeners</h2>
+      @if (value.listeners.length) {
+        <ul class="entries">
+          @for (listener of value.listeners; track $index) {
+            <li class="inset">
+              <strong>Port {{ listener.port }}</strong>
+              <span>{{ listener.address ?? 'Address unspecified' }}</span>
+              <span>{{ listener.tls ? 'TLS' : 'No TLS flag' }}</span>
+              @if (listener.default) {
+                <span>Default server</span>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p>No supported listener declarations in this file.</p>
+      }
+      <p>
+        File modified
+        {{ value.modifiedAt | date: preferences.dateTimeFormat() : preferences.timeZone() }}.
+      </p>
+      @if (value.hasIncludes) {
+        <p>The site includes other files. This view covers declarations in the approved file.</p>
+      }
+    </section>
+  }
+</div>

@@ -109,4 +109,12 @@ footer {
   nav a:focus-visible {
     outline-offset: -2px;
   }
+  :host(.protected-nav) aside {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  :host(.protected-nav) nav {
+    grid-auto-columns: minmax(44px, 1fr);
+  }
 }

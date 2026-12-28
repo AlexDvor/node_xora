@@ -1,0 +1,50 @@
+:host {
+  display: block;
+}
+
+.defaults,
+.direction {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.defaults > div {
+  flex: 1 1 8rem;
+  padding: 8px 12px;
+}
+
+.defaults dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+
+.direction button[aria-pressed='true'] {
+  color: var(--color-accent);
+}
+
+.direction button,
+.panel-title button {
+  min-height: 44px;
+}
+
+.rule-table {
+  overflow: auto;
+  margin-top: 12px;
+}
+
+.rule-search {
+  margin-top: 12px;
+  width: 100%;
+}
+
+table {
+  width: 100%;
+  text-align: left;
+}
+
+td,
+th {
+  padding: 8px;
+  overflow-wrap: anywhere;
+}

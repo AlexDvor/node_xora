@@ -1,17 +1,25 @@
 import { binding, tcpListener, socketIdentity } from '../../../../shared/network-sockets';
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { keyedRows } from '../../../../shared/keyed-rows';
 import { ResourceHeader } from '../../../../shared/ui/resource-header/resource-header';
 import { resourceState } from '../../../../core/api/resource-state';
+import { environment } from '../../../../../environments/environment';
+import { FirewallPolicy } from './firewall-policy';
 @Component({
   selector: 'app-firewall',
-  imports: [ResourceHeader, RouterLink, DatePipe],
+  imports: [ResourceHeader, RouterLink, DatePipe, FirewallPolicy],
   styleUrl: './firewall.scss',
   templateUrl: './firewall.html',
 })
 export class FirewallPage {
+  readonly protectedAccess = environment.protectedAccess;
+  private readonly routeParams = toSignal(inject(ActivatedRoute).queryParamMap);
+  readonly showPolicy = computed(
+    () => this.protectedAccess && this.routeParams()?.get('view') === 'rules',
+  );
   readonly state = resourceState('network.connections');
   readonly query = signal('');
   readonly labels: Record<string, string> = {

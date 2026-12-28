@@ -24,7 +24,7 @@ deployment/
 Якщо файлу ще немає, скопіюй [для нього шаблон](.env.example).
 
 ```dotenv
-DEPLOY_HOST=dvor@192.168.1.51
+DEPLOY_HOST=dvor@192.168.1.53
 ```
 
 Можна вказати DNS-ім’я, якщо воно доступне у твоїй мережі. Формат не включає
@@ -40,8 +40,10 @@ bash apps/api/deployment/update/deploy.sh --help
 node apps/api/deployment/checks/verify-lan.mjs
 ```
 
-Для одноразової зміни можна додати `DEPLOY_HOST=dvor@192.168.1.51` перед командою.
-Для локального Angular також онови `apiBaseUrl` у [профілі development](../../web/nodeXora/src/environments/environment.development.ts) і перевір Dashboard на `http://localhost:4200`.
+Для одноразової зміни можна додати `DEPLOY_HOST=dvor@192.168.1.53` перед командою.
+Звір SSH-ціль і ключ хоста перед розгортанням, оскільки IP може змінитися.
+Локальний `npm run start` використовує `NX_DEV_SSH_TARGET` для вибору SSH-цілі.
+LAN-профіль `npm run start:lan` використовує `apiBaseUrl` з [профілю development](../../web/nodeXora/src/environments/environment.development.ts).
 При переході в іншу підмережу перевір правила доступу Nginx. Коли SSH запитує
 про новий ключ сервера, звір його відбиток із Debian перед підтвердженням.
 
@@ -59,7 +61,7 @@ cd /d/code/node_xora
 bash apps/api/deployment/update/deploy.sh
 ```
 
-Ціль за замовчуванням — `dvor@192.168.1.51`, SSH-ключ —
+Ціль за замовчуванням — `dvor@192.168.1.53`, SSH-ключ —
 `~/.ssh/id_ed25519_hermes_server`. На сервері вже мають працювати API service,
 lingering та Nginx. Довідка без розгортання:
 
@@ -137,7 +139,7 @@ node apps/api/deployment/checks/verify-lan.mjs
 без встановлення скрипта в runtime-папку:
 
 ```bash
-ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.51 \
+ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.53 \
   'cd /home/dvor/nodexora/api && /home/dvor/.local/bin/node --input-type=module' \
   < apps/api/deployment/checks/verify-server.mjs
 ```
@@ -149,15 +151,16 @@ ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.51 \
 
 Профіль слухає HTTPS/WSS на `127.0.0.1:3443` Debian. Скрипт із `--protected` активує окрему службу `nodexora-api-protected`. Дані моніторингу надходять із Debian. Хвилинний архів захищеного профілю зберігається у пам’яті.
 
-1. Підготуй `~/nodexora/protected` із правами `0700` і файлами `cert.pem`, `key.pem`, `account.json`. Сертифікат має охоплювати `localhost` і бути довіреним для локального проксі. Ключ та файл облікового запису мають права `0600`. Для першого запуску скопіюй до приватного каталогу зібрані `dist/modules/access/account.js` і `account-cli.js` та виконай CLI з нього. Після першого розгортання використовуй CLI з `current/dist/modules/access/account-cli.js`.
+1. Підготуй `~/nodexora/protected` із правами `0700` і файлами `cert.pem`, `key.pem`, `account.json`. Сертифікат має охоплювати `localhost` і бути довіреним для локального проксі. Ключ та файл облікового запису мають права `0600`. Для першого запуску скопіюй до приватного каталогу зібрані `dist/modules/access/account.js` і `account-cli.js` та виконай CLI з нього. Для вже встановленого профілю команда нижче змінює логін або пароль і відкликає попередні сесії. Укажи бажаний логін замість `operator` і введи чинний пароль, якщо хочеш його зберегти.
 
    ```bash
    cd "$HOME/nodexora/protected"
-   read -rs -p 'Operator passphrase: ' NX_OPERATOR_PASSWORD
-   printf '\n'
-   printf '%s\n' "$NX_OPERATOR_PASSWORD" |
-     "$HOME/.local/bin/node" account-cli.js set "$PWD/account.json" operator
-   unset NX_OPERATOR_PASSWORD
+   read -rs -p 'Operator passphrase: ' NX_OPERATOR_PASSWORD && {
+     printf '\n'
+     printf '%s\n' "$NX_OPERATOR_PASSWORD" |
+       "$HOME/.local/bin/node" current/dist/modules/access/account-cli.js set "$PWD/account.json" operator
+     unset NX_OPERATOR_PASSWORD
+   }
    ```
 
 2. Для NX13 встанови [nodexora-f13-test.service](setup/nodexora-f13-test.service) у
@@ -166,15 +169,24 @@ ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.51 \
    `/usr/bin/sleep infinity`. Достатньо встановити файл служби. Запуск і зупинка
    доступні оператору на сторінці Services у захищеному профілі.
 
+   Для читання NX14 потрібен окремий каталог `~/nodexora/workspace` з правами
+   `0700` і власником API-користувачем Debian. У цей каталог варто додавати
+   лише файли, доступ до яких погоджено для оператора захищеного профілю.
+   Nginx Overview читає декларації лише з `/etc/nginx/sites-available/default`,
+   коли `/etc/nginx/sites-enabled/default` вказує на цей файл. Читання не
+   потребує зміни конфігурації, прав Nginx або reload.
+
    Розгорни профіль з кореня проєкту в Git Bash через перевірену SSH-ціль.
 
    ```bash
    DEPLOY_HOST=dvor@192.168.1.53 bash apps/api/deployment/update/deploy.sh --protected
    ```
 
-   Скрипт збирає реліз у чистому локальному каталозі, запускає тимчасову службу systemd і перевіряє HTTPS /health та 401 для анонімного /system/info. За невдалого оновлення він повертає попередній активний захищений реліз. Журнал доступний через `journalctl --user -u nodexora-api-protected`. Після перезавантаження сервера профіль запускається повторним розгортанням. Audit Log зберігається у `~/nodexora/protected/service-audit.sqlite` поза каталогом релізу.
+   Скрипт збирає реліз у чистому локальному каталозі, запускає тимчасову службу systemd і перевіряє HTTPS /health та 401 для анонімного /system/info. За невдалого оновлення він повертає попередній активний захищений реліз. Журнал доступний через `journalctl --user -u nodexora-api-protected`. Після перезавантаження сервера тимчасова служба потребує повторного запуску. Audit Log зберігається у `~/nodexora/protected/service-audit.sqlite` поза каталогом релізу.
 
-3. Відкрий SSH-тунель та запусти локальний Angular з довіреним сертифікатом для `localhost`. `NODE_EXTRA_CA_CERTS` вказує на сертифікат довіри для Debian, а `--ssl-cert` і `--ssl-key` задають TLS локального Angular.
+3. Для щоденної розробки запусти `npm run start` з `apps/web/nodeXora`. Команда
+   відкриває тунель і запускає Angular з [локальними TLS-файлами](../../web/nodeXora/README.md).
+   Для ручної діагностики можна відкрити власний тунель і запустити Angular CLI.
 
    ```bash
    ssh -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes \
@@ -183,8 +195,67 @@ ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.51 \
 
    ```bash
    cd apps/web/nodeXora
-   NODE_EXTRA_CA_CERTS=/path/to/debian-ca.pem npm start -- --configuration protected \
+   NODE_EXTRA_CA_CERTS=/path/to/debian-ca.pem npm exec -- ng serve --configuration protected \
      --ssl-cert /path/to/localhost.pem --ssl-key /path/to/localhost-key.pem
    ```
 
    Відкрий `https://localhost:4201`. Клієнт використовує той самий origin для REST і WS. Щоб завершити всі сесії без зміни пароля, застосуй `current/dist/modules/access/account-cli.js revoke "$HOME/nodexora/protected/account.json"`. Заміна пароля також відкликає сесії. Щоб зупинити профіль, виконай `systemctl --user stop nodexora-api-protected`.
+
+   Для майбутньої публікації захищеного Angular потрібні погоджені HTTPS-адреса,
+   сертифікат та проксі REST/WSS до захищеного API. Чинний профіль Debian
+   приймає запити входу й WSS із `https://localhost:4201`.
+
+### Запуск захищеного API після перезавантаження
+
+Якщо `systemctl --user is-active nodexora-api-protected` показує `inactive`,
+користувач API може запустити вже встановлений реліз із Debian:
+
+```bash
+(
+  set -eu
+  base=$(realpath -e "$HOME/nodexora")
+  profile="$base/protected"
+  release=$(realpath -e "$profile/current")
+  case "$release" in "$base"/.deploy.*) ;; *) exit 1 ;; esac
+  test -f "$release/dist/server.js"
+  exec 9>"$profile/.deploy.lock"
+  flock -n 9
+  test -z "$(ss -H -ltn 'sport = :3443')"
+  systemd-run --user --collect --unit=nodexora-api-protected --working-directory="$release" \
+    --setenv=HOST=127.0.0.1 --setenv=PORT=3443 --setenv=SYSTEM_PROVIDER=linux \
+    --setenv=NX_ACCESS_PROFILE=protected --setenv=NX_ACCESS_ORIGIN=https://localhost:4201 \
+    --setenv="NX_ACCESS_ACCOUNT=$profile/account.json" \
+    --setenv="NX_SERVICE_AUDIT_FILE=$profile/service-audit.sqlite" \
+    --setenv="NX_TLS_CERT=$profile/cert.pem" --setenv="NX_TLS_KEY=$profile/key.pem" \
+    "$HOME/.local/bin/node" "$release/dist/server.js"
+)
+```
+
+Перевір `/api/v1/health` з локального Angular та відкрий захищену сторінку
+в браузері. Повторний запуск зберігає чинні дані оператора й аудиту.
+
+### NX15 · джерело правил UFW
+
+Окремі systemd service і timer на Debian оновлюють звіт раз на хвилину.
+Це одноразове налаштування власником із sudo. Файли розраховані на чинний
+обліковий запис API `dvor` і однойменну групу. З каталогу з копіями трьох
+[файлів налаштування](setup) виконай на Debian:
+
+```bash
+sudo install -D -o root -g root -m 0755 nodexora-ufw-status.sh /usr/local/libexec/nodexora-ufw-status.sh
+sudo install -o root -g root -m 0644 nodexora-ufw-status.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now nodexora-ufw-status.timer
+sudo systemctl start nodexora-ufw-status.service
+```
+
+Для перевірки відкрий `/firewall?view=rules` з операторською сесією. Причину
+помилки збору покаже `sudo journalctl -u nodexora-ufw-status.service`.
+API читає знімок як звичайний користувач. Робочі правила UFW і маршрути
+керуються окремо від NodeXora.
+
+[Перевірка відкату](checks/verify-network-rollback.py) запускається Python 3
+на Debian як звичайний користувач. Вона створює тимчасовий network namespace,
+перевіряє зміни nftables і статичного маршруту, втрату клієнта, відновлення або
+помилку відновлення й записує поетапні JSON-події з ID операції в stdout.
+Ці події належать перевірці й зберігаються окремо від Audit Log робочого профілю.

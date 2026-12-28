@@ -3,7 +3,8 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "start": "node scripts/start-debian.mjs",
+    "start:lan": "ng serve --configuration development",
     "start:mock": "ng serve --configuration mock",
     "test:e2e": "playwright test",
     "build": "ng build",

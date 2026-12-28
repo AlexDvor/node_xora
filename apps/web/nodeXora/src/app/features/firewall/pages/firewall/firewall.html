@@ -1,173 +1,201 @@
 <div class="page">
-  <app-resource-header
-    class="compact-header"
-    titleText="Firewall"
-    description="Find which TCP ports are listening on this server."
-    [sample]="state.sample()"
-    [failed]="state.failed()"
-    [seconds]="state.seconds()"
-    [status]="state.status()"
-    (refresh)="state.refresh()"
-  />
-  <div class="row inset">
-    <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#shield" /></svg
-    ><b>Firewall policy · Unknown</b><span>LAN and Internet access · Not verified</span
-    ><a class="end purple" routerLink="/network" [queryParams]="{ view: 'ports' }"
-      >Explore ports →</a
-    >
-  </div>
-  @if (state.sample()?.data; as data) {
-    <div class="summary-strip" role="group" aria-label="Filter listening TCP ports">
-      @for (card of stats(); track card.label) {
-        <button
-          class="inset"
-          [attr.aria-pressed]="scope() === card.label"
-          (click)="scope.set(card.label); requested.set(null)"
-        >
-          <svg class="icon" aria-hidden="true">
-            <use
-              [attr.href]="'ui/icons.svg#' + ['layers', 'globe', 'monitor', 'network'][$index]"
-            /></svg
-          ><b>{{ labels[card.label] }}</b
-          ><strong>{{ card.count }}</strong>
-        </button>
-      }
+  @if (showPolicy()) {
+    <header>
+      <h1>Firewall</h1>
+      <p>Inspect the UFW report for this server.</p>
+    </header>
+  } @else {
+    <app-resource-header
+      class="compact-header"
+      titleText="Firewall"
+      description="Find which TCP ports are listening on this server."
+      [sample]="state.sample()"
+      [failed]="state.failed()"
+      [seconds]="state.seconds()"
+      [status]="state.status()"
+      (refresh)="state.refresh()"
+    />
+  }
+  @if (protectedAccess) {
+    <nav class="row inset firewall-views" aria-label="Firewall views">
+      <a routerLink="/firewall" [attr.aria-current]="showPolicy() ? null : 'page'">TCP Listeners</a>
+      <a
+        routerLink="/firewall"
+        [queryParams]="{ view: 'rules' }"
+        [attr.aria-current]="showPolicy() ? 'page' : null"
+        >Rules</a
+      >
+    </nav>
+  }
+  @if (showPolicy()) {
+    <app-firewall-policy />
+  } @else {
+    <div class="row inset">
+      <svg aria-hidden="true" class="icon"><use href="ui/icons.svg#shield" /></svg
+      ><b>{{ protectedAccess ? 'TCP socket visibility' : 'Firewall policy · Unknown' }}</b
+      ><span>LAN and Internet access · Not verified</span
+      ><a class="end purple" routerLink="/network" [queryParams]="{ view: 'ports' }"
+        >Explore ports →</a
+      >
     </div>
-    <div class="grid workspace">
-      <section class="panel">
-        <div class="row panel-title">
-          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#network" /></svg>
-          <h2>Listening TCP ports</h2>
-          <small class="end" role="status"
-            >Showing {{ rows().length }} of {{ listeners().length }}</small
+    @if (state.sample()?.data; as data) {
+      <div class="summary-strip" role="group" aria-label="Filter listening TCP ports">
+        @for (card of stats(); track card.label) {
+          <button
+            class="inset"
+            [attr.aria-pressed]="scope() === card.label"
+            (click)="scope.set(card.label); requested.set(null)"
           >
-        </div>
-        <div class="row table-tools">
-          <input
-            #filter
-            class="monitor-search"
-            type="search"
-            aria-label="Search by IP address, port or protocol"
-            placeholder="Search by IP address, port or protocol"
-            [value]="query()"
-            (input)="query.set(filter.value); requested.set(null)"
-          />
-          @if (query() || scope() !== 'All') {
-            <button (click)="query.set(''); scope.set('All'); requested.set(null); filter.focus()">
-              Clear filters
-            </button>
-          }
-        </div>
-        @if (data.truncated) {
-          <p class="amber">Partial socket list. Some listeners may be missing.</p>
+            <svg class="icon" aria-hidden="true">
+              <use
+                [attr.href]="'ui/icons.svg#' + ['layers', 'globe', 'monitor', 'network'][$index]"
+              /></svg
+            ><b>{{ labels[card.label] }}</b
+            ><strong>{{ card.count }}</strong>
+          </button>
         }
-        <div class="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Port</th>
-                <th>Family</th>
-                <th>Bind Address</th>
-                <th>Binding</th>
-                <th>State</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (c of rows(); track c.rowKey) {
-                <tr
-                  [class.chosen]="selected() === c"
-                  (click)="requested.set(c.rowKey); details.focus()"
-                >
-                  <td>
-                    <button
-                      [attr.aria-pressed]="selected() === c"
-                      [attr.aria-label]="
-                        'Inspect ' +
-                        c.protocol +
-                        ' ' +
-                        c.localAddress +
-                        ' port ' +
-                        c.localPort +
-                        ' inode ' +
-                        c.inode
-                      "
-                    >
-                      {{ c.localPort }}
-                    </button>
-                  </td>
-                  <td>{{ c.family }}</td>
-                  <td>{{ c.localAddress }}</td>
-                  <td>{{ labels[c.binding] }}</td>
-                  <td class="green">Listening</td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="5">No matching TCP listeners in this sample.</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section class="panel" aria-labelledby="inspector" #details tabindex="-1">
-        <div class="row panel-title">
-          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#shield" /></svg>
-          <h2 id="inspector">Listener Details</h2>
-        </div>
-        @if (selected(); as c) {
-          <div class="row">
-            <strong>TCP · {{ c.localPort }}</strong
-            ><span class="green end">Listening</span>
-          </div>
-          <dl>
-            <dt>Family</dt>
-            <dd>{{ c.family }}</dd>
-            <dt>Bind address</dt>
-            <dd>{{ c.localAddress }}</dd>
-            <dt>Binding</dt>
-            <dd>{{ labels[c.binding] }}</dd>
-            <dt>Process owner</dt>
-            <dd>Unknown</dd>
-            <dt>User ID</dt>
-            <dd>{{ c.uid }}</dd>
-            <dt>Socket inode</dt>
-            <dd>{{ c.inode }}</dd>
-          </dl>
-          <p>{{ explanation[c.binding] }}</p>
-          <div class="row controls">
-            <a routerLink="/network" [queryParams]="{ view: 'ports' }" [info]="{ listener: c }"
-              >Open in Network</a
+      </div>
+      <div class="grid workspace">
+        <section class="panel">
+          <div class="row panel-title">
+            <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#network" /></svg>
+            <h2>Listening TCP ports</h2>
+            <small class="end" role="status"
+              >Showing {{ rows().length }} of {{ listeners().length }}</small
             >
           </div>
-        } @else if (requested()) {
-          <p role="status" class="amber">
-            Socket no longer listed in this sample. Select another port.
-          </p>
-        } @else {
-          <p>Select a TCP port to inspect its binding.</p>
-        }
-      </section>
-    </div>
-    <section class="panel">
-      <div class="row panel-title">
-        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#info" /></svg>
-        <h2>Socket visibility</h2>
-        <small class="end"
-          >{{ state.sample()?.source }} · {{ state.sample()?.collectedAt | date: 'medium' }}</small
-        >
+          <div class="row table-tools">
+            <input
+              #filter
+              class="monitor-search"
+              type="search"
+              aria-label="Search by IP address, port or protocol"
+              placeholder="Search by IP address, port or protocol"
+              [value]="query()"
+              (input)="query.set(filter.value); requested.set(null)"
+            />
+            @if (query() || scope() !== 'All') {
+              <button
+                (click)="query.set(''); scope.set('All'); requested.set(null); filter.focus()"
+              >
+                Clear filters
+              </button>
+            }
+          </div>
+          @if (data.truncated) {
+            <p class="amber">Partial socket list. Some listeners may be missing.</p>
+          }
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Port</th>
+                  <th>Family</th>
+                  <th>Bind Address</th>
+                  <th>Binding</th>
+                  <th>State</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of rows(); track c.rowKey) {
+                  <tr
+                    [class.chosen]="selected() === c"
+                    (click)="requested.set(c.rowKey); details.focus()"
+                  >
+                    <td>
+                      <button
+                        [attr.aria-pressed]="selected() === c"
+                        [attr.aria-label]="
+                          'Inspect ' +
+                          c.protocol +
+                          ' ' +
+                          c.localAddress +
+                          ' port ' +
+                          c.localPort +
+                          ' inode ' +
+                          c.inode
+                        "
+                      >
+                        {{ c.localPort }}
+                      </button>
+                    </td>
+                    <td>{{ c.family }}</td>
+                    <td>{{ c.localAddress }}</td>
+                    <td>{{ labels[c.binding] }}</td>
+                    <td class="green">Listening</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5">No matching TCP listeners in this sample.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="inspector" #details tabindex="-1">
+          <div class="row panel-title">
+            <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#shield" /></svg>
+            <h2 id="inspector">Listener Details</h2>
+          </div>
+          @if (selected(); as c) {
+            <div class="row">
+              <strong>TCP · {{ c.localPort }}</strong
+              ><span class="green end">Listening</span>
+            </div>
+            <dl>
+              <dt>Family</dt>
+              <dd>{{ c.family }}</dd>
+              <dt>Bind address</dt>
+              <dd>{{ c.localAddress }}</dd>
+              <dt>Binding</dt>
+              <dd>{{ labels[c.binding] }}</dd>
+              <dt>Process owner</dt>
+              <dd>Unknown</dd>
+              <dt>User ID</dt>
+              <dd>{{ c.uid }}</dd>
+              <dt>Socket inode</dt>
+              <dd>{{ c.inode }}</dd>
+            </dl>
+            <p>{{ explanation[c.binding] }}</p>
+            <div class="row controls">
+              <a routerLink="/network" [queryParams]="{ view: 'ports' }" [info]="{ listener: c }"
+                >Open in Network</a
+              >
+            </div>
+          } @else if (requested()) {
+            <p role="status" class="amber">
+              Socket no longer listed in this sample. Select another port.
+            </p>
+          } @else {
+            <p>Select a TCP port to inspect its binding.</p>
+          }
+        </section>
       </div>
-      <b>{{ data.scope }} · {{ data.truncated ? 'Truncated list' : 'No truncation reported' }}</b>
-      <p>
-        Each row represents one TCP socket. An address or port can appear more than once. User ID is
-        a Linux account identifier. The owning process and Internet reachability are unknown.
-      </p>
-    </section>
+      <section class="panel">
+        <div class="row panel-title">
+          <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#info" /></svg>
+          <h2>Socket visibility</h2>
+          <small class="end"
+            >{{ state.sample()?.source }} ·
+            {{ state.sample()?.collectedAt | date: 'medium' }}</small
+          >
+        </div>
+        <b>{{ data.scope }} · {{ data.truncated ? 'Truncated list' : 'No truncation reported' }}</b>
+        <p>
+          Each row represents one TCP socket. An address or port can appear more than once. User ID
+          is a Linux account identifier. The owning process and Internet reachability are unknown.
+        </p>
+      </section>
+    }
+    @if (!protectedAccess) {
+      <details class="guide">
+        <summary>Firewall rules · Source unavailable</summary>
+        <p>
+          The server reports sockets only. UFW rules and policy are unavailable. A listener does not
+          prove that the firewall allows traffic.
+        </p>
+      </details>
+    }
   }
-  <details class="guide">
-    <summary>Firewall rules · Source unavailable</summary>
-    <p>
-      The server reports sockets only. UFW rules and policy are unavailable. A listener does not
-      prove that the firewall allows traffic.
-    </p>
-  </details>
 </div>

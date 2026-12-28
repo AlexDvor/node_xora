@@ -1,14 +1,16 @@
 <aside>
-  <nav id="primary" aria-label="Main">
+  <nav #menu id="primary" aria-label="Main">
     @for (group of navigation; track group.label) {
       <small>{{ group.label }}</small>
       @for (page of group.pages; track page.path) {
         <a
+          #link
           [routerLink]="page.path"
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
           [attr.aria-label]="page.name"
           [title]="page.name"
+          (isActiveChange)="revealActiveLink($event, link)"
         >
           <svg aria-hidden="true" class="icon">
             <use [attr.href]="'ui/icons.svg#' + page.icon" />

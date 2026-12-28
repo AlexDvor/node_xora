@@ -1,6 +1,22 @@
 # NodeXora Web
 
-Angular-панель для одного Debian-сервера. Для розробки без Debian обирай профіль **mock**. Звичайний `npm start` використовує налаштування LAN з [environment.development.ts](src/environments/environment.development.ts). Production використовує відносний /api/v1 за Nginx. Запуск тестів не потребує змін на сервері.
+Angular-панель для одного Debian-сервера. `npm run start` відкриває SSH-тунель
+до чинного захищеного Debian API і запускає Angular на
+[https://localhost:4201](https://localhost:4201). Вхід використовує обліковий
+запис оператора NX12. **Firewall → Rules** читає правила через наявний Debian API.
+Ctrl+C зупиняє Angular і тунель.
+
+Для локального запуску потрібні довірений браузером сертифікат `localhost.pem`,
+відповідний ключ `localhost-key.pem` і довірений сертифікат Debian `debian-ca.pem`.
+У Windows типовий каталог — `%LOCALAPPDATA%\NodeXora\tls`, на інших платформах —
+`~/.config/nodexora/tls`. Його можна замінити через `NX_LOCAL_TLS_DIR`.
+Типова SSH-ціль — `dvor@192.168.1.53` із ключем
+`~/.ssh/id_ed25519_hermes_server` і відомим ключем хоста. Змінні
+`NX_DEV_SSH_TARGET` і `NX_DEV_SSH_KEY` дозволяють вибрати іншу налаштовану ціль.
+
+`npm run start:lan` відкриває попередній HTTP LAN-профіль, а
+`npm run start:mock` запускає ізольований профіль. Production використовує відносний
+`/api/v1` за Nginx. Локальний запуск і тести не розгортають застосунок на сервері.
 
 ## Processes
 

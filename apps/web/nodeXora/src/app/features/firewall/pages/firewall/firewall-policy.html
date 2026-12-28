@@ -1,0 +1,102 @@
+<section class="panel" aria-labelledby="policy-heading">
+  <div class="row panel-title">
+    <h2 id="policy-heading">UFW policy</h2>
+    <button class="end" (click)="refresh()">Refresh policy</button>
+  </div>
+  @if (snapshot().loading) {
+    <p role="status">Reading UFW status…</p>
+  } @else if (snapshot().data; as data) {
+    @if (data.collectedAt) {
+      <p>UFW · {{ data.collectedAt | date: 'medium' }}</p>
+    }
+    @switch (data.state) {
+      @case ('active') {
+        @if (data.defaults; as defaults) {
+          <dl class="defaults">
+            <div class="inset">
+              <dt>UFW</dt>
+              <dd class="green">Active</dd>
+            </div>
+            <div class="inset">
+              <dt>Incoming default</dt>
+              <dd>{{ defaults.incoming | titlecase }}</dd>
+            </div>
+            <div class="inset">
+              <dt>Outgoing default</dt>
+              <dd>{{ defaults.outgoing | titlecase }}</dd>
+            </div>
+            <div class="inset">
+              <dt>Routed default</dt>
+              <dd>{{ defaults.routed | titlecase }}</dd>
+            </div>
+          </dl>
+        }
+        <div class="row direction" role="group" aria-label="Rule direction">
+          @for (item of directions; track item.key) {
+            <button
+              [attr.aria-pressed]="direction() === item.key"
+              (click)="direction.set(item.key)"
+            >
+              {{ item.label }}
+            </button>
+          }
+        </div>
+        <input
+          #search
+          class="monitor-search rule-search"
+          type="search"
+          aria-label="Search rules by source or destination"
+          placeholder="Search by address or port"
+          [value]="query()"
+          (input)="query.set(search.value)"
+        />
+        <div class="rule-table" tabindex="0" role="region" aria-label="UFW rules">
+          <table>
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Action</th>
+                <th>To</th>
+                <th>From</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (rule of rules(); track rule.order) {
+                <tr>
+                  <td>{{ rule.order }}</td>
+                  <td>{{ rule.action }}</td>
+                  <td>{{ rule.to }}</td>
+                  <td>{{ rule.from }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4">
+                    {{
+                      query().trim() ? 'No matching rules.' : 'No rules reported in this direction.'
+                    }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p>Order is shown within each direction. UFW reports its managed rules.</p>
+      }
+      @case ('disabled') {
+        <p role="status">UFW is disabled.</p>
+      }
+      @case ('denied') {
+        <p role="status">The server cannot read the UFW report.</p>
+      }
+      @case ('stale') {
+        <p role="status">The UFW report is stale. Wait for a fresh report and refresh.</p>
+      }
+      @case ('unavailable') {
+        <p role="status">The UFW report is unavailable.</p>
+      }
+    }
+  } @else {
+    <p role="status">Could not load the UFW report. Refresh to try again.</p>
+  }
+  <p>LAN and Internet reachability have not been verified by this report.</p>
+</section>

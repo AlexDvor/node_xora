@@ -16,6 +16,12 @@ export const navigation = [
       { path: '/network', name: 'Network', icon: 'radio' },
       { path: '/routes', name: 'Routes', icon: 'git-branch' },
       { path: '/firewall', name: 'Firewall', icon: 'shield' },
+      ...(environment.protectedAccess
+        ? [
+            { path: '/nginx', name: 'Nginx', icon: 'nginx' },
+            { path: '/files', name: 'File Manager', icon: 'file-text' },
+          ]
+        : []),
     ],
   },
   {

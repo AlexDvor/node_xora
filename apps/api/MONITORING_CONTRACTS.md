@@ -216,6 +216,19 @@ Angular handoff (contract only; `apps/web` remains untouched):
    twice use the same shared sample; Users means Debian login sessions, not PIDs
    or browser connections. Frontend formats bytes and rounding consistently.
 
+### Firewall status · NX15
+
+`GET /api/v1/firewall/status` requires the Linux HTTPS operator session. The source
+is a root-owned, read-only snapshot of `LC_ALL=C ufw status verbose` from
+`/run/nodexora-ufw/status`. The API does not invoke UFW or accept changes.
+`collectedAt` is the snapshot file timestamp in UTC. Reports older than three
+minutes are stale. A disabled firewall, absent or invalid report, and denied
+file access are distinct states. Only an active report supplies default
+policies and ordered rules within each direction. The To and From fields keep
+UFW's address, port and interface notation. Rule comments are excluded.
+The report covers the rules managed and listed by UFW. Reachability needs a
+separate observation from a named source.
+
 ## Verification and operations
 
 Run local format/check/build/tests from `apps/api`. Real WS tests need permission
@@ -273,3 +286,19 @@ Routes are under `/api/v1` in the protected Linux profile. Writes require the op
 | GET /audit and GET /audit/{id} | Operator-scoped log and timeline. List supports `q`, `status`, and the numeric `before` cursor returned as `next` |
 
 Audit records are retained for 30 days. If an unresolved intent ages out, a boolean safety hold remains and further commands fail closed. Result verification compares state within the same Debian boot. Raw process metadata, session tokens and command output are excluded from audit responses.
+
+### NX14 read-only workspace and Nginx
+
+The following routes are available in the protected Linux profile. They require
+an operator session and do not accept write methods.
+
+| Route | Behavior |
+|---|---|
+| GET /api/v1/files?path= | Lists folders and regular files in the private `~/nodexora/workspace`. The path is relative and omitted at the root. Timestamps are ISO, sizes are bytes and folder size is null. A listing is bounded to 200 visible entries and 1,000 scanned entries |
+| GET /api/v1/files/preview?path= | Returns bounded UTF-8 text for TXT, Markdown and CSV files up to 64 KiB. Denied entries, missing entries, changing files, oversized files and unsupported data have separate outcomes |
+| GET /api/v1/nginx/site | Returns the one approved enabled site's declared names, listeners, TLS flags, include presence and file modification time. Returns `site: null` when the source is unsupported or unavailable. The systemd unit is read separately through /services/nginx.service |
+
+Workspace operations deny relative traversal, hidden names, symbolic links,
+cross-mount descent and files with multiple hard links. Nginx metadata is a
+projection of the approved file on disk. It excludes raw source, certificate
+paths and keys, included contents, upstreams and logs.

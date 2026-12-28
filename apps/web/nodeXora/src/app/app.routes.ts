@@ -48,6 +48,16 @@ export const routes: Routes = [
       import('./features/storage/pages/storage/storage').then((m) => m.StoragePage),
   },
   {
+    path: 'files',
+    canMatch: [() => environment.protectedAccess],
+    loadComponent: () => import('./features/files/files').then((m) => m.Files),
+  },
+  {
+    path: 'nginx',
+    canMatch: [() => environment.protectedAccess],
+    loadComponent: () => import('./features/nginx/nginx').then((m) => m.Nginx),
+  },
+  {
     path: 'audit',
     canMatch: [() => environment.protectedAccess],
     loadComponent: () => import('./features/audit/audit').then((m) => m.Audit),

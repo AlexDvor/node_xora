@@ -1,0 +1,140 @@
+<div class="page">
+  <header class="row heading">
+    <div>
+      <h1>File Manager</h1>
+      <p>Browse the approved workspace.</p>
+    </div>
+    <button class="end" type="button" (click)="refresh()">Refresh</button>
+  </header>
+
+  <div class="row tools">
+    @if (path()) {
+      <a class="inset parent" routerLink="/files" [queryParams]="{ path: parent() || null }"
+        >Parent folder</a
+      >
+    }
+    <nav class="row inset breadcrumbs" aria-label="Workspace path">
+      <a routerLink="/files" [attr.aria-current]="path() ? null : 'page'">Workspace</a>
+      @for (crumb of crumbs(); track crumb.path; let last = $last) {
+        <span aria-hidden="true">›</span>
+        @if (last) {
+          <strong aria-current="page">{{ crumb.name }}</strong>
+        } @else {
+          <a routerLink="/files" [queryParams]="{ path: crumb.path }">{{ crumb.name }}</a>
+        }
+      }
+    </nav>
+    <input
+      type="search"
+      aria-label="Search this folder"
+      placeholder="Search this folder"
+      [value]="search()"
+      (input)="search.set($any($event.target).value)"
+      maxlength="255"
+    />
+  </div>
+
+  <div class="workspace" [class.with-preview]="!!file()">
+    <section class="panel">
+      <div class="row heading">
+        <h2>Files</h2>
+        <div class="row end" role="group" aria-label="File view">
+          <button type="button" [attr.aria-pressed]="!grid()" (click)="grid.set(false)">
+            List
+          </button>
+          <button type="button" [attr.aria-pressed]="grid()" (click)="grid.set(true)">Grid</button>
+        </div>
+      </div>
+      @if (listing().loading) {
+        <p role="status">Loading folder…</p>
+      } @else if (listing().error; as error) {
+        <p role="alert" class="amber">{{ error }}</p>
+        @if (path()) {
+          <a class="purple" routerLink="/files">Return to workspace</a>
+        }
+      } @else if (listing().data; as folder) {
+        @if (folder.truncated) {
+          <p class="amber" role="status">
+            Only part of this folder was loaded. Search filters the visible entries.
+          </p>
+        }
+        @if (entries().length) {
+          <button type="button" class="sort" (click)="descending.set(!descending())">
+            {{ descending() ? 'Name ↓' : 'Name ↑' }}
+          </button>
+          <ul class="entries" [class.tiles]="grid()">
+            @for (item of entries(); track item.name) {
+              <li>
+                <a
+                  class="inset entry"
+                  routerLink="/files"
+                  [queryParams]="
+                    item.kind === 'folder'
+                      ? { path: child(item.name) }
+                      : { path: path() || null, file: item.name }
+                  "
+                  [attr.aria-current]="file() === item.name ? 'true' : null"
+                >
+                  <span class="row filename">
+                    <svg class="icon" aria-hidden="true">
+                      <use
+                        [attr.href]="
+                          item.kind === 'folder' ? 'ui/icons.svg#layers' : 'ui/icons.svg#file-text'
+                        "
+                      />
+                    </svg>
+                    <strong>{{ item.name }}</strong>
+                  </span>
+                  <small>{{ item.kind === 'folder' ? 'Folder' : size(item.size) }}</small>
+                  <time [attr.datetime]="item.modifiedAt">{{
+                    item.modifiedAt | date: preferences.dateTimeFormat() : preferences.timeZone()
+                  }}</time>
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p role="status">
+            {{
+              search().trim()
+                ? 'No visible entries match this search.'
+                : 'This folder has no visible entries.'
+            }}
+          </p>
+        }
+      }
+    </section>
+    @if (file()) {
+      <aside class="panel preview" aria-labelledby="file-preview-title">
+        <div class="row heading">
+          <h2 #previewHeading id="file-preview-title" tabindex="-1">File preview</h2>
+          <a class="end purple" routerLink="/files" [queryParams]="{ path: path() || null }"
+            >Close preview</a
+          >
+        </div>
+        @if (listing().loading || reading()?.loading) {
+          <p role="status">Loading preview…</p>
+        } @else if (selected(); as item) {
+          <h3>{{ item.name }}</h3>
+          <p>
+            {{ size(item.size) }} ·
+            {{ item.modifiedAt | date: preferences.dateTimeFormat() : preferences.timeZone() }}
+          </p>
+          @if (!item.preview) {
+            <p>Preview is available for TXT, Markdown and CSV files up to 64 KiB.</p>
+          } @else if (reading()?.error; as error) {
+            <p class="amber" role="alert">{{ error }}</p>
+          } @else if (reading()?.data; as value) {
+            @if (value.content) {
+              <pre class="inset" tabindex="0" aria-label="File contents">{{ value.content }}</pre>
+            } @else {
+              <p>This file is empty.</p>
+            }
+          }
+        } @else {
+          <p role="status">This file is unavailable in the visible folder.</p>
+        }
+      </aside>
+    }
+  </div>
+</div>

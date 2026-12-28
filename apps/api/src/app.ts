@@ -31,6 +31,12 @@ import {
 } from './modules/access/access.routes.js';
 import { registerServiceAdmin } from './modules/administration/service-admin.routes.js';
 import type { ServiceActionExecutor } from './modules/administration/service-action.types.js';
+import { registerWorkspace } from './modules/workspace/workspace.routes.js';
+import { registerNginx } from './modules/nginx/nginx.routes.js';
+import { registerFirewall } from './modules/firewall/firewall.routes.js';
+import type { LinuxWorkspace } from './infrastructure/linux/workspace.provider.js';
+import type { LinuxNginxSite } from './infrastructure/linux/nginx-site.provider.js';
+import type { LinuxUfwStatus } from './infrastructure/linux/ufw-status.provider.js';
 
 export async function buildApp(options: {
   provider: SystemProvider;
@@ -42,6 +48,9 @@ export async function buildApp(options: {
   access?: AccessOptions;
   tls?: ServerOptions;
   serviceAdmin?: { file: string; executor: ServiceActionExecutor };
+  workspace?: Pick<LinuxWorkspace, 'list' | 'preview'>;
+  nginxSite?: Pick<LinuxNginxSite, 'metadata'>;
+  firewall?: Pick<LinuxUfwStatus, 'read'>;
 }) {
   const tls = options.tls;
   const app = Fastify<RawServerDefault>({
@@ -62,6 +71,9 @@ export async function buildApp(options: {
   if (access) registerAccessRoutes(app, access);
   if (access && options.serviceAdmin)
     registerServiceAdmin(app, access, options.serviceAdmin.file, options.serviceAdmin.executor);
+  if (access && options.workspace) registerWorkspace(app, options.workspace);
+  if (access && options.nginxSite) registerNginx(app, options.nginxSite);
+  if (access && options.firewall) registerFirewall(app, options.firewall);
 
   const collector = options.monitoringSources
     ? new MetricsCollector(options.monitoringSources)

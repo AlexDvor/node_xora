@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh NodeXora's UFW report
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

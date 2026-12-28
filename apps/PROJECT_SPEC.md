@@ -25,6 +25,11 @@ Log Explorer uses forward cursor pagination. Live Logs merges buffered events
 with recent REST entries by cursor and marks gaps. Earlier backend-only
 task scopes are historical.
 
+The protected Firewall view reads UFW status, default policies and managed rules
+from a periodically collected report. The API has no netfilter privileges.
+NetworkManager interfaces and host routes remain read-only in NodeXora. NX15
+uses a disposable Debian network namespace to verify nftables and route rollback.
+
 **Current owner decision:** The backend remains a standalone npm project inside
 `apps/api`, including its package manifest, lockfile, installed dependencies, tests,
 and README. Feature response types live beside their module (`*.types.ts`);
@@ -952,6 +957,13 @@ the current unit state, commits intent to SQLite, then invokes systemctl as the
 unprivileged API user. The audit persists for 30 days. Reconciliation reads
 systemd state by operation ID. Read access to a service does not grant control.
 See the [systemctl reference](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html).
+
+NX14 allows authenticated read access to a private, dedicated workspace and
+metadata for the approved Nginx site. Linux opens workspace paths relative to
+pinned directory descriptors, denies links and mount crossing, and bounds
+preview size. Nginx declared metadata stays separate from the systemd unit and
+from effective runtime configuration. File writes and Nginx apply require a
+separate access policy and recovery approval.
 
 ## Mandatory Rules
 

@@ -1,0 +1,18 @@
+[Unit]
+Description=Collect NodeXora's read-only UFW report
+ConditionFileIsExecutable=/usr/sbin/ufw
+
+[Service]
+Type=oneshot
+User=root
+Group=dvor
+UMask=0077
+RuntimeDirectory=nodexora-ufw
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+ExecStart=/bin/sh /usr/local/libexec/nodexora-ufw-status.sh
+TimeoutStartSec=10
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
