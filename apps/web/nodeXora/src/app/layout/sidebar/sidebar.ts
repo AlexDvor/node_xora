@@ -1,10 +1,11 @@
 import { ServerState } from '../../core/api/server-state';
-import { Component, ElementRef, inject, output, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, output, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { navigation } from '../navigation';
 import { bytes, uptime, quality } from '../../shared/format';
 import { environment } from '../../../environments/environment';
+import { AccessSession } from '../../core/access/access-session';
 
 @Component({
   selector: 'app-sidebar',
@@ -19,7 +20,13 @@ import { environment } from '../../../environments/environment';
 export class Sidebar {
   readonly showInfo = output<void>();
   protected readonly server = inject(ServerState);
-  protected readonly navigation = navigation;
+  private readonly access = inject(AccessSession);
+  protected readonly navigation = computed(() =>
+    navigation.map((group) => ({
+      ...group,
+      pages: group.pages.filter((page) => this.access.canOpen(page.path)),
+    })),
+  );
   protected readonly protectedAccess = environment.protectedAccess;
   protected readonly bytes = bytes;
   protected readonly uptime = uptime;

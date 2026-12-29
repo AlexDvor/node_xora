@@ -1,9 +1,12 @@
 import { constants } from 'node:fs';
-import { lstat, open, opendir, readFile, type FileHandle } from 'node:fs/promises';
+import { access, lstat, open, opendir, readFile, type FileHandle } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import type { BigIntStats } from 'node:fs';
 import { AppError } from '../../common/errors/app-error.js';
 import {
+  matchesMediaType,
+  mediaPreviewBytes,
+  mediaPreviewType,
   previewable,
   previewBytes,
   safeName,
@@ -33,6 +36,8 @@ type ReadScope = {
   openRoot: () => Promise<FileHandle>;
   canBrowse: (parts: string[]) => boolean;
   canPreview: (parts: string[], stat: BigIntStats) => boolean;
+  canChangeMode?: (parts: string[]) => boolean;
+  editText?: boolean;
 };
 
 export async function openLocation(parts: string[], expectedMount?: string) {
@@ -57,6 +62,26 @@ export class LinuxWorkspace {
     private readonly root: string,
     private readonly scope?: ReadScope,
   ) {}
+
+  protected allowsModeChange(parts: string[]) {
+    return this.scope ? this.scope.canChangeMode?.(parts) === true : true;
+  }
+
+  protected async canReplaceText(parent: FileHandle, stat: BigIntStats) {
+    if (
+      !this.scope?.editText ||
+      stat.uid !== BigInt(process.getuid!()) ||
+      (stat.mode & 0o600n) !== 0o600n ||
+      (stat.mode & 0o7000n) !== 0n
+    )
+      return false;
+    try {
+      await access(descriptor(parent), constants.W_OK | constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   protected async inFolder<T>(
     parts: string[],
@@ -91,7 +116,8 @@ export class LinuxWorkspace {
     const parts = workspaceParts(path);
     return this.inFolder(parts, async (folder, mount) => {
       const owner = userInfo();
-      const version = entryVersion(await folder.stat({ bigint: true }));
+      const current = await folder.stat({ bigint: true });
+      const version = entryVersion(current);
       const offset = cursor ? Number(cursor.split(':').at(-1)) : 0;
       if (
         cursor &&
@@ -112,11 +138,13 @@ export class LinuxWorkspace {
         size: number | null;
         modifiedAt: string;
         preview: boolean;
+        media?: NonNullable<ReturnType<typeof mediaPreviewType>>;
         version: string;
         owner: string;
         groupId: number;
         mode: number;
         blocked?: boolean;
+        canChangeMode?: boolean;
       }[] = [];
       const iterator = await opendir(descriptor(folder));
       let scanned = 0;
@@ -154,21 +182,26 @@ export class LinuxWorkspace {
           }
           if (blocked && !this.scope) continue;
         }
+        const mayPreview = kind === 'file' && this.scope?.canPreview(entryParts, stat) !== false;
+        const type = mayPreview ? mediaPreviewType(entry.name) : null;
+        const media = type === 'application/pdf' || stat.size <= mediaPreviewBytes ? type : null;
         entries.push({
           name: entry.name,
           kind,
           size: kind === 'file' ? Number(stat.size) : null,
           modifiedAt: stat.mtime.toISOString(),
-          preview:
-            kind === 'file' &&
-            stat.size <= previewBytes &&
-            previewable(entry.name) &&
-            this.scope?.canPreview(entryParts, stat) !== false,
+          preview: mayPreview && stat.size <= previewBytes && previewable(entry.name),
+          ...(media ? { media } : {}),
           version: entryVersion(stat),
           owner: stat.uid === BigInt(owner.uid) ? owner.username : 'UID ' + stat.uid,
           groupId: Number(stat.gid),
           mode: Number(stat.mode & 0o7777n),
           ...(blocked ? { blocked } : {}),
+          ...(stat.uid === BigInt(owner.uid) &&
+          stat.dev === current.dev &&
+          this.allowsModeChange(entryParts)
+            ? { canChangeMode: true }
+            : {}),
         });
       }
       entries.sort((a, b) =>
@@ -190,65 +223,122 @@ export class LinuxWorkspace {
     });
   }
 
-  preview(path: string) {
-    const parts = workspaceParts(path);
-    const name = parts.pop();
-    if (!name || !previewable(name))
+  async preview(path: string) {
+    const file = await this.readPreview(path, previewBytes, previewable, true);
+    try {
+      const content = new TextDecoder('utf-8', { fatal: true }).decode(file.data);
+      if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(content)) throw new Error('Binary content');
+      const { data: _data, ...metadata } = file;
+      return { ...metadata, content };
+    } catch {
       throw new AppError(
         'WORKSPACE_PREVIEW_UNSUPPORTED',
-        'Preview supports selected text files',
+        'The file is not supported UTF-8 text',
         415,
       );
+    }
+  }
+
+  async media(path: string) {
+    const type = mediaPreviewType(path);
+    if (!type)
+      throw new AppError('WORKSPACE_PREVIEW_UNSUPPORTED', 'Unsupported image or PDF format', 415);
+    const { data } = await this.readPreview(path, mediaPreviewBytes, (name) =>
+      Boolean(mediaPreviewType(name)),
+    );
+    if (!matchesMediaType(type, data))
+      throw new AppError(
+        'WORKSPACE_PREVIEW_UNSUPPORTED',
+        'The file does not match its format',
+        415,
+      );
+    return { type, data };
+  }
+
+  openPdf(path: string) {
+    return this.withPreviewFile(
+      path,
+      (name) => mediaPreviewType(name) === 'application/pdf',
+      async (file, before, name) => {
+        const header = Buffer.alloc(12);
+        const { bytesRead } = await file.read(header, 0, header.length, 0);
+        if (!matchesMediaType('application/pdf', header.subarray(0, bytesRead)))
+          throw new AppError(
+            'WORKSPACE_PREVIEW_UNSUPPORTED',
+            'The file does not match PDF format',
+            415,
+          );
+        const length = Number(before.size);
+        if (!Number.isSafeInteger(length))
+          throw new AppError('WORKSPACE_PREVIEW_UNSUPPORTED', 'Unsupported PDF size', 415);
+        return { file, length, name, version: entryVersion(before) };
+      },
+    );
+  }
+
+  private withPreviewFile<T>(
+    path: string,
+    supported: (name: string) => boolean,
+    use: (file: FileHandle, stat: BigIntStats, name: string, parent: FileHandle) => Promise<T>,
+  ) {
+    const parts = workspaceParts(path);
+    const name = parts.pop();
+    if (!name || !supported(name))
+      throw new AppError('WORKSPACE_PREVIEW_UNSUPPORTED', 'Unsupported file format', 415);
     return this.inFolder(parts, async (folder, mount) => {
       const file = await open(descriptor(folder) + '/' + name, fileFlags);
       try {
-        const before = await file.stat({ bigint: true });
-        if (!before.isFile() || before.nlink !== 1n || (await mountId(file)) !== mount) denied();
-        if (this.scope?.canPreview([...parts, name], before) === false) denied();
-        if (before.size > previewBytes)
-          throw new AppError('WORKSPACE_PREVIEW_TOO_LARGE', 'File is too large to preview', 413);
-        const limit = Number(before.size) + 1;
-        const buffer = Buffer.alloc(limit);
-        let length = 0;
-        while (length < limit) {
-          const { bytesRead } = await file.read(buffer, length, limit - length, length);
-          if (!bytesRead) break;
-          length += bytesRead;
-        }
-        const after = await file.stat({ bigint: true });
-        if (
-          BigInt(length) !== before.size ||
-          before.mtimeNs !== after.mtimeNs ||
-          before.ctimeNs !== after.ctimeNs
-        )
-          throw new AppError(
-            'WORKSPACE_ENTRY_CHANGED',
-            'The file changed while opening it. Try again',
-            409,
-          );
-        const bytes = buffer.subarray(0, length);
-        let content: string;
-        try {
-          content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-          if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(content)) throw new Error('Binary content');
-        } catch {
-          throw new AppError(
-            'WORKSPACE_PREVIEW_UNSUPPORTED',
-            'The file is not supported UTF-8 text',
-            415,
-          );
-        }
-        return {
-          path,
-          name,
-          size: length,
-          modifiedAt: before.mtime.toISOString(),
-          content,
-          version: entryVersion(before),
-        };
-      } finally {
+        const stat = await file.stat({ bigint: true });
+        if (!stat.isFile() || stat.nlink !== 1n || (await mountId(file)) !== mount) denied();
+        if (this.scope?.canPreview([...parts, name], stat) === false) denied();
+        return await use(file, stat, name, folder);
+      } catch (error) {
         await file.close();
+        throw error;
       }
+    });
+  }
+
+  private readPreview(
+    path: string,
+    maximumBytes: number,
+    supported: (name: string) => boolean,
+    textPreview = false,
+  ) {
+    return this.withPreviewFile(path, supported, async (file, before, name, parent) => {
+      if (before.size > maximumBytes)
+        throw new AppError('WORKSPACE_PREVIEW_TOO_LARGE', 'File is too large to preview', 413);
+      const limit = Number(before.size) + 1;
+      const buffer = Buffer.alloc(limit);
+      let length = 0;
+      while (length < limit) {
+        const { bytesRead } = await file.read(buffer, length, limit - length, length);
+        if (!bytesRead) break;
+        length += bytesRead;
+      }
+      const after = await file.stat({ bigint: true });
+      if (
+        BigInt(length) !== before.size ||
+        before.mtimeNs !== after.mtimeNs ||
+        before.ctimeNs !== after.ctimeNs
+      )
+        throw new AppError(
+          'WORKSPACE_ENTRY_CHANGED',
+          'The file changed while opening it. Try again',
+          409,
+        );
+      await file.close();
+      return {
+        path,
+        name,
+        size: length,
+        modifiedAt: before.mtime.toISOString(),
+        data: buffer.subarray(0, length),
+        version: entryVersion(before),
+        ...(textPreview && this.scope?.editText
+          ? { editable: await this.canReplaceText(parent, before) }
+          : {}),
+      };
     });
   }
 }

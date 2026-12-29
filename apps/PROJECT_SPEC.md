@@ -931,11 +931,29 @@ Linux permissions must be respected.
 
 NX12 adds an opt-in protected monitoring profile alongside the existing HTTP LAN
 profile. The protected Fastify instance listens on Debian loopback with TLS.
+An enabled user service, `nodexora-api-protected.service`, starts the release
+selected by `~/nodexora/protected/current` at boot with user lingering enabled.
 Local Angular connects through an SSH tunnel and an HTTPS same-origin proxy for
 REST and WSS. The protected profile keeps its history separate from the LAN
 archive. See the [protected deployment instructions](api/deployment/README.md#окремий-захищений-профіль-nx12).
 
-The operator account is provisioned or reset on Debian with the account CLI.
+The existing primary account is the sole Owner and is provisioned or reset on
+Debian with the account CLI. The Owner can manage, suspend, remove and end
+sessions for member accounts in Settings. Members have protected monitoring
+and explicitly selected permissions for File Manager, file writes, file mode
+changes, Nginx, Audit Log and the approved test service. The API checks grants
+on each request and revokes member sessions when account settings change. The
+Owner can delegate website source read and edit separately for `/var/www/html`.
+The Owner can unlock supported text across the Debian root filesystem for five
+minutes using the Owner passphrase. A separate local root service verifies this
+unlock, handles versioned saves with confirmation and retains private backups.
+The protected API continues to run as `dvor`. Explicitly delegated member
+rights apply to website source under `/var/www/html`.
+After migration the root-owned Owner credential is the single source for login
+and root unlock. The Owner can change the login or passphrase in Settings and
+recover the account from a Debian root terminal. Directory rules can further
+restrict a member's feature grants. The Owner can manage regular files and
+directories through typed, versioned operations on supported local mounts.
 Passwords are stored as salted scrypt digests. Session tokens are opaque,
 stored server-side in memory and sent in a host-only Secure, HttpOnly,
 SameSite=Strict cookie. The idle timeout is 30 minutes and the absolute limit
@@ -958,11 +976,18 @@ unprivileged API user. The audit persists for 30 days. Reconciliation reads
 systemd state by operation ID. Read access to a service does not grant control.
 See the [systemctl reference](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html).
 
-NX14 allows authenticated browsing of the private workspace, the Debian root,
-eligible mounted disks, and metadata for the approved Nginx site. Each browse
+NX14 allows authenticated browsing of the private workspace, the service account's
+home directory, the Debian root, eligible mounted disks, and metadata for the
+approved Nginx site. Home excludes hidden paths and NodeXora's protected
+profile and data directories. Each browse
 location is scoped to one mount. Linux opens paths relative to pinned directory
-descriptors, denies links and mount crossing, and bounds preview size. File
-writes are limited to the private workspace. Deletion requires confirmation and
+descriptors and denies links and mount crossing. PDF viewing streams the file
+without a preview size cap, independently of the bounded editor. File writes
+use the private workspace, with two Home exceptions for owned entries:
+versioned replacement of eligible existing PDFs and explicit chmod of the
+nine Unix read, write and execute bits on one file or directory. An authorized
+member also needs the applicable grant. NodeXora's service tree and protected
+configuration are excluded from Home changes. Deletion requires confirmation and
 moves items to a recoverable Recycle Bin. Nginx declared metadata stays separate
 from the systemd unit and from effective runtime configuration. Nginx apply
 requires a separate access policy and recovery approval.

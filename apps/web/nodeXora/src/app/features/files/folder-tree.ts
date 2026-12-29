@@ -23,7 +23,7 @@ type State = { status: 'loading' | 'ready' | 'error'; children: string[] };
   template: `
     <details class="folder-tree" [open]="desktop()" (toggle)="toggleRoot($event)">
       <summary>
-        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#folder" /></svg>
         Folders
       </summary>
       <ng-container *ngTemplateOutlet="branches; context: { $implicit: '' }" />
@@ -52,14 +52,19 @@ type State = { status: 'loading' | 'ready' | 'error'; children: string[] };
                       {{ opened().includes(folder) ? '▾' : '›' }}
                     </button>
                     <a
+                      class="row"
                       routerLink="/files"
                       [queryParams]="{
                         path: folder,
                         location: location() === 'workspace' ? null : location(),
                       }"
                       [attr.aria-current]="folder === path() ? 'page' : null"
-                      >{{ child }}</a
                     >
+                      <svg class="icon amber" aria-hidden="true">
+                        <use href="ui/icons.svg#folder" />
+                      </svg>
+                      <span>{{ child }}</span>
+                    </a>
                   </div>
                   @if (opened().includes(folder)) {
                     <ng-container *ngTemplateOutlet="branches; context: { $implicit: folder }" />
@@ -96,9 +101,15 @@ type State = { status: 'loading' | 'ready' | 'error'; children: string[] };
       padding-inline-start: 0.9rem;
       margin-block: 0.2rem;
     }
+    .folder-tree > ul {
+      padding-inline-start: 0;
+    }
     a {
       overflow-wrap: anywhere;
       min-width: 0;
+    }
+    a .icon {
+      flex: none;
     }
     .row {
       gap: 0.4rem;

@@ -15,9 +15,19 @@
       <p class="amber" role="status">Session ended. Sign in again to continue.</p>
     }
     <h2>Sign in</h2>
+    @if (access.updatedOwnerLogin()) {
+      <p role="status">Owner credentials updated. Sign in with your updated credentials.</p>
+    }
     <form (submit)="submit($event, account.value)">
       <label
-        >Account <input #account name="account" autocomplete="username" required maxlength="32"
+        >Account
+        <input
+          #account
+          name="account"
+          [value]="access.updatedOwnerLogin()"
+          autocomplete="username"
+          required
+          maxlength="32"
       /></label>
       <label
         >Password

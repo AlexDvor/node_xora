@@ -4,39 +4,59 @@
       <p class="location">
         Management <span aria-hidden="true">›</span> File Manager <span aria-hidden="true">›</span>
         {{
-          activeEditor()
-            ? 'File editor'
-            : view() === 'trash'
-              ? 'Recycle Bin'
-              : view() === 'transfers'
-                ? 'Transfers'
-                : view() === 'settings'
-                  ? 'File settings'
-                  : view() === 'activity'
-                    ? 'File activity'
-                    : 'Explorer'
+          pdfEditor()
+            ? 'PDF editor'
+            : activeEditor()
+              ? 'File editor'
+              : view() === 'trash'
+                ? 'Recycle Bin'
+                : view() === 'transfers'
+                  ? 'Transfers'
+                  : view() === 'settings'
+                    ? 'File settings'
+                    : view() === 'activity'
+                      ? 'File activity'
+                      : 'Explorer'
         }}
       </p>
       <h1>File Manager</h1>
     </div>
-    <button class="end" type="button" (click)="refresh()">
+    @if (location() === 'system' && access.owner()) {
+      <button class="end" type="button" (click)="openRootAccess()">
+        <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#shield" /></svg>
+        Unlock system files
+      </button>
+    }
+    <button
+      [class.end]="location() !== 'system' || !access.owner()"
+      type="button"
+      (click)="refresh()"
+    >
       <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#refresh-cw" /></svg>
       Refresh
     </button>
   </header>
+  @if (location() === 'system' && access.owner() && rootAccessUntil()) {
+    <p class="hint" role="status">
+      System file access granted until
+      {{ rootAccessUntil() | date: 'shortTime' : preferences.timeZone() }}.
+    </p>
+  }
 
   <div class="row view-bar">
     <nav class="row segmented" aria-label="File Manager views">
       <a
         routerLink="/files"
         [queryParams]="link(path(), file())"
-        [attr.aria-current]="view() === 'explorer' && !activeEditor() ? 'page' : null"
+        [attr.aria-current]="
+          view() === 'explorer' && !activeEditor() && !pdfEditor() ? 'page' : null
+        "
         (click)="navigate($event)"
         >Explorer</a
       >
       <button
         type="button"
-        [disabled]="!writable() || (!activeEditor() && !reading()?.data)"
+        [disabled]="!!pdfEditor() || (!activeEditor() && !textEditable())"
         [attr.aria-pressed]="!!activeEditor()"
         (click)="!activeEditor() && edit()"
       >
@@ -99,6 +119,7 @@
               min="1"
               max="64"
               step="1"
+              [readOnly]="!access.allows('file-writes')"
               [value]="value.transferMiB"
               (input)="setLimit('transferMiB', transfer.valueAsNumber)"
             />
@@ -111,6 +132,7 @@
               min="8"
               max="512"
               step="1"
+              [readOnly]="!access.allows('file-writes')"
               [value]="value.recoveryMiB"
               (input)="setLimit('recoveryMiB', recovery.valueAsNumber)"
             />
@@ -120,9 +142,15 @@
           Reducing the recovery limit preserves existing items. Restore files to free Recycle Bin
           space.
         </p>
-        <button type="button" [disabled]="!validLimits() || limitsSaving()" (click)="saveLimits()">
-          Save limits
-        </button>
+        @if (access.allows('file-writes')) {
+          <button
+            type="button"
+            [disabled]="!validLimits() || limitsSaving()"
+            (click)="saveLimits()"
+          >
+            Save limits
+          </button>
+        }
       } @else if (!error()) {
         <p role="status">Loading file settings…</p>
       }
@@ -142,7 +170,14 @@
                   {{ item.kind }} · {{ size(item.size) }} · {{ item.removedAt | date: 'medium' }}
                 </p>
               </div>
-              <button type="button" class="end" (click)="restore(item)">Restore</button>
+              @if (location() === 'system' ? rootActions() : access.allows('file-writes')) {
+                <button type="button" class="end" (click)="restore(item)">Restore</button>
+              }
+              @if (rootActions()) {
+                <button type="button" class="amber" (click)="purge(item)">
+                  Permanently delete
+                </button>
+              }
             </div>
           } @empty {
             <p>The Recycle Bin is empty.</p>
@@ -268,6 +303,22 @@
         }
       </aside>
     </div>
+  } @else if (pdfEditor(); as pdf) {
+    <div class="row editor-path">
+      <p class="path-text">
+        {{ locationLabel() }} <span aria-hidden="true">›</span> {{ pdf.path }}
+      </p>
+      @if (pdfDirty()) {
+        <span class="state-chip amber end">Unsaved changes</span>
+      }
+    </div>
+    <app-file-pdf-editor
+      [target]="pdf"
+      (close)="closePdf()"
+      (saved)="pdfSaved()"
+      (dirtyChange)="pdfDirty.set($event)"
+      (savingChange)="pdfSaving.set($event)"
+    />
   } @else if (activeEditor(); as editing) {
     <div class="row editor-path">
       <button type="button" (click)="discard()">← Explorer</button>
@@ -372,7 +423,7 @@
           >
             Review &amp; save
           </button>
-          @if (dirty()) {
+          @if (writable() && dirty()) {
             <button type="button" [disabled]="draftBytes() > 65536" (click)="saveDraftAs()">
               Save draft as
             </button>
@@ -519,7 +570,17 @@
     <div class="workspace">
       <aside class="panel folder-panel" aria-label="Folders">
         <nav class="file-locations" aria-label="Locations">
-          <a routerLink="/files" [attr.aria-current]="writable() ? 'location' : null">Workspace</a>
+          <a
+            routerLink="/files"
+            [attr.aria-current]="location() === 'workspace' ? 'location' : null"
+            >Workspace</a
+          >
+          <a
+            routerLink="/files"
+            [queryParams]="{ location: 'home' }"
+            [attr.aria-current]="location() === 'home' ? 'location' : null"
+            >Home</a
+          >
           <a
             routerLink="/files"
             [queryParams]="{ location: 'system' }"
@@ -584,8 +645,16 @@
         <div class="row panel-title">
           <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#layers" /></svg>
           <h2>Files</h2>
-          @if (!writable()) {
-            <span class="state-chip end">Read only</span>
+          @if (!writable() && !rootActions()) {
+            <span class="state-chip end">
+              {{
+                textEditable() || (location() === 'home' && access.allows('file-permissions'))
+                  ? 'Limited editing'
+                  : pdfEditable()
+                    ? 'PDF edits only'
+                    : 'Read only'
+              }}
+            </span>
           }
         </div>
         <div class="row file-actions" aria-label="File actions">
@@ -644,6 +713,38 @@
               </div>
             </details>
           }
+          @if (rootActions()) {
+            <button type="button" (click)="editAction('mkdir')">New folder</button>
+            <button type="button" (click)="editAction('create')">New text file</button>
+            <button
+              type="button"
+              [disabled]="selection().length !== 1 || selection()[0]?.kind !== 'file'"
+              (click)="download(selection()[0].name)"
+            >
+              Download
+            </button>
+            <button
+              type="button"
+              [disabled]="selection().length !== 1"
+              (click)="editAction('rename')"
+            >
+              Rename
+            </button>
+            <button
+              type="button"
+              [disabled]="selection().length !== 1"
+              (click)="editAction('move')"
+            >
+              Move
+            </button>
+            <button
+              type="button"
+              [disabled]="selection().length !== 1"
+              (click)="editAction('trash')"
+            >
+              Delete
+            </button>
+          }
           <div class="row segmented end" role="group" aria-label="File view">
             <button type="button" [attr.aria-pressed]="!grid()" (click)="grid.set(false)">
               List
@@ -655,7 +756,7 @@
         </div>
 
         <ng-template #fileCheckbox let-item>
-          @if (writable()) {
+          @if (writable() || rootActions()) {
             <input
               type="checkbox"
               [checked]="checked().includes(item.name)"
@@ -664,41 +765,58 @@
             />
           }
         </ng-template>
-        <ng-template #fileLink let-item>
-          @if (item.blocked) {
-            <span class="row filename">
-              <strong>{{ item.name }}</strong>
-              <small>Restricted</small>
-            </span>
-          } @else {
-            <a
-              class="row filename"
-              routerLink="/files"
-              [queryParams]="
-                item.kind === 'folder' ? link(child(item.name)) : link(path(), item.name)
+        <ng-template #fileLabel let-item>
+          <svg class="icon" [class.folder-icon]="item.kind === 'folder'" aria-hidden="true">
+            <use
+              [attr.href]="
+                item.kind === 'folder' ? 'ui/icons.svg#folder' : 'ui/icons.svg#file-text'
               "
-              [attr.aria-current]="file() === item.name ? 'true' : null"
-            >
-              <svg
-                class="icon"
-                viewBox="0 0 24 24"
-                [class.folder-icon]="item.kind === 'folder'"
-                aria-hidden="true"
+            />
+          </svg>
+          <strong>{{ item.name }}</strong>
+        </ng-template>
+        <ng-template #fileLink let-item>
+          <div class="row file-name-and-access">
+            @if (item.blocked) {
+              <span class="row filename">
+                <ng-container *ngTemplateOutlet="fileLabel; context: { $implicit: item }" />
+                <small>Restricted</small>
+              </span>
+            } @else {
+              <a
+                class="row filename"
+                routerLink="/files"
+                [queryParams]="
+                  item.kind === 'folder' ? link(child(item.name)) : link(path(), item.name)
+                "
+                [attr.aria-current]="file() === item.name ? 'true' : null"
               >
-                @if (item.kind === 'folder') {
-                  <path
-                    d="M2.5 6.5a1 1 0 0 1 1-1h5l2 2h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1z"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.7"
-                  />
-                } @else {
-                  <use href="ui/icons.svg#file-text" />
-                }
-              </svg>
-              <strong>{{ item.name }}</strong>
-            </a>
-          }
+                <ng-container *ngTemplateOutlet="fileLabel; context: { $implicit: item }" />
+              </a>
+            }
+            @if (item.canChangeMode && access.allows('file-permissions')) {
+              <button
+                type="button"
+                class="permission-control"
+                [attr.aria-label]="'Permissions for ' + item.name"
+                title="Edit permissions"
+                (click)="openPermissions(item)"
+              >
+                <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#shield" /></svg>
+              </button>
+              @if (rootActions()) {
+                <button
+                  type="button"
+                  class="permission-control"
+                  [attr.aria-label]="'Ownership for ' + item.name"
+                  title="Edit ownership"
+                  (click)="openOwnership(item)"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#shield" /></svg>
+                </button>
+              }
+            }
+          </div>
         </ng-template>
 
         @if (listing().loading) {
@@ -720,7 +838,7 @@
               @for (item of entries(); track item.name) {
                 <li
                   class="inset tile"
-                  [class.read-only]="!writable()"
+                  [class.read-only]="!writable() && !rootActions()"
                   [class.selected]="file() === item.name || checked().includes(item.name)"
                 >
                   <ng-container *ngTemplateOutlet="fileCheckbox; context: { $implicit: item }" />
@@ -734,7 +852,7 @@
               <table class="file-table entries">
                 <thead>
                   <tr>
-                    @if (writable()) {
+                    @if (writable() || rootActions()) {
                       <th scope="col" class="check-column" aria-label="Selection"></th>
                     }
                     <th scope="col" [attr.aria-sort]="descending() ? 'descending' : 'ascending'">
@@ -755,7 +873,7 @@
                 <tbody>
                   @for (item of entries(); track item.name) {
                     <tr [class.selected]="file() === item.name || checked().includes(item.name)">
-                      @if (writable()) {
+                      @if (writable() || rootActions()) {
                         <td class="check-column">
                           <ng-container
                             *ngTemplateOutlet="fileCheckbox; context: { $implicit: item }"
@@ -851,12 +969,22 @@
             </dd>
           </dl>
           <h3>Preview</h3>
-          @if (!item.preview) {
+          @if (item.media; as media) {
+            <app-file-media-preview
+              [path]="child(item.name)"
+              [location]="location()"
+              [name]="item.name"
+              [media]="media"
+              [revision]="revision()"
+              [editablePdf]="pdfEditable()"
+              (editPdf)="openPdf($event)"
+            />
+          } @else if (!item.preview) {
             <p>
               {{
                 writable()
-                  ? 'Preview is available for TXT, Markdown and CSV files up to 64 KiB.'
-                  : 'No text preview is available for this file.'
+                  ? 'Preview supports TXT, Markdown, CSV, JSON and HTML up to 64 KiB, images up to 16 MiB and PDF.'
+                  : 'No preview is available for this file.'
               }}
             </p>
           } @else if (reading()?.error; as issue) {
@@ -867,13 +995,18 @@
             } @else {
               <p>This file is empty.</p>
             }
+            @if (systemEditor() && !textEditable()) {
+              <p>This file is read only with the current Debian editor permissions.</p>
+            }
           }
-          @if (writable()) {
+          @if (writable() || textEditable()) {
             <div class="row tools inspector-actions">
-              @if (reading()?.data) {
+              @if (textEditable()) {
                 <button class="primary" type="button" (click)="edit()">Open editor →</button>
               }
-              <button type="button" (click)="download(item.name)">Download</button>
+              @if (writable()) {
+                <button type="button" (click)="download(item.name)">Download</button>
+              }
             </div>
           }
         } @else {
@@ -902,6 +1035,42 @@
     }
   }
   <dialog
+    #rootAccessDialog
+    class="operation-dialog panel"
+    aria-labelledby="root-access-title"
+    (close)="rootPassphrase.value = ''"
+  >
+    <form (submit)="$event.preventDefault(); unlockRootAccess(rootPassphrase)">
+      <h2 id="root-access-title">Unlock Debian system files</h2>
+      <p>Confirm your Owner passphrase for five minutes of system file access.</p>
+      <label>
+        Owner passphrase
+        <input
+          #rootPassphrase
+          type="password"
+          autocomplete="current-password"
+          required
+          minlength="15"
+          maxlength="128"
+          autofocus
+        />
+      </label>
+      @if (rootAccessError()) {
+        <p class="amber" role="alert">{{ rootAccessError() }}</p>
+      }
+      <div class="row">
+        <button
+          type="button"
+          [disabled]="rootUnlocking()"
+          (click)="rootPassphrase.value = ''; rootAccessDialog.close()"
+        >
+          Cancel
+        </button>
+        <button class="primary end" type="submit" [disabled]="rootUnlocking()">Unlock</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog
     #operationDialog
     class="operation-dialog panel"
     aria-labelledby="file-operation-heading"
@@ -919,7 +1088,15 @@
       }
       @switch (task.action) {
         @case ('trash') {
-          <p>Move the listed items to the Recycle Bin? You can restore them to the workspace.</p>
+          @if (task.deleteReview; as review) {
+            <p>Move /{{ review.path }} to the Debian Recycle Bin?</p>
+            <p>
+              {{ review.entries }} {{ review.entries === 1 ? 'entry' : 'entries' }} ·
+              {{ size(review.size) }}
+            </p>
+          } @else {
+            <p>Move the listed items to the Recycle Bin? You can restore them to the workspace.</p>
+          }
         }
         @case ('upload') {
           <p>To {{ task.folder || 'Workspace' }}</p>
@@ -949,13 +1126,73 @@
           </ul>
         }
         @case ('save') {
-          <p>{{ task.folder }} · The previous version will be backed up before saving.</p>
+          <p>
+            Save changes to {{ systemEditor() ? '/' : '' }}{{ task.folder }}? The previous version
+            will be backed up before saving.
+          </p>
+        }
+        @case ('permissions') {
+          @if (task.permission; as permission) {
+            <p>
+              {{
+                permission.location === 'system'
+                  ? 'Debian /'
+                  : permission.location === 'home'
+                    ? 'Home'
+                    : 'Workspace'
+              }}
+              · Owner {{ permission.owner }} · Group {{ permission.group ?? '—' }}
+            </p>
+            @for (group of permissionGroups; track group.name) {
+              <fieldset class="row permission-group" [disabled]="running()">
+                <legend>{{ group.name }}</legend>
+                @for (bit of permissionBits; track bit.name) {
+                  <label class="row">
+                    <input
+                      #permissionBit
+                      type="checkbox"
+                      [checked]="hasPermission(group.shift, bit.value)"
+                      (change)="setPermission(group.shift, bit.value, permissionBit.checked)"
+                    />
+                    {{ bit.name }}
+                  </label>
+                }
+              </fieldset>
+            }
+            <p aria-live="polite">
+              {{ modeLabel(permission.previous) }} → {{ modeLabel(newMode()) }}
+            </p>
+          }
+        }
+        @case ('ownership') {
+          <label>
+            New owner UID
+            <input #uid inputmode="numeric" [value]="newUid()" (input)="newUid.set(uid.value)" />
+          </label>
+          <label>
+            New group GID
+            <input #gid inputmode="numeric" [value]="newGid()" (input)="newGid.set(gid.value)" />
+          </label>
+        }
+        @case ('purge') {
+          <p>Permanently delete /{{ task.folder }} and all its contents?</p>
+          <label>
+            Type DELETE to confirm
+            <input
+              #deleteText
+              [value]="destination()"
+              (input)="destination.set(deleteText.value)"
+              autocomplete="off"
+            />
+          </label>
         }
         @default {
           <label>
             {{
               task.action === 'restore' || task.action === 'copy' || task.action === 'move'
-                ? 'Destination path in workspace'
+                ? rootActions()
+                  ? 'Destination path in Debian'
+                  : 'Destination path in workspace'
                 : 'Name'
             }}
             <input
@@ -966,7 +1203,9 @@
             />
           </label>
           @if (task.action === 'copy' || task.action === 'move') {
-            <p>Leave blank to use the workspace root.</p>
+            <p>
+              Leave blank to use {{ rootActions() ? 'the Debian root' : 'the workspace root' }}.
+            </p>
           }
         }
       }

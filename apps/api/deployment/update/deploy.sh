@@ -145,6 +145,7 @@ activate_protected() (
     [[ $(uname -s) == Linux && $(id -u) != 0 ]] || die 'Run as the Debian API user.'
     export PATH="$HOME/.local/bin:$PATH"
     base=$(realpath -e "$HOME/nodexora")
+    [[ $base == "$(realpath -e "$HOME")/nodexora" ]] || die 'Unexpected deployment base.'
     stage=$(realpath -e "$1")
     [[ $# == 2 && $2 =~ ^[0-9]+$ && $stage == "$base"/.deploy.* && ! -L $stage ]] ||
         die 'Invalid protected staging directory.'
@@ -154,56 +155,93 @@ activate_protected() (
     for name in account.json cert.pem key.pem; do
         [[ -f $profile/$name && ! -L $profile/$name ]] || die "Missing protected $name."
     done
-    [[ $(node -p 'process.versions.node.split(".")[0]') == "$2" ]] || die 'Node.js major mismatch.'
-    cd -- "$stage"
-    npm ci --omit=dev --ignore-scripts
-
     exec 9> "$profile/.deploy.lock"
     flock -n 9 || die 'A protected deployment is running.'
-    unit=nodexora-api-protected
-    previous=$(readlink "$profile/current" || true)
-    if systemctl --user is-active --quiet "$unit"; then
+    unit=nodexora-api-protected.service
+    current="$profile/current"
+    [[ $(systemctl --user show "$unit" -p UnitFileState --value) == enabled ]] ||
+        die 'Install and enable the persistent protected user service before deploying.'
+    [[ $(systemctl --user show "$unit" -p WorkingDirectory --value) == "$current" ]] ||
+        die 'Unexpected protected service working directory.'
+    [[ $(loginctl show-user "$(id -un)" -p Linger --value) == yes ]] ||
+        die 'User lingering is required for startup at boot.'
+
+    previous=''
+    if [[ -L $current ]]; then
+        previous=$(readlink "$current")
         [[ $previous == "$base"/.deploy.* && -f $previous/dist/server.js ]] ||
-            die 'Cannot verify the active protected release.'
-        systemctl --user stop "$unit"
-    else
-        previous=''
+            die 'Cannot verify the previous protected release.'
+        [[ $(realpath -e "$previous") == "$previous" ]] ||
+            die 'Unexpected previous protected release path.'
+    elif [[ -e $current ]]; then
+        die 'Expected a protected release symlink.'
+    fi
+    if ! systemctl --user is-active --quiet "$unit"; then
         [[ -z $(ss -H -ltn 'sport = :3443') ]] || die 'Protected port 3443 is already in use.'
     fi
 
-    start_protected() {
-        systemd-run --user --quiet --collect --unit="$unit" --working-directory="$1" \
-            --setenv=PORT=3443 --setenv=SYSTEM_PROVIDER=linux --setenv=NX_ACCESS_PROFILE=protected \
-            --setenv=NX_ACCESS_ORIGIN=https://localhost:4201 \
-            --setenv="NX_ACCESS_ACCOUNT=$profile/account.json" \
-            --setenv="NX_SERVICE_AUDIT_FILE=$profile/service-audit.sqlite" \
-            --setenv="NX_TLS_CERT=$profile/cert.pem" --setenv="NX_TLS_KEY=$profile/key.pem" \
-            "$(command -v node)" "$1/dist/server.js"
-    }
+    [[ $stage != "$previous" ]] || die 'Protected staging directory is the current release.'
+    [[ $("$HOME/.local/bin/node" -p 'process.versions.node.split(".")[0]') == "$2" ]] ||
+        die 'Node.js major mismatch.'
+    cd -- "$stage"
+    npm ci --omit=dev --ignore-scripts
 
     healthy() {
-        local status
+        local attempt status
         for ((attempt=0; attempt<30; attempt++)); do
-            if curl -fsS --cacert "$profile/cert.pem" --resolve localhost:3443:127.0.0.1 \
-                --max-time 2 --output /dev/null https://localhost:3443/api/v1/health 2>/dev/null; then
+            if systemctl --user is-active --quiet "$unit" &&
+                curl -fsS --cacert "$profile/cert.pem" --resolve localhost:3443:127.0.0.1 \
+                    --max-time 2 --output /dev/null https://localhost:3443/api/v1/health 2>/dev/null &&
                 status=$(curl -sS --cacert "$profile/cert.pem" --resolve localhost:3443:127.0.0.1 \
                     --max-time 2 --output /dev/null --write-out '%{http_code}' \
-                    https://localhost:3443/api/v1/system/info)
-                [[ $status == 401 ]] && return 0
+                    https://localhost:3443/api/v1/system/info) && [[ $status == 401 ]]; then
+                return 0
             fi
             sleep 0.2
         done
         return 1
     }
 
-    if ! start_protected "$stage" || ! healthy; then
-        systemctl --user stop "$unit" || true
-        if [[ -n $previous ]]; then
-            start_protected "$previous" && healthy || die 'Protected rollback failed.'
+    switch_dir=$(mktemp -d "$profile/.switch.XXXXXX")
+    start_protected() {
+        if systemctl --user is-failed --quiet "$unit"; then
+            systemctl --user reset-failed "$unit" || return 1
         fi
-        die 'Protected activation failed. Inspect the protected unit journal.'
-    fi
-    ln -sfn -- "$stage" "$profile/current"
+        systemctl --user start "$unit"
+    }
+
+    on_exit() {
+        local result=$?
+        trap - EXIT INT TERM HUP
+        if [[ $result != 0 && $switching == 1 ]]; then
+            if ! systemctl --user stop "$unit"; then
+                die 'Cannot stop the protected service for rollback. Inspect its journal.'
+            fi
+            if [[ -n $previous ]]; then
+                mv -Tf -- "$switch_dir/previous" "$current" &&
+                    start_protected && healthy || die 'Protected rollback failed.'
+                printf '%s\n' 'Previous protected release restored under systemd.' >&2
+            elif [[ $(readlink "$current" || true) == "$stage" ]]; then
+                rm -- "$current"
+            fi
+        fi
+        rm -f -- "$switch_dir/next" "$switch_dir/previous"
+        rmdir -- "$switch_dir"
+        exit "$result"
+    }
+    switching=0
+    trap on_exit EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    trap 'exit 129' HUP
+    ln -s -- "$stage" "$switch_dir/next"
+    if [[ -n $previous ]]; then ln -s -- "$previous" "$switch_dir/previous"; fi
+    switching=1
+    systemctl --user stop "$unit" || die 'Cannot stop the protected service.'
+    mv -Tf -- "$switch_dir/next" "$current"
+    start_protected
+    healthy || die 'Protected activation failed. Inspect the protected unit journal.'
+    switching=0
     printf 'Protected deployment complete on loopback HTTPS port 3443.\n'
 )
 
@@ -225,7 +263,9 @@ if [[ ${1:-} == --help ]]; then
         "Target: $deploy_host (DEPLOY_HOST > deployment/.env > deployment/.env.example)." \
         'Default SSH key: ~/.ssh/id_ed25519_hermes_server.' \
         'Builds/tests locally, ships dist, installs Linux production dependencies, restarts and checks API.' \
-        'Requires ~/nodexora/api, enabled nodexora-api user service with linger, and Nginx /api/ route.'
+        'LAN requires ~/nodexora/api, enabled nodexora-api user service, and Nginx /api/ route.' \
+        'Protected requires a provisioned TLS profile and an enabled nodexora-api-protected user service.' \
+        'Both user services require linger.'
     exit
 fi
 activation=--activate

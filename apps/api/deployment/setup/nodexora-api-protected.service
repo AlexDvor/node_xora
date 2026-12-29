@@ -1,0 +1,22 @@
+[Unit]
+Description=NodeXora protected API
+
+[Service]
+Type=exec
+WorkingDirectory=%h/nodexora/protected/current
+ExecStart=%h/.local/bin/node dist/server.js
+Environment=HOST=127.0.0.1
+Environment=PORT=3443
+Environment=SYSTEM_PROVIDER=linux
+Environment=NX_ACCESS_PROFILE=protected
+Environment=NX_ACCESS_ORIGIN=https://localhost:4201
+Environment=NX_ACCESS_ACCOUNT=%h/nodexora/protected/account.json
+Environment=NX_SERVICE_AUDIT_FILE=%h/nodexora/protected/service-audit.sqlite
+Environment=NX_TLS_CERT=%h/nodexora/protected/cert.pem
+Environment=NX_TLS_KEY=%h/nodexora/protected/key.pem
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

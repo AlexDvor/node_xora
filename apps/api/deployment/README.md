@@ -149,7 +149,7 @@ ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.53 \
 
 ## Окремий захищений профіль NX12
 
-Профіль слухає HTTPS/WSS на `127.0.0.1:3443` Debian. Скрипт із `--protected` активує окрему службу `nodexora-api-protected`. Дані моніторингу надходять із Debian. Хвилинний архів захищеного профілю зберігається у пам’яті.
+Профіль слухає HTTPS/WSS на `127.0.0.1:3443` Debian. Постійна користувацька служба `nodexora-api-protected.service` запускається після завантаження Debian з `Linger=yes`. Дані моніторингу надходять із Debian. Хвилинний архів захищеного профілю зберігається у пам’яті.
 
 1. Підготуй `~/nodexora/protected` із правами `0700` і файлами `cert.pem`, `key.pem`, `account.json`. Сертифікат має охоплювати `localhost` і бути довіреним для локального проксі. Ключ та файл облікового запису мають права `0600`. Для першого запуску скопіюй до приватного каталогу зібрані `dist/modules/access/account.js` і `account-cli.js` та виконай CLI з нього. Для вже встановленого профілю команда нижче змінює логін або пароль і відкликає попередні сесії. Укажи бажаний логін замість `operator` і введи чинний пароль, якщо хочеш його зберегти.
 
@@ -176,13 +176,19 @@ ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.53 \
    коли `/etc/nginx/sites-enabled/default` вказує на цей файл. Читання не
    потребує зміни конфігурації, прав Nginx або reload.
 
-   Розгорни профіль з кореня проєкту в Git Bash через перевірену SSH-ціль.
+   [Встанови постійну службу](#запуск-захищеного-api-після-перезавантаження)
+   й розгорни профіль з кореня проєкту в Git Bash через перевірену SSH-ціль.
 
    ```bash
    DEPLOY_HOST=dvor@192.168.1.53 bash apps/api/deployment/update/deploy.sh --protected
    ```
 
-   Скрипт збирає реліз у чистому локальному каталозі, запускає тимчасову службу systemd і перевіряє HTTPS /health та 401 для анонімного /system/info. За невдалого оновлення він повертає попередній активний захищений реліз. Журнал доступний через `journalctl --user -u nodexora-api-protected`. Після перезавантаження сервера тимчасова служба потребує повторного запуску. Audit Log зберігається у `~/nodexora/protected/service-audit.sqlite` поза каталогом релізу.
+   Скрипт збирає реліз у чистому локальному каталозі, перемикає
+   `~/nodexora/protected/current`, запускає постійну службу й перевіряє
+   HTTPS /health та 401 для анонімного /system/info. За невдалого оновлення
+   він повертає посилання на попередній реліз і перевіряє його через ту саму
+   службу. Audit Log зберігається у `~/nodexora/protected/service-audit.sqlite`
+   поза каталогом релізу.
 
 3. Для щоденної розробки запусти `npm run start` з `apps/web/nodeXora`. Команда
    відкриває тунель і запускає Angular з [локальними TLS-файлами](../../web/nodeXora/README.md).
@@ -207,32 +213,78 @@ ssh -i ~/.ssh/id_ed25519_hermes_server dvor@192.168.1.53 \
 
 ### Запуск захищеного API після перезавантаження
 
-Якщо `systemctl --user is-active nodexora-api-protected` показує `inactive`,
-користувач API може запустити вже встановлений реліз із Debian:
+Одноразово скопіюй [nodexora-api-protected.service](setup/nodexora-api-protected.service)
+на Debian і виконай від імені користувача API з каталогу, що містить цей файл.
+Для міграції з попереднього тимчасового unit спочатку зупини його командою
+`systemctl --user stop nodexora-api-protected.service` і дочекайся статусу
+`not-found` у `systemctl --user show -p LoadState nodexora-api-protected.service`.
 
 ```bash
-(
-  set -eu
-  base=$(realpath -e "$HOME/nodexora")
-  profile="$base/protected"
-  release=$(realpath -e "$profile/current")
-  case "$release" in "$base"/.deploy.*) ;; *) exit 1 ;; esac
-  test -f "$release/dist/server.js"
-  exec 9>"$profile/.deploy.lock"
-  flock -n 9
-  test -z "$(ss -H -ltn 'sport = :3443')"
-  systemd-run --user --collect --unit=nodexora-api-protected --working-directory="$release" \
-    --setenv=HOST=127.0.0.1 --setenv=PORT=3443 --setenv=SYSTEM_PROVIDER=linux \
-    --setenv=NX_ACCESS_PROFILE=protected --setenv=NX_ACCESS_ORIGIN=https://localhost:4201 \
-    --setenv="NX_ACCESS_ACCOUNT=$profile/account.json" \
-    --setenv="NX_SERVICE_AUDIT_FILE=$profile/service-audit.sqlite" \
-    --setenv="NX_TLS_CERT=$profile/cert.pem" --setenv="NX_TLS_KEY=$profile/key.pem" \
-    "$HOME/.local/bin/node" "$release/dist/server.js"
-)
+loginctl show-user "$(id -un)" -p Linger
+systemd-analyze --user verify ./nodexora-api-protected.service
+install -D -m 0644 ./nodexora-api-protected.service "$HOME/.config/systemd/user/nodexora-api-protected.service"
+systemctl --user daemon-reload
+systemctl --user enable nodexora-api-protected.service
 ```
 
-Перевір `/api/v1/health` з локального Angular та відкрий захищену сторінку
-в браузері. Повторний запуск зберігає чинні дані оператора й аудиту.
+Для запуску без входу користувача після завантаження Debian потрібний
+`Linger=yes`. На hermes-server він уже ввімкнений для `dvor`.
+Якщо `~/nodexora/protected/current/dist/server.js` уже існує, запусти
+`systemctl --user start nodexora-api-protected.service`. Для нового профілю
+перший запуск виконає `deploy.sh --protected` після встановлення релізу.
+Стан і журнал перевіряються через `systemctl --user status nodexora-api-protected.service`
+та `journalctl --user -u nodexora-api-protected.service`.
+
+### Привілейований редактор Debian
+
+Кнопка **Unlock system files** у **Debian /** перевіряє пароль Owner в окремій
+root-службі й відкриває на п’ять хвилин файлові дії Owner на Debian.
+Підтримуються коренева й розпізнані локальні файлові системи. Віртуальні
+каталоги, службові дані NodeXora й bind-mount псевдоніми виключені.
+Створення, завантаження на клієнт, версійне редагування, перейменування,
+переміщення в межах тому, зміни Unix-прав і власника доступні через File Manager.
+Видалення потребує перевіреного огляду дерева, а очищення кошика потребує
+введення `DELETE`. Символічні й жорсткі посилання на редаговані файли відхиляються.
+Права учасників залишаються обмеженими `/var/www/html`. Служба приймає
+запити від UID `dvor` через локальний Unix-сокет.
+
+Із каталогу з копіями [файлів налаштування](setup) виконай на Debian після
+погодження власника:
+
+```bash
+# Bootstrap only if the independent root credential does not exist yet.
+sudo test -f /etc/nodexora/root-owner.json ||
+  sudo install -D -o root -g root -m 0600 "$HOME/nodexora/protected/account.json" /etc/nodexora/root-owner.json
+sudo install -D -o root -g root -m 0755 nodexora-root-files.py /usr/local/libexec/nodexora-root-files.py
+sudo install -o root -g root -m 0644 nodexora-root-files.service /etc/systemd/system/nodexora-root-files.service
+sudo systemd-analyze verify /etc/systemd/system/nodexora-root-files.service
+sudo systemctl daemon-reload
+sudo systemctl enable nodexora-root-files.service
+sudo systemctl restart nodexora-root-files.service
+systemctl is-active nodexora-root-files.service
+sudo install -o root -g root -m 0644 /dev/null /etc/nodexora/root-owner-enabled
+systemctl --user restart nodexora-api-protected.service
+```
+
+Після міграції файл `/etc/nodexora/root-owner.json` є спільним джерелом
+входу й root-розблокування. Зміна логіна або пароля в **Settings → Access →
+Owner account** відкликає сесії та чинні розблокування. Для аварійного
+відновлення увійди через SSH та виконай від імені адміністратора Debian:
+
+```bash
+sudo /usr/bin/python3 -I -B /usr/local/libexec/nodexora-root-files.py --recover-owner owner
+sudo systemctl restart nodexora-root-files.service
+systemctl --user restart nodexora-api-protected.service
+```
+
+У команді заміни `owner` на потрібний логін NodeXora. Пароль вводиться у
+прихованому інтерактивному запиті.
+
+Для перевірки використовуй окремий тестовий HTML у погодженому каталозі.
+У File Manager відкрий його як Owner, переглянь вихідний текст, перевір
+Cancel, збережи зміну й звір новий вміст, власника, режим і запис у File activity.
+Копії оригінальних байтів зберігаються у `/var/lib/nodexora-root-files` за ID
+операції. За вичерпання резерву служба відмовляє до звільнення місця власником.
 
 ### NX15 · джерело правил UFW
 

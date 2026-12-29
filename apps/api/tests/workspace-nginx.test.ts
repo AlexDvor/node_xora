@@ -1,5 +1,15 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, symlink, link, chmod } from 'node:fs/promises';
+import {
+  mkdtemp,
+  mkdir,
+  writeFile,
+  rm,
+  symlink,
+  link,
+  chmod,
+  open,
+  truncate,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
@@ -52,11 +62,13 @@ test('workspace and Nginx routes require an operator and keep writes out of scop
   const account = 'operator';
   const password = 'NX14 isolated fixture';
   const origin = 'https://localhost:4201';
+  const sample = join(dir, 'report.pdf');
+  await writeFile(sample, '%PDF-1.7\n');
   await writeFile(accountFile, JSON.stringify(await makeAccount(account, password)), {
     mode: 0o600,
   });
   const fixtures = {
-    fileLocations: new LinuxFileLocations(),
+    fileLocations: new LinuxFileLocations(dir),
     workspace: {
       async list(path: string) {
         return { path, truncated: false, entries: [], next: null };
@@ -70,6 +82,12 @@ test('workspace and Nginx routes require an operator and keep writes out of scop
           content: 'hi',
           version: 'sample',
         };
+      },
+      async media() {
+        return { type: 'application/pdf' as const, data: Buffer.from('%PDF-1.7\n') };
+      },
+      async openPdf() {
+        return { file: await open(sample), length: 9, name: 'report.pdf', version: 'sample' };
       },
     },
     nginxSite: {
@@ -94,8 +112,11 @@ test('workspace and Nginx routes require an operator and keep writes out of scop
 
   for (const url of [
     '/api/v1/files',
+    '/api/v1/files?location=home',
     '/api/v1/files/locations',
     '/api/v1/files/preview?path=note.txt',
+    '/api/v1/files/media?path=report.pdf',
+    '/api/v1/files/pdf?path=report.pdf',
     '/api/v1/nginx/site',
   ]) {
     assert.equal((await lan.inject(url)).statusCode, 404);
@@ -118,6 +139,9 @@ test('workspace and Nginx routes require an operator and keep writes out of scop
     ['system', 'proc', 403],
     ['system', 'var/lib', 403],
     ['system', '..', 403],
+    ['home', 'nodexora/protected', 403],
+    ['home', 'nodexora/data', 403],
+    ['home', '.ssh', 403],
     ['disk-00000000000000000000000000000000', '', process.platform === 'linux' ? 403 : 503],
     ['%2Fetc', '', 400],
   ]) {
@@ -133,6 +157,30 @@ test('workspace and Nginx routes require an operator and keep writes out of scop
   });
   const preview = await app.inject({ url: '/api/v1/files/preview?path=note.txt', headers });
   assert.equal(preview.json().data.content, 'hi');
+  const media = await app.inject({ url: '/api/v1/files/media?path=report.pdf', headers });
+  assert.equal(media.statusCode, 200);
+  assert.equal(media.headers['content-type'], 'application/pdf');
+  assert.equal(media.headers['content-disposition'], 'attachment');
+  assert.equal(media.headers['x-content-type-options'], 'nosniff');
+  assert.equal(media.body, '%PDF-1.7\n');
+  const pdfUrl = '/api/v1/files/pdf?path=report.pdf';
+  const pdf = await app.inject({ url: pdfUrl, headers });
+  assert.equal(pdf.statusCode, 200);
+  assert.equal(pdf.headers['content-type'], 'application/pdf');
+  assert.match(String(pdf.headers['content-disposition']), /^inline;/);
+  assert.equal(pdf.body, '%PDF-1.7\n');
+  const metadata = await app.inject({ method: 'HEAD', url: pdfUrl, headers });
+  assert.equal(metadata.statusCode, 200);
+  assert.equal(metadata.headers['accept-ranges'], 'bytes');
+  assert.equal(metadata.headers['content-length'], '9');
+  assert.equal(metadata.body, '');
+  const segment = await app.inject({ url: pdfUrl, headers: { ...headers, range: 'bytes=0-3' } });
+  assert.equal(segment.statusCode, 206);
+  assert.equal(segment.headers['content-range'], 'bytes 0-3/9');
+  assert.equal(segment.body, '%PDF');
+  const unsatisfied = await app.inject({ url: pdfUrl, headers: { ...headers, range: 'bytes=9-' } });
+  assert.equal(unsatisfied.statusCode, 416);
+  assert.equal(unsatisfied.headers['content-range'], 'bytes */9');
   assert.equal((await app.inject({ url: '/api/v1/nginx/site', headers })).json().data.site, null);
   assert.equal(
     (await app.inject({ method: 'POST', url: '/api/v1/files', headers, payload: {} })).statusCode,
@@ -141,7 +189,66 @@ test('workspace and Nginx routes require an operator and keep writes out of scop
   const openapi = await app.inject({ url: '/api/json', headers });
   assert.ok(openapi.json().paths['/api/v1/files/preview'].get);
   assert.ok(openapi.json().paths['/api/v1/files/locations'].get);
+  assert.ok(openapi.json().paths['/api/v1/files/media'].get);
+  assert.ok(openapi.json().paths['/api/v1/files/pdf'].get);
 });
+
+test(
+  'Linux Home lists ordinary folders and file metadata with bounded text preview',
+  { skip: process.platform !== 'linux' },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'nx14-home-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await mkdir(join(root, 'Documents', 'Reports'), { recursive: true });
+    await mkdir(join(root, 'nodexora', 'protected'), { recursive: true });
+    await mkdir(join(root, '.ssh'));
+    const publicFile = join(root, 'Documents', 'Reports', 'notes.txt');
+    await writeFile(publicFile, 'public text');
+    await chmod(publicFile, 0o644);
+    await writeFile(join(root, 'Documents', 'private.txt'), 'private text', { mode: 0o600 });
+    const photo = join(root, 'Documents', 'photo.jpg');
+    await writeFile(photo, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    await chmod(photo, 0o644);
+    await symlink('/etc', join(root, 'External'));
+
+    const home = await new LinuxFileLocations(root).get('home');
+    assert.deepEqual(
+      (await home.list('')).entries.map(({ name }) => name),
+      ['Documents', 'nodexora'],
+    );
+    assert.deepEqual(
+      (await home.list('Documents')).entries.map(({ name, kind, preview }) => [
+        name,
+        kind,
+        preview,
+      ]),
+      [
+        ['Reports', 'folder', false],
+        ['photo.jpg', 'file', false],
+        ['private.txt', 'file', false],
+      ],
+    );
+    assert.equal((await home.list('nodexora')).entries[0]?.blocked, true);
+    assert.equal((await home.preview('Documents/Reports/notes.txt')).content, 'public text');
+    await assert.rejects(home.preview('Documents/private.txt'), { statusCode: 403 });
+    assert.equal((await home.media('Documents/photo.jpg')).type, 'image/jpeg');
+    const report = join(root, 'Documents', 'Reports', 'private.pdf');
+    await writeFile(report, '%PDF-1.7\n');
+    await chmod(report, 0o700);
+    await truncate(report, 32 * 1024 * 1024);
+    const reports = await home.list('Documents/Reports');
+    assert.equal(
+      reports.entries.find((item) => item.name === 'private.pdf')?.media,
+      'application/pdf',
+    );
+    const opened = await home.openPdf('Documents/Reports/private.pdf');
+    try {
+      assert.equal(opened.length, 32 * 1024 * 1024);
+    } finally {
+      await opened.file.close();
+    }
+  },
+);
 
 test(
   'Linux workspace reads pinned entries and refuses symbolic links, hard links and oversized data',
@@ -155,6 +262,10 @@ test(
     await writeFile(join(root, 'Guides', 'note.txt'), 'approved text');
     await writeFile(join(dir, 'external.txt'), 'private');
     await writeFile(join(root, 'large.txt'), Buffer.alloc(65537));
+    await writeFile(join(root, 'Guides', 'page.html'), '<p>HTML source</p>');
+    await writeFile(join(root, 'Guides', 'config.json'), '{"enabled":true}');
+    await writeFile(join(root, 'Guides', 'report.pdf'), '%PDF-1.7\n');
+    await writeFile(join(root, 'Guides', 'fake.jpg'), '<html>Not an image</html>');
     await symlink(dir, join(root, 'outside'));
     await symlink(join(dir, 'external.txt'), join(root, 'alias.txt'));
     await link(join(dir, 'external.txt'), join(root, 'hard.txt'));
@@ -164,6 +275,10 @@ test(
       ['Guides', 'large.txt'],
     );
     assert.equal((await workspace.preview('Guides/note.txt')).content, 'approved text');
+    assert.equal((await workspace.preview('Guides/page.html')).content, '<p>HTML source</p>');
+    assert.equal((await workspace.preview('Guides/config.json')).content, '{"enabled":true}');
+    assert.equal((await workspace.media('Guides/report.pdf')).type, 'application/pdf');
+    await assert.rejects(workspace.media('Guides/fake.jpg'), { statusCode: 415 });
     for (const path of ['outside/external.txt', 'alias.txt', 'hard.txt'])
       await assert.rejects(
         workspace.preview(path),

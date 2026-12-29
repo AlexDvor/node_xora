@@ -1,0 +1,233 @@
+<section class="member-access" aria-labelledby="access-members-title">
+  <header class="row access-heading">
+    <div>
+      <h3 id="access-members-title">Manage users</h3>
+      <p class="hint">{{ members().length }} {{ members().length === 1 ? 'member' : 'members' }}</p>
+    </div>
+    <button class="primary end" type="button" [disabled]="busy()" (click)="select()">
+      <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#plus" /></svg>
+      Add member
+    </button>
+  </header>
+
+  @if (error()) {
+    <p class="amber" role="alert">{{ error() }}</p>
+  }
+  @if (message()) {
+    <p role="status">{{ message() }}</p>
+  }
+
+  <div class="access-layout">
+    <div class="member-roster">
+      <label class="filter">
+        Find a member
+        <input type="search" [value]="query()" (input)="query.set($any($event.target).value)" />
+      </label>
+      <ul class="members" aria-label="Member accounts">
+        @for (item of filteredMembers(); track item.account) {
+          <li>
+            <button
+              type="button"
+              class="member-row"
+              [attr.aria-pressed]="current() === item.account"
+              [disabled]="busy()"
+              (click)="select(item)"
+            >
+              <span class="member-avatar" aria-hidden="true">{{
+                item.account.slice(0, 2).toUpperCase()
+              }}</span>
+              <span class="identity">
+                <strong>{{ item.account }}</strong>
+                <span class="hint">{{ item.permissions.length }} permissions</span>
+              </span>
+              <span class="state-chip" [class.amber]="item.disabled">{{
+                item.disabled ? 'Suspended' : 'Active'
+              }}</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="hint">{{ query() ? 'No matching members.' : 'No member accounts yet.' }}</li>
+        }
+      </ul>
+    </div>
+
+    @if (editing()) {
+      <form
+        class="member-form"
+        (submit)="$event.preventDefault(); save(password)"
+        aria-labelledby="member-editor-title"
+      >
+        <header class="row member-form-heading">
+          <h4 id="member-editor-title">{{ current() || 'New member' }}</h4>
+          @if (selected(); as item) {
+            <span class="state-chip end" [class.amber]="item.disabled">{{
+              item.disabled ? 'Suspended' : 'Active'
+            }}</span>
+          }
+        </header>
+        <div class="member-fields">
+          <label>
+            Account name
+            <input
+              #username
+              [value]="account()"
+              (input)="account.set(username.value)"
+              [readOnly]="!!current()"
+              [disabled]="busy()"
+              required
+              pattern="[a-z][a-z0-9_\-]{0,31}"
+              autocomplete="off"
+            />
+          </label>
+          <label>
+            {{ current() ? 'New passphrase (optional)' : 'Passphrase' }}
+            <input
+              #password
+              type="password"
+              minlength="15"
+              maxlength="128"
+              [required]="!current()"
+              [disabled]="busy()"
+              autocomplete="new-password"
+            />
+          </label>
+        </div>
+        @for (section of sections; track section) {
+          <fieldset [disabled]="busy()">
+            <legend>{{ section }}</legend>
+            @for (option of options; track option.value) {
+              @if (option.section === section) {
+                <label class="grant">
+                  <span>{{ option.label }}</span>
+                  <input
+                    #grant
+                    type="checkbox"
+                    [checked]="grants().includes(option.value)"
+                    [disabled]="
+                      option.requires !== undefined && !grants().includes(option.requires)
+                    "
+                    (change)="setGrant(option.value, grant.checked)"
+                  />
+                </label>
+              }
+            }
+          </fieldset>
+        }
+        @if (selected(); as item) {
+          <label class="grant">
+            <span>Suspend account</span>
+            <input
+              #suspended
+              type="checkbox"
+              [checked]="disabled()"
+              [disabled]="busy()"
+              (change)="disabled.set(suspended.checked)"
+            />
+          </label>
+          <div class="row account-actions">
+            <button type="button" [disabled]="busy() || item.disabled" (click)="signOut(item)">
+              End sessions
+            </button>
+            <button class="amber" type="button" [disabled]="busy()" (click)="remove(item)">
+              Remove member
+            </button>
+          </div>
+        }
+        <fieldset [disabled]="busy() || !grants().includes('files')">
+          <legend>Directory access</legend>
+          <label class="grant">
+            <span>Limit File Manager to these directories</span>
+            <input
+              #limited
+              type="checkbox"
+              [checked]="directoryRules() !== null"
+              (change)="directoryRules.set(limited.checked ? [] : null)"
+            />
+          </label>
+          @if (directoryRules(); as rules) {
+            <p class="hint">
+              Each rule limits the selected permissions to a folder. An empty list blocks file
+              paths.
+            </p>
+            @for (rule of rules; track $index; let index = $index) {
+              <div class="directory-rule">
+                <div class="member-fields">
+                  <label>
+                    Location
+                    <select
+                      #scopeLocation
+                      [value]="rule.location"
+                      (change)="updateRule(index, { location: $any(scopeLocation.value) })"
+                    >
+                      @for (location of scopeLocations; track location) {
+                        <option [value]="location">
+                          {{
+                            location === 'system'
+                              ? 'Debian /'
+                              : location === 'home'
+                                ? 'Home'
+                                : 'Workspace'
+                          }}
+                        </option>
+                      }
+                    </select>
+                  </label>
+                  <label>
+                    Folder path
+                    <input
+                      #scopePath
+                      [value]="rule.path"
+                      placeholder="/path/to/folder"
+                      maxlength="1024"
+                      (input)="updateRule(index, { path: scopePath.value })"
+                    />
+                  </label>
+                </div>
+                <div class="row rule-actions">
+                  @for (action of scopeActions; track action) {
+                    <label class="row">
+                      <input
+                        #allow
+                        type="checkbox"
+                        [checked]="rule.actions.includes(action)"
+                        (change)="setRuleAction(index, action, allow.checked)"
+                      />
+                      {{ action }}
+                    </label>
+                  }
+                  <label class="row">
+                    <input
+                      #recursive
+                      type="checkbox"
+                      [checked]="rule.recursive"
+                      (change)="updateRule(index, { recursive: recursive.checked })"
+                    />
+                    Include subfolders
+                  </label>
+                  <button type="button" class="end" (click)="removeRule(index)">Remove rule</button>
+                </div>
+              </div>
+            }
+            <button type="button" [disabled]="rules.length >= 40" (click)="addRule()">
+              Add directory
+            </button>
+          }
+        </fieldset>
+        <footer class="row account-actions">
+          <button type="button" [disabled]="busy()" (click)="closeEditor()">Cancel</button>
+          <button
+            class="primary end"
+            type="submit"
+            [disabled]="busy() || directoryRules()?.some(ruleIsEmpty)"
+          >
+            {{ busy() ? 'Saving…' : 'Save member' }}
+          </button>
+        </footer>
+      </form>
+    } @else {
+      <div class="access-empty hint">
+        Select a member to review permissions, or add a new account.
+      </div>
+    }
+  </div>
+</section>

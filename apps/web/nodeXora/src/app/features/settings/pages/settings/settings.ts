@@ -27,12 +27,22 @@ import { ProgressBar } from '../../../../shared/ui/progress-bar/progress-bar';
 import { environment } from '../../../../../environments/environment';
 import { AccessSession } from '../../../../core/access/access-session';
 import { RouterLink } from '@angular/router';
+import { AccessMembers } from '../../components/access-members';
+import { OwnerAccount } from '../../components/owner-account/owner-account';
 
 type ToggleKey =
   (typeof SettingsPage.prototype.toggles)[keyof typeof SettingsPage.prototype.toggles][number]['key'];
 @Component({
   selector: 'app-settings',
-  imports: [DatePipe, NgTemplateOutlet, NotificationRule, ProgressBar, RouterLink],
+  imports: [
+    DatePipe,
+    NgTemplateOutlet,
+    NotificationRule,
+    ProgressBar,
+    RouterLink,
+    AccessMembers,
+    OwnerAccount,
+  ],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })

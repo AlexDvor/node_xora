@@ -10,6 +10,7 @@ nav,
   overflow-wrap: anywhere;
 }
 .accent-panel,
+.access-panel,
 nav.panel {
   grid-column: 1 / -1;
 }
@@ -147,6 +148,7 @@ h3 {
 .list-item {
   padding-block: 0.85em;
 }
+.access-links,
 .setting,
 .monitor-line {
   flex-wrap: wrap;

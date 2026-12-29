@@ -11,7 +11,7 @@ import { errorSchema } from '../../common/schemas/error.schema.js';
 import { fileActions, maximumLimits, minimumLimits } from './workspace-actions.js';
 
 const path = { ...string, maxLength: 1024 };
-const location = { ...string, pattern: '^(workspace|system|disk-[a-f0-9]{32})$' };
+const location = { ...string, pattern: '^(workspace|home|system|disk-[a-f0-9]{32})$' };
 const optionalPath = {
   type: 'object',
   additionalProperties: false,
@@ -38,7 +38,18 @@ const baseEntry = object({
   groupId: count,
   mode: count,
 });
-const entry = { ...baseEntry, properties: { ...baseEntry.properties, blocked: boolean } };
+const entry = {
+  ...baseEntry,
+  properties: {
+    ...baseEntry.properties,
+    blocked: boolean,
+    canChangeMode: boolean,
+    media: {
+      type: 'string',
+      enum: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'],
+    },
+  },
+};
 const optionalText = { ...string, nullable: true };
 const devices = array(
   object({
@@ -79,6 +90,77 @@ const limits = object({
 });
 
 export const workspaceWriteSchemas = {
+  systemDownload: {
+    tags: ['Workspace'],
+    summary: 'Download an existing Debian regular file with the observed version',
+    querystring: object({ path: requiredPath, version }),
+    response: { 200: { type: 'string', format: 'binary' }, ...extraErrors },
+  },
+  systemDeletePreview: {
+    tags: ['Workspace'],
+    summary: 'Preview an existing Debian entry before moving it to the Recycle Bin',
+    body: object({ path: requiredPath, version }),
+    response: responses(
+      object({ path: requiredPath, entries: count, size: count, manifest: string }),
+    ),
+  },
+  systemChange: {
+    tags: ['Workspace'],
+    summary: 'Run a confirmed Debian file action using an active Owner unlock',
+    body: {
+      ...object({
+        id,
+        path: requiredPath,
+        action: {
+          ...string,
+          enum: [
+            'mkdir',
+            'create',
+            'rename',
+            'move',
+            'trash',
+            'restore',
+            'permissions',
+            'ownership',
+            'purge',
+          ],
+        },
+        confirmed: { type: 'boolean', const: true },
+        version,
+        destination: requiredPath,
+        manifest: { ...string, pattern: '^[a-f0-9]{64}$' },
+        confirmation: { type: 'string', const: 'DELETE' },
+        mode: { ...count, maximum: 511 },
+        uid: { ...count, maximum: 4294967294 },
+        gid: { ...count, maximum: 4294967294 },
+      }),
+      required: ['id', 'path', 'action', 'confirmed'],
+    },
+    response: { ...responses(operation), ...extraErrors },
+  },
+  systemTrash: {
+    tags: ['Workspace'],
+    summary: 'List recoverable Debian file deletions for the current Owner',
+    response: responses(
+      object({
+        entries: array(
+          object({
+            id,
+            path: requiredPath,
+            size: count,
+            removedAt: timestamp,
+            kind: { ...string, enum: ['file', 'folder'] },
+          }),
+        ),
+      }),
+    ),
+  },
+  unlockSystem: {
+    tags: ['Workspace'],
+    summary: 'Unlock Debian system source access for the current Owner session',
+    body: object({ passphrase: { ...string, minLength: 15, maxLength: 128 } }),
+    response: responses(object({ expiresAt: timestamp })),
+  },
   getLimits: {
     tags: ['Workspace'],
     summary: 'Read the configured file limits',
@@ -99,7 +181,10 @@ export const workspaceWriteSchemas = {
       required: ['id', 'action', 'path'],
       properties: {
         id,
-        action: { ...action, enum: fileActions.filter((value) => value !== 'upload') },
+        action: {
+          ...action,
+          enum: fileActions.filter((value) => !['upload', 'permissions', 'purge'].includes(value)),
+        },
         path: requiredPath,
         version,
         destination: requiredPath,
@@ -108,11 +193,47 @@ export const workspaceWriteSchemas = {
     },
     response: { ...responses(operation), ...extraErrors },
   },
+  saveSystemText: {
+    tags: ['Workspace'],
+    summary: 'Save a confirmed change to an existing approved Debian source file',
+    body: object({
+      id,
+      path: requiredPath,
+      version,
+      content: { ...string, maxLength: 65_536 },
+      confirmed: { type: 'boolean', const: true },
+    }),
+    response: { ...responses(operation), ...extraErrors },
+  },
   upload: {
     tags: ['Workspace'],
     summary: 'Upload a binary file after choosing its destination',
     querystring: object({ id, path: requiredPath }),
     consumes: ['application/octet-stream'],
+    response: { ...responses(operation), ...extraErrors },
+  },
+  savePdf: {
+    tags: ['Workspace'],
+    summary: 'Replace an existing versioned PDF in Workspace or Home',
+    querystring: object({
+      id,
+      path: requiredPath,
+      version,
+      location: { type: 'string', enum: ['workspace', 'home'] },
+    }),
+    consumes: ['application/pdf'],
+    response: { ...responses(operation), ...extraErrors },
+  },
+  permissions: {
+    tags: ['Workspace'],
+    summary: 'Set Unix read, write and execute bits on one owned file or directory',
+    body: object({
+      id,
+      location: { type: 'string', enum: ['workspace', 'home'] },
+      path: requiredPath,
+      version,
+      mode: { type: 'integer', minimum: 0, maximum: 0o777 },
+    }),
     response: { ...responses(operation), ...extraErrors },
   },
   download: {
@@ -136,6 +257,13 @@ export const workspaceWriteSchemas = {
     params: object({ id }),
     response: { ...responses(operation), ...extraErrors },
   },
+};
+
+const previewQuery = {
+  type: 'object',
+  additionalProperties: false,
+  properties: { path: requiredPath, location },
+  required: ['path'],
 };
 
 export const workspaceSchemas = {
@@ -163,14 +291,31 @@ export const workspaceSchemas = {
   preview: {
     tags: ['Workspace'],
     summary: 'Preview an approved UTF-8 text file',
-    querystring: {
-      type: 'object',
-      additionalProperties: false,
-      properties: { path: requiredPath, location },
-      required: ['path'],
-    },
+    querystring: previewQuery,
     response: {
-      ...responses(object({ ...properties, content: string, version: string })),
+      ...responses({
+        ...object({ ...properties, content: string, version: string }),
+        properties: { ...properties, content: string, version: string, editable: boolean },
+      }),
+      ...errors,
+    },
+  },
+  media: {
+    tags: ['Workspace'],
+    summary: 'Read an approved image or PDF for preview',
+    querystring: previewQuery,
+    produces: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'],
+    response: { 200: { type: 'string', format: 'binary' }, ...errors },
+  },
+  pdf: {
+    tags: ['Workspace'],
+    summary: 'Stream an approved PDF, with optional byte ranges',
+    querystring: previewQuery,
+    produces: ['application/pdf'],
+    response: {
+      200: { type: 'string', format: 'binary' },
+      206: { type: 'string', format: 'binary' },
+      416: errorSchema,
       ...errors,
     },
   },

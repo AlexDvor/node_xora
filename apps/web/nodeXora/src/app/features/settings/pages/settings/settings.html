@@ -62,7 +62,7 @@
         </div>
       </section>
     }
-    <section class="panel" id="settings-panel">
+    <section class="panel" id="settings-panel" [class.access-panel]="category() === 'Access'">
       @if (confirming()) {
         <div
           class="confirmation grid"
@@ -262,6 +262,9 @@
               <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#shield" /></svg>
               <h2>Current access</h2>
             </div>
+            @if (access.owner()) {
+              <app-owner-account />
+            }
             <div class="row list-item">
               Access mode
               <b class="end">{{
@@ -278,23 +281,37 @@
             <div class="row list-item">
               API transport <b class="end">{{ apiTransport }}</b>
             </div>
-            <div class="row list-item">
-              Protected session
-              <b class="end" [class.amber]="!access.enabled">{{
-                access.session()?.account ?? 'Not configured'
-              }}</b>
-            </div>
+            @if (!access.owner()) {
+              <div class="row list-item">
+                Protected session
+                <b class="end" [class.amber]="!access.enabled">{{
+                  access.session()?.account ?? 'Not configured'
+                }}</b>
+              </div>
+              @if (access.session()) {
+                <div class="row list-item">Role <b class="end">Member</b></div>
+              }
+            }
             <div class="row list-item">
               Administrative actions
               <b class="end">{{
-                access.enabled || demoControls ? 'Test service only' : 'Unavailable'
+                (access.enabled && access.allows('service-control')) || demoControls
+                  ? 'Test service only'
+                  : 'Unavailable'
               }}</b>
             </div>
             @if (access.enabled) {
-              <a class="purple" routerLink="/audit">Open Audit Log</a>
-              <button (click)="access.signOut()" [disabled]="access.busy()">Sign out</button>
+              <div class="row access-links">
+                @if (access.allows('audit')) {
+                  <a class="purple" routerLink="/audit">Open Audit Log</a>
+                }
+                <button (click)="access.signOut()" [disabled]="access.busy()">Sign out</button>
+              </div>
               @if (access.error()) {
                 <p class="amber" role="alert">{{ access.error() }}</p>
+              }
+              @if (access.owner()) {
+                <app-access-members />
               }
             } @else {
               <p class="hint">Monitoring access is limited to the configured network.</p>

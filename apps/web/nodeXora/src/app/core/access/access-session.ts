@@ -2,10 +2,35 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { decodeEnvelope, shape, text, timestamp } from '../api/decoders';
+import { decodeEnvelope, list, oneOf, shape, text, timestamp } from '../api/decoders';
 
-const sessionGuard = shape({ account: text, expiresAt: timestamp });
-type Session = { account: string; expiresAt: string };
+export const accessPermissions = [
+  'files',
+  'file-writes',
+  'file-permissions',
+  'website-read',
+  'website-write',
+  'nginx',
+  'audit',
+  'service-control',
+] as const;
+export type AccessPermission = (typeof accessPermissions)[number];
+export const permissionGuard = oneOf(...accessPermissions);
+const permissionsGuard = list(permissionGuard);
+const sessionGuard = shape({
+  account: text,
+  role: (value): value is 'owner' | 'administrator' | 'member' | undefined =>
+    value === undefined || value === 'owner' || value === 'administrator' || value === 'member',
+  permissions: (value): value is AccessPermission[] | undefined =>
+    value === undefined || permissionsGuard(value),
+  expiresAt: timestamp,
+});
+type Session = {
+  account: string;
+  role?: 'owner' | 'administrator' | 'member';
+  permissions?: AccessPermission[];
+  expiresAt: string;
+};
 type Status = 'checking' | 'anonymous' | 'active' | 'expired' | 'unavailable';
 
 @Injectable({ providedIn: 'root' })
@@ -16,10 +41,33 @@ export class AccessSession {
   private readonly base = environment.apiBaseUrl + '/auth';
   private generation = 0;
   readonly session = signal<Session | null>(null);
+  readonly owner = computed(() => {
+    const role = this.session()?.role;
+    return role === 'owner' || role === 'administrator';
+  });
   readonly status = signal<Status>('checking');
   readonly allowed = computed(() => !this.enabled || this.status() === 'active');
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly ownerError = signal('');
+  readonly updatedOwnerLogin = signal('');
+
+  allows(permission: AccessPermission) {
+    const session = this.session();
+    return (
+      !this.enabled ||
+      (session !== null &&
+        (session.role !== 'member' || session.permissions?.includes(permission) === true))
+    );
+  }
+
+  canOpen(path: string) {
+    const route = path.split(/[?#]/, 1)[0];
+    if (route === '/files') return this.allows('files');
+    if (route === '/nginx') return this.allows('nginx');
+    if (route === '/audit') return this.allows('audit');
+    return true;
+  }
 
   constructor() {
     if (!this.enabled) return;
@@ -112,6 +160,42 @@ export class AccessSession {
     }
   }
 
+  async changeOwner(account: string, passphrase: string, newPassphrase?: string) {
+    if (!this.owner() || this.busy()) return false;
+    this.busy.set(true);
+    this.ownerError.set('');
+    try {
+      await firstValueFrom(
+        this.http.post(
+          this.base + '/owner',
+          { account, passphrase, newPassphrase },
+          { timeout: environment.httpTimeoutMs },
+        ),
+      );
+      this.generation++;
+      this.updatedOwnerLogin.set(account);
+      this.session.set(null);
+      this.status.set('anonymous');
+      return true;
+    } catch (error) {
+      const code = error instanceof HttpErrorResponse ? error.error?.error?.code : '';
+      this.ownerError.set(
+        code === 'ROOT_ACCESS_DENIED'
+          ? 'The current Owner passphrase was not accepted.'
+          : code === 'OWNER_ACCOUNT_CHANGED'
+            ? 'The account name is in use, or the account changed. Try again.'
+            : code === 'OWNER_ACCOUNT_INVALID'
+              ? 'Enter a different login or a new password.'
+              : code === 'ROOT_ACCESS_LIMIT'
+                ? 'Too many attempts. Wait a minute before trying again.'
+                : 'Owner account changes are unavailable.',
+      );
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   expire() {
     if (!this.enabled || this.status() !== 'active') return;
     this.generation++;
@@ -121,6 +205,7 @@ export class AccessSession {
 
   private accept(value: unknown) {
     this.session.set(decodeEnvelope(value, sessionGuard));
+    this.updatedOwnerLogin.set('');
     this.status.set('active');
   }
 }

@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import {
+  chmod,
   copyFile,
   mkdir,
   open,
@@ -25,6 +26,9 @@ import {
   type WorkspaceLimits,
 } from '../../modules/workspace/workspace-actions.js';
 import {
+  matchesMediaType,
+  mediaPreviewBytes,
+  mediaPreviewType,
   previewable,
   previewBytes,
   safeName,
@@ -34,6 +38,7 @@ import { denied, descriptor, entryVersion, LinuxWorkspace, mountId } from './wor
 
 const execute = promisify(execFile);
 const noFollow = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+const pathOnly = 0o10000000;
 const vaultName = '.nodexora-recovery';
 const itemId = /^[a-f0-9-]{36}$/;
 
@@ -226,7 +231,7 @@ export class LinuxWorkspaceFiles extends LinuxWorkspace {
       }
     }
     const free = await statfs(descriptor(vault), { bigint: true });
-    if (entries.bytes > limit || free.bavail * free.bsize < BigInt(bytes))
+    if (entries.bytes + bytes > limit || free.bavail * free.bsize < BigInt(bytes))
       throw new AppError('RECOVERY_SPACE', 'There is not enough space for workspace recovery', 507);
   }
 
@@ -272,12 +277,113 @@ export class LinuxWorkspaceFiles extends LinuxWorkspace {
     return entry;
   }
 
+  private async backup(file: FileHandle, id: string, size: number, limits: WorkspaceLimits) {
+    await this.inVault(async (vault, mount) => {
+      await this.requireRecoverySpace(vault, mount, size, limits.recoveryMiB * MiB);
+      const backupPath = pathAt(vault, 'backup-' + id);
+      await copyFile(descriptor(file), backupPath, constants.COPYFILE_EXCL);
+      const backup = await open(backupPath, constants.O_RDWR | constants.O_NOFOLLOW);
+      try {
+        await backup.chmod(0o600);
+        await backup.sync();
+      } finally {
+        await backup.close();
+      }
+      await vault.sync();
+    }, true);
+  }
+
+  changePermissions(request: { path: string; version: string; mode: number }) {
+    const { parts, name } = target(request.path);
+    if (!this.allowsModeChange([...parts, name])) denied();
+    return this.inFolder(parts, async (parent, mount) => {
+      // Pin the entry even when its current mode denies file reads.
+      const file = await open(pathAt(parent, name), pathOnly | constants.O_NOFOLLOW);
+      try {
+        const stats = await inspect(file, mount);
+        if (stats.uid !== BigInt(process.getuid!()) || (stats.isFile() && stats.mode & 0o7000n))
+          denied();
+        await this.checkParent(parts, parent);
+        if (entryVersion(await file.stat({ bigint: true })) !== request.version) conflict();
+        const mode = Number(stats.mode & 0o7000n) | request.mode;
+        await chmod(descriptor(file), mode);
+        if ((await file.stat()).mode % 0o10000 !== mode)
+          throw new AppError(
+            'WORKSPACE_UNAVAILABLE',
+            'The applied mode could not be verified',
+            503,
+          );
+        return request.path;
+      } finally {
+        await file.close();
+      }
+    });
+  }
+
+  async replacePdf(
+    request: Pick<FileChange, 'id' | 'path' | 'version'>,
+    data: Buffer,
+    limits: WorkspaceLimits,
+    recovery: LinuxWorkspaceFiles = this,
+  ) {
+    const { parts, name } = target(request.path);
+    if (recovery !== this && !this.allowsModeChange([...parts, name])) denied();
+    if (
+      mediaPreviewType(name) !== 'application/pdf' ||
+      !matchesMediaType('application/pdf', data) ||
+      data.lastIndexOf('%%EOF') < Math.max(0, data.length - 1024)
+    )
+      throw new AppError('WORKSPACE_PDF_UNSUPPORTED', 'Expected a PDF file', 415);
+    if (data.length > Math.min(mediaPreviewBytes, limits.transferMiB * MiB)) tooLarge();
+    return this.inFolder(parts, async (parent, mount) => {
+      const { file, stats } = await this.assertVersion(parent, name, mount, request.version);
+      try {
+        if (
+          !stats.isFile() ||
+          !(stats.mode & 0o200n) ||
+          stats.mode & 0o7000n ||
+          (recovery !== this && !(stats.mode & 0o400n))
+        )
+          denied();
+        if (stats.size > mediaPreviewBytes) tooLarge();
+        const header = Buffer.alloc(12);
+        const { bytesRead } = await file.read(header, 0, header.length, 0);
+        if (!matchesMediaType('application/pdf', header.subarray(0, bytesRead)))
+          throw new AppError('WORKSPACE_PDF_UNSUPPORTED', 'Expected an existing PDF file', 415);
+        await recovery.backup(file, request.id, Number(stats.size), limits);
+        await this.stage(
+          parent,
+          (temporary) =>
+            this.write(
+              temporary,
+              data,
+              undefined,
+              Number(stats.mode & 0o777n),
+              undefined,
+              Number(stats.gid),
+            ),
+          async (temporary) => {
+            await this.checkParent(parts, parent);
+            const current = await this.assertVersion(parent, name, mount, request.version);
+            await current.file.close();
+            await rename(pathAt(parent, temporary), pathAt(parent, name));
+          },
+        );
+        return request.path;
+      } finally {
+        await file.close();
+      }
+    });
+  }
+
   async change(
     change: FileChange,
     upload?: Readable,
     limits: WorkspaceLimits = minimumLimits,
+    allowTree = true,
   ): Promise<string> {
     if (change.action === 'restore') return this.restore(change.path, change.destination);
+    if (change.action === 'save') return this.replaceText(change, limits);
     const source = target(change.path);
     return this.inFolder(source.parts, async (parent, mount) => {
       const absolute = pathAt(parent, source.name);
@@ -297,35 +403,7 @@ export class LinuxWorkspaceFiles extends LinuxWorkspace {
         await current.file.close();
       };
       try {
-        if (change.action === 'save') {
-          const original = await this.preview(change.path);
-          if (original.version !== change.version) conflict();
-          const content = change.content ?? '';
-          this.validateText(source.name, content);
-          await this.inVault(async (vault) => {
-            await this.requireRecoverySpace(vault, mount, original.size, limits.recoveryMiB * MiB);
-            const backupPath = pathAt(vault, 'backup-' + change.id);
-            await copyFile(descriptor(file), backupPath, constants.COPYFILE_EXCL);
-            const backup = await open(backupPath, constants.O_RDWR | constants.O_NOFOLLOW);
-            try {
-              await backup.chmod(0o600);
-              await backup.sync();
-            } finally {
-              await backup.close();
-            }
-            await vault.sync();
-          }, true);
-          await this.stage(
-            parent,
-            async (temporary) =>
-              this.write(temporary, content, undefined, Number(stats.mode & 0o777n)),
-            async (temporary) => {
-              await checkSource();
-              await rename(pathAt(parent, temporary), absolute);
-            },
-          );
-          return change.path;
-        }
+        if (!allowTree && stats.isDirectory()) denied();
         if (change.action === 'trash') {
           const budget = { count: 0, bytes: 0 };
           await tree(file, mount, budget);
@@ -391,6 +469,55 @@ export class LinuxWorkspaceFiles extends LinuxWorkspace {
     });
   }
 
+  async replaceSystemText(
+    request: FileChange,
+    limits: WorkspaceLimits,
+    recovery: LinuxWorkspaceFiles,
+  ) {
+    await this.replaceText(request, limits, recovery);
+    return 'Debian /' + request.path;
+  }
+
+  private replaceText(
+    request: FileChange,
+    limits: WorkspaceLimits,
+    recovery?: LinuxWorkspaceFiles,
+  ) {
+    const { parts, name } = target(request.path);
+    const content = request.content ?? '';
+    return this.inFolder(parts, async (parent, mount) => {
+      const { file, stats } = await this.assertVersion(parent, name, mount, request.version);
+      try {
+        if (recovery && !(await this.canReplaceText(parent, stats))) denied();
+        const original = await this.preview(request.path);
+        if (original.version !== request.version) conflict();
+        this.validateText(name, content);
+        await (recovery ?? this).backup(file, request.id, original.size, limits);
+        await this.stage(
+          parent,
+          (temporary) =>
+            this.write(
+              temporary,
+              content,
+              undefined,
+              Number(stats.mode & 0o777n),
+              undefined,
+              recovery ? Number(stats.gid) : undefined,
+            ),
+          async (temporary) => {
+            await this.checkParent(parts, parent);
+            const current = await this.assertVersion(parent, name, mount, request.version);
+            await current.file.close();
+            await rename(pathAt(parent, temporary), pathAt(parent, name));
+          },
+        );
+        return request.path;
+      } finally {
+        await file.close();
+      }
+    });
+  }
+
   private restore(id: string, alternative?: string) {
     return this.inVault(async (vault, mount) => {
       const entry = await this.readTrash(vault, mount, id);
@@ -419,7 +546,7 @@ export class LinuxWorkspaceFiles extends LinuxWorkspace {
     if (!previewable(name) || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(content))
       throw new AppError(
         'WORKSPACE_TEXT_UNSUPPORTED',
-        'The editor supports TXT, Markdown and CSV',
+        'The editor supports TXT, Markdown, CSV, JSON and HTML',
         415,
       );
     if (Buffer.byteLength(content) > previewBytes) tooLarge();
@@ -461,10 +588,11 @@ export class LinuxWorkspaceFiles extends LinuxWorkspace {
 
   private async write(
     path: string,
-    content: string,
+    content: string | Buffer,
     input?: Readable,
     mode = 0o600,
     maxBytes = minimumLimits.transferMiB * MiB,
+    groupId?: number,
   ) {
     const file = await open(path, 'wx', 0o600);
     try {
@@ -486,8 +614,10 @@ export class LinuxWorkspaceFiles extends LinuxWorkspace {
           throw error;
         }
       } else {
-        await file.writeFile(content, 'utf8');
+        await file.writeFile(content);
       }
+      if (groupId !== undefined && (await file.stat()).gid !== groupId)
+        await file.chown(process.getuid!(), groupId);
       await file.chmod(mode);
       await file.sync();
     } finally {

@@ -27,6 +27,16 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "pdfium.wasm",
+                "input": "node_modules/@embedpdf/pdfium/dist",
+                "output": "assets/pdfium"
+              },
+              {
+                "glob": "LICENSE*",
+                "input": "node_modules/@embedpdf/pdfium",
+                "output": "assets/pdfium"
               }
             ],
             "styles": ["src/styles.scss"]

@@ -8,6 +8,8 @@ export const fileActions = [
   'trash',
   'restore',
   'upload',
+  'permissions',
+  'purge',
 ] as const;
 export type FileAction = (typeof fileActions)[number];
 export interface FileChange {

@@ -51,7 +51,7 @@ export async function buildApp(options: {
   access?: AccessOptions;
   tls?: ServerOptions;
   serviceAdmin?: { file: string; executor: ServiceActionExecutor };
-  workspace?: Pick<LinuxWorkspace, 'list' | 'preview'>;
+  workspace?: Pick<LinuxWorkspace, 'list' | 'preview' | 'media' | 'openPdf'>;
   fileLocations?: LinuxFileLocations;
   workspaceWrite?: { provider: LinuxWorkspaceFiles; auditFile: string };
   nginxSite?: Pick<LinuxNginxSite, 'metadata'>;
@@ -80,13 +80,29 @@ export async function buildApp(options: {
   if (access) registerAccessRoutes(app, access);
   if (access && options.serviceAdmin)
     registerServiceAdmin(app, access, options.serviceAdmin.file, options.serviceAdmin.executor);
-  if (access && options.workspace) registerWorkspace(app, options.workspace, options.fileLocations);
+  if (access && options.workspace)
+    registerWorkspace(
+      app,
+      options.workspace,
+      options.fileLocations,
+      (request) => {
+        const session = access.service.session(access.token(request));
+        if (session?.role === 'owner') return 'owner';
+        if (session?.permissions.includes('website-write')) return 'website-write';
+        if (session?.permissions.includes('website-read')) return 'website-read';
+        if (access.service.directoryRules(access.token(request)) !== null) return 'directory';
+        return undefined;
+      },
+      (request) => access.service.rootAccess(access.token(request)),
+      (request) => access.service.directoryRules(access.token(request)),
+    );
   if (access && options.workspaceWrite)
     registerWorkspaceWrites(
       app,
       access,
       options.workspaceWrite.provider,
       options.workspaceWrite.auditFile,
+      options.fileLocations,
     );
   if (access && options.nginxSite) registerNginx(app, options.nginxSite);
   if (access && options.firewall) registerFirewall(app, options.firewall);

@@ -1,9 +1,23 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { relative } from 'node:path';
 import { AppError } from '../../common/errors/app-error.js';
-import { safeName } from '../../modules/workspace/workspace-policy.js';
+import type { FileChange, WorkspaceLimits } from '../../modules/workspace/workspace-actions.js';
+import {
+  mediaPreviewType,
+  previewable,
+  safeName,
+  workspaceParts,
+} from '../../modules/workspace/workspace-policy.js';
 import { readCommand } from './read-command.js';
+import {
+  listSystemText,
+  previewWebsiteText,
+  saveWebsiteText,
+  websiteText,
+} from './root-website-editor.js';
 import { denied, LinuxWorkspace, openLocation } from './workspace.provider.js';
+import { LinuxWorkspaceFiles } from './workspace-files.provider.js';
 
 type Device = {
   path: string;
@@ -23,17 +37,73 @@ type DiskLocation = {
   target: string | null;
   mount?: Mount;
 };
-const system = new LinuxWorkspace('/', {
+const systemScope = {
   openRoot: () => openLocation([]),
-  canBrowse: ([first, second]) => {
+  canBrowse: ([first, second]: string[]) => {
     if (first === 'var') return second === undefined || second === 'www';
     return (
       first === undefined || !['dev', 'home', 'proc', 'root', 'run', 'sys', 'tmp'].includes(first)
     );
   },
+};
+const system = new LinuxWorkspace('/', {
+  ...systemScope,
   canPreview: ([usr, share, doc], stat) =>
     usr === 'usr' && share === 'share' && doc === 'doc' && Boolean(stat.mode & 0o004n),
 });
+const ownerSystem = new LinuxWorkspaceFiles('/', {
+  ...systemScope,
+  canPreview: (parts, stat) =>
+    (parts[0] === 'usr' &&
+      parts[1] === 'share' &&
+      parts[2] === 'doc' &&
+      Boolean(stat.mode & 0o004n)) ||
+    (previewable(parts.at(-1) ?? '') &&
+      (Boolean(stat.mode & 0o004n) ||
+        stat.uid === BigInt(process.getuid!()) ||
+        websiteText(parts.join('/')))),
+  editText: true,
+});
+const websiteSystem = new LinuxWorkspace('/', {
+  ...systemScope,
+  canPreview: (parts, stat) =>
+    websiteText(parts.join('/')) ||
+    (parts[0] === 'usr' &&
+      parts[1] === 'share' &&
+      parts[2] === 'doc' &&
+      Boolean(stat.mode & 0o004n)),
+});
+
+export type SystemTextAccess = 'owner' | 'website-write' | 'website-read' | 'directory';
+
+function systemView(provider: LinuxWorkspace, mayEdit: boolean) {
+  return {
+    list: provider.list.bind(provider),
+    media: provider.media.bind(provider),
+    openPdf: provider.openPdf.bind(provider),
+    async preview(path: string) {
+      if (!websiteText(path)) return provider.preview(path);
+      try {
+        const preview = await previewWebsiteText(path);
+        return { ...preview, editable: mayEdit };
+      } catch (error) {
+        if (
+          !(error instanceof AppError) ||
+          !['ROOT_EDITOR_OFFLINE', 'WORKSPACE_PATH_DENIED'].includes(error.code)
+        )
+          throw error;
+        const preview = await provider.preview(path);
+        if (!mayEdit || preview.editable) return preview;
+        const writable = provider === ownerSystem ? preview : await ownerSystem.preview(path);
+        return { ...preview, editable: writable.editable === true };
+      }
+    },
+  };
+}
+
+const ownerSystemFiles = systemView(ownerSystem, true);
+const websiteWriterFiles = systemView(websiteSystem, true);
+const websiteReaderFiles = systemView(websiteSystem, false);
 
 function decodeMountField(value: string) {
   return value.replace(/\\([0-7]{3})/g, (_match, octal: string) =>
@@ -83,6 +153,75 @@ function isDevice(value: unknown): value is Device {
 }
 
 export class LinuxFileLocations {
+  private readonly home: LinuxWorkspaceFiles;
+
+  constructor(homePath: string, privatePaths: string[] = []) {
+    const parts = homePath.split('/').filter(Boolean);
+    const privateEntries = privatePaths
+      .map((file) => relative(homePath, file))
+      .filter((entry) => entry && entry !== '..' && !entry.startsWith('../'));
+    this.home = new LinuxWorkspaceFiles(homePath, {
+      openRoot: () => openLocation(parts),
+      canBrowse: ([first, second]) =>
+        first !== 'nodexora' || (second !== 'protected' && second !== 'data'),
+      canChangeMode: (target) => {
+        const path = target.join('/');
+        return (
+          target[0] !== 'nodexora' &&
+          !privateEntries.some((entry) => entry === path || entry.startsWith(path + '/'))
+        );
+      },
+      canPreview: (path, stat) =>
+        !privateEntries.includes(path.join('/')) &&
+        (Boolean(stat.mode & 0o004n) ||
+          (mediaPreviewType(path.at(-1) ?? '') === 'application/pdf' &&
+            stat.uid === BigInt(process.getuid!()) &&
+            Boolean(stat.mode & 0o400n))),
+    });
+  }
+
+  replaceHomePdf(
+    request: Pick<FileChange, 'id' | 'path' | 'version'>,
+    data: Buffer,
+    limits: WorkspaceLimits,
+    workspace: LinuxWorkspaceFiles,
+  ) {
+    if (workspaceParts(request.path)[0] === 'nodexora') denied();
+    return this.home.replacePdf(request, data, limits, workspace);
+  }
+
+  changeHomePermissions(request: { path: string; version: string; mode: number }) {
+    return this.home.changePermissions(request);
+  }
+
+  async saveSystemText(
+    request: FileChange,
+    limits: WorkspaceLimits,
+    workspace: LinuxWorkspaceFiles,
+    token?: string,
+    allowWebsiteRoot = true,
+  ) {
+    if (token && request.version && request.content !== undefined) {
+      const { id, path, version, content } = request;
+      return saveWebsiteText({ id, path, version, content, token });
+    }
+    try {
+      return await ownerSystem.replaceSystemText(request, limits, workspace);
+    } catch (error) {
+      if (
+        !(error instanceof AppError) ||
+        error.code !== 'WORKSPACE_PATH_DENIED' ||
+        !allowWebsiteRoot ||
+        !websiteText(request.path) ||
+        !request.version ||
+        request.content === undefined
+      )
+        throw error;
+      const { id, path, version, content } = request;
+      return saveWebsiteText({ id, path, version, content });
+    }
+  }
+
   private async devices() {
     const [output, mountInfo] = await Promise.all([
       readCommand('/usr/bin/lsblk', [
@@ -143,8 +282,22 @@ export class LinuxFileLocations {
     }
   }
 
-  async get(location: string) {
-    if (location === 'system') return system;
+  async get(location: string, access?: SystemTextAccess, token?: string) {
+    if (location === 'system') {
+      if (access === 'owner' && token) {
+        return {
+          ...ownerSystemFiles,
+          list: (path: string, cursor?: string) => listSystemText(path, cursor, token),
+          preview: (path: string) => previewWebsiteText(path, token),
+        };
+      }
+      if (access === 'owner') return ownerSystemFiles;
+      if (access === 'website-write') return websiteWriterFiles;
+      if (access === 'website-read') return websiteReaderFiles;
+      if (access === 'directory') return ownerSystem;
+      return system;
+    }
+    if (location === 'home') return this.home;
     try {
       const entries = await this.devices();
       const entry = entries.find((item) => item.target === location);

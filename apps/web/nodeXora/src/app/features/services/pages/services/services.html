@@ -9,7 +9,7 @@
     [status]="state.status()"
     (refresh)="state.refresh()"
   />
-  @if (restartDemo() || protectedControl) {
+  @if (restartDemo() || protectedControl()) {
     <app-test-service />
   } @else if (localMock) {
     <div>

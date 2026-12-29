@@ -28,7 +28,8 @@ export interface Limits {
 type Decode<G> = G extends (value: unknown) => value is infer T ? T : never;
 export type Operation = Decode<typeof operation>;
 export type TrashEntry = Decode<typeof trashEntry>;
-export type Action = 'mkdir' | 'create' | 'save' | 'rename' | 'move' | 'copy' | 'trash' | 'restore';
+export type Action =
+  'mkdir' | 'create' | 'save' | 'rename' | 'move' | 'copy' | 'trash' | 'restore' | 'purge';
 export type Change = {
   action: Action;
   path: string;
@@ -39,6 +40,12 @@ export type Change = {
 
 export function operationMessage(code: string | null) {
   switch (code) {
+    case 'ROOT_EDITOR_OFFLINE':
+      return 'The Debian root editor is unavailable.';
+    case 'ROOT_ACCESS_REQUIRED':
+      return 'Unlock system files again before retrying this action.';
+    case 'WORKSPACE_READ_ONLY':
+      return 'This file system is mounted read only.';
     case 'WORKSPACE_CONFLICT':
     case 'WORKSPACE_ENTRY_CHANGED':
       return 'The entry changed or that name is already in use.';
@@ -48,7 +55,9 @@ export function operationMessage(code: string | null) {
       return 'This file action is outside the permitted workspace.';
     case 'WORKSPACE_TEXT_UNSUPPORTED':
     case 'WORKSPACE_PREVIEW_UNSUPPORTED':
-      return 'The editor supports TXT, Markdown and CSV text.';
+      return 'The editor supports TXT, Markdown, CSV, JSON and HTML text.';
+    case 'WORKSPACE_PDF_UNSUPPORTED':
+      return 'The replacement and the original file must both be PDFs.';
     case 'WORKSPACE_LIMIT':
       return 'The file or folder exceeds the workspace limit.';
     case 'UPLOAD_INTERRUPTED':
@@ -73,6 +82,42 @@ export class FileOperations {
     return this.api.get('/files/trash', shape({ entries: list(trashEntry) }));
   }
 
+  systemTrash() {
+    return this.api.get('/files/system-trash', shape({ entries: list(trashEntry) }));
+  }
+
+  deleteSystemReview(path: string, version: string) {
+    return firstValueFrom(
+      this.api.post(
+        '/files/system-delete-preview',
+        shape({ path: text, entries: count, size: count, manifest: text }),
+        { path, version },
+      ),
+    );
+  }
+
+  applySystem(
+    change: {
+      path: string;
+      action: string;
+      version?: string;
+      destination?: string;
+      manifest?: string;
+      confirmation?: string;
+      mode?: number;
+      uid?: number;
+      gid?: number;
+    },
+    id: string,
+  ) {
+    return this.submit(
+      id,
+      firstValueFrom(
+        this.api.post('/files/system-operations', operation, { ...change, id, confirmed: true }),
+      ),
+    );
+  }
+
   activity() {
     return this.api.get(this.root, shape({ entries: list(operation) }));
   }
@@ -89,8 +134,66 @@ export class FileOperations {
     return firstValueFrom(this.api.download('/files/download', new HttpParams().set('path', path)));
   }
 
+  downloadSystem(path: string, version: string) {
+    return firstValueFrom(
+      this.api.download(
+        '/files/system-download',
+        new HttpParams({ fromObject: { path, version } }),
+      ),
+    );
+  }
+
   apply(change: Change, id: string) {
     return this.submit(id, firstValueFrom(this.api.post(this.root, operation, { ...change, id })));
+  }
+
+  saveSystemText(path: string, version: string, content: string, id: string) {
+    return this.submit(
+      id,
+      firstValueFrom(
+        this.api.post('/files/system-text', operation, {
+          id,
+          path,
+          version,
+          content,
+          confirmed: true,
+        }),
+      ),
+    );
+  }
+
+  replacePdf(
+    location: 'home' | 'workspace',
+    path: string,
+    version: string,
+    file: Blob,
+    id: string,
+  ) {
+    const query = new HttpParams({ fromObject: { location, path, version, id } });
+    return this.submit(
+      id,
+      firstValueFrom(
+        this.api.post('/files/save-pdf?' + query, operation, file, {
+          headers: { 'Content-Type': 'application/pdf' },
+          timeout: 120_000,
+        }),
+      ),
+    );
+  }
+
+  setPermissions(
+    location: 'home' | 'workspace',
+    path: string,
+    version: string,
+    mode: number,
+    id: string,
+  ) {
+    return this.submit(
+      id,
+      firstValueFrom(
+        this.api.post('/files/permissions', operation, { location, path, version, mode, id }),
+      ),
+    );
   }
 
   upload(path: string, file: File, id: string, signal: AbortSignal) {

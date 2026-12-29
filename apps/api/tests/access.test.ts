@@ -16,6 +16,64 @@ const account = 'operator';
 const password = 'isolated test passphrase';
 const headers = { origin };
 
+test('Owner account changes use the canonical provider and revoke the old login session', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nx-owner-account-'));
+  let identity = { account: 'original', revision: 'a'.repeat(32) };
+  let passphrase = 'original test passphrase';
+  const app = await buildApp({
+    provider: new MockSystemProvider(),
+    logger: false,
+    access: {
+      accountFile: join(directory, 'legacy.json'),
+      origin,
+      ownerAccount: {
+        async identity() {
+          return identity;
+        },
+        async verify(name, password) {
+          return name === identity.account && password === passphrase ? identity : null;
+        },
+        async change(input) {
+          assert.equal(input.account, identity.account);
+          assert.equal(input.revision, identity.revision);
+          assert.equal(input.passphrase, passphrase);
+          identity = { account: input.newAccount, revision: 'b'.repeat(32) };
+          passphrase = input.newPassphrase ?? passphrase;
+          return identity;
+        },
+      },
+    },
+  });
+  t.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const login = (account: string, password: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      headers,
+      payload: { account, password },
+    });
+  const old = await login('original', passphrase);
+  assert.equal(old.statusCode, 200);
+  const cookie = String(old.headers['set-cookie']).split(';')[0]!;
+  const changed = await app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/owner',
+    headers: { origin, cookie },
+    payload: { account: 'renamed', passphrase, newPassphrase: 'replacement test passphrase' },
+  });
+  assert.equal(changed.statusCode, 200);
+  assert.equal(changed.json().data.account, 'renamed');
+  assert.equal(
+    (await app.inject({ url: '/api/v1/auth/session', headers: { cookie } })).statusCode,
+    401,
+  );
+  assert.equal((await login('original', 'original test passphrase')).statusCode, 401);
+  assert.equal((await login('renamed', 'replacement test passphrase')).statusCode, 200);
+});
+
 test('protected profile requires independent HTTPS configuration', () => {
   assert.throws(() => readConfig({ NX_ACCESS_PROFILE: 'protected' }), /HTTPS/);
   assert.throws(
@@ -60,6 +118,7 @@ test('operator session protects REST, Swagger and WS, with idle expiry, logout a
       payload: { account, password },
     });
     assert.equal(response.statusCode, 200, response.body);
+    assert.equal(response.json().data.role, 'owner');
     const cookie = String(response.headers['set-cookie']);
     assert.match(
       cookie,

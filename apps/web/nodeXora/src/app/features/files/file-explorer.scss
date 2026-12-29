@@ -204,13 +204,26 @@ button.primary {
   text-decoration: none;
 }
 
+.file-name-and-access {
+  min-width: 0;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+
+.permission-control {
+  flex: none;
+  padding: 0.25rem 0.35rem;
+}
+
 .filename .icon {
   flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
   color: var(--color-accent);
 }
 
 .filename .folder-icon {
-  color: #efbd65;
+  color: var(--amber);
 }
 
 .filename strong {

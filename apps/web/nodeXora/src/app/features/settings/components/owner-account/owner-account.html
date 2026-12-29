@@ -1,0 +1,124 @@
+<section class="inset account-card" aria-labelledby="owner-title">
+  <div class="account-icon">
+    <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#shield" /></svg>
+  </div>
+  <div class="account-identity">
+    <h3 id="owner-title">Owner account</h3>
+    <p class="hint">
+      Signed in as <strong>{{ access.session()?.account }}</strong>
+    </p>
+  </div>
+  <button class="primary account-edit" type="button" [disabled]="access.busy()" (click)="open()">
+    Edit credentials
+  </button>
+</section>
+
+<dialog
+  class="panel credential-dialog"
+  #dialog
+  aria-labelledby="credential-title"
+  aria-describedby="credential-intro"
+  (cancel)="close($event)"
+  (close)="clear()"
+>
+  <header>
+    <h2 id="credential-title">Edit Owner credentials</h2>
+    <p id="credential-intro" class="hint">Change your login, password, or both.</p>
+  </header>
+
+  <form [formGroup]="form" (input)="access.ownerError.set('')" (ngSubmit)="save()">
+    <fieldset class="credential-fields" [disabled]="access.busy()">
+      <label for="owner-login">Login</label>
+      <input
+        id="owner-login"
+        name="username"
+        formControlName="account"
+        autocomplete="username"
+        autocapitalize="none"
+        spellcheck="false"
+        maxlength="32"
+        required
+        aria-describedby="owner-login-hint"
+        [attr.aria-invalid]="
+          (form.controls.account.touched && form.controls.account.invalid) || null
+        "
+        autofocus
+      />
+      <p class="hint" id="owner-login-hint">
+        Start with a lowercase letter. Use up to 32 lowercase letters, digits, underscores, or
+        hyphens.
+      </p>
+
+      <label for="owner-current-password">Current password</label>
+      <input
+        id="owner-current-password"
+        #current
+        name="current-password"
+        type="password"
+        formControlName="current"
+        autocomplete="current-password"
+        maxlength="128"
+        required
+      />
+
+      <label class="password-choice">
+        <input
+          #passwordChoice
+          type="checkbox"
+          [checked]="changePassword()"
+          (change)="setPasswordChange(passwordChoice.checked)"
+        />
+        Set a new password
+      </label>
+
+      @if (changePassword()) {
+        <div class="new-password">
+          <label for="owner-new-password">New password</label>
+          <input
+            id="owner-new-password"
+            name="new-password"
+            type="password"
+            formControlName="password"
+            autocomplete="new-password"
+            maxlength="128"
+            required
+            aria-describedby="owner-password-hint"
+            [attr.aria-invalid]="
+              (form.controls.password.touched && form.controls.password.invalid) || null
+            "
+          />
+          <p class="hint" id="owner-password-hint">Use at least 15 characters.</p>
+          <label for="owner-confirm-password">Confirm new password</label>
+          <input
+            id="owner-confirm-password"
+            name="confirm-password"
+            type="password"
+            formControlName="confirmation"
+            autocomplete="new-password"
+            maxlength="128"
+            required
+            [attr.aria-invalid]="passwordsDiffer() || null"
+            [attr.aria-describedby]="passwordsDiffer() ? 'owner-password-mismatch' : null"
+          />
+          @if (passwordsDiffer()) {
+            <p class="amber" id="owner-password-mismatch" role="status">Passwords do not match.</p>
+          }
+        </div>
+      }
+    </fieldset>
+
+    @if (access.ownerError()) {
+      <p class="amber" role="alert">{{ access.ownerError() }}</p>
+    }
+    <p class="session-note">
+      <svg class="icon" aria-hidden="true"><use href="ui/icons.svg#info" /></svg>
+      Saving ends your session. Sign in again with your updated credentials.
+    </p>
+    <footer class="row credential-actions">
+      <button type="button" [disabled]="access.busy()" (click)="close()">Cancel</button>
+      <button class="primary end" type="submit" [disabled]="!canSave()">
+        {{ access.busy() ? 'Saving…' : 'Save credentials' }}
+      </button>
+    </footer>
+  </form>
+</dialog>

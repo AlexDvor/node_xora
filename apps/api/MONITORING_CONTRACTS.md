@@ -267,11 +267,21 @@ Unchanged LAN endpoints continue to use their existing authorization policy.
 | Method and path | Protected-profile behavior |
 |---|---|
 | GET /api/v1/health | Public availability check |
-| POST /api/v1/auth/login | Exact origin, JSON `account` and `password`. Sets the operator session cookie and returns `data.account` and `data.expiresAt` |
+| POST /api/v1/auth/login | Exact origin, JSON `account` and `password`. Sets the session cookie and returns `data.account`, `data.role`, `data.permissions` and `data.expiresAt` |
 | GET /api/v1/auth/session | Returns the same session shape. Does not extend idle time |
 | POST /api/v1/auth/logout | Exact origin. Revokes the session and expires the cookie. Returns 204 |
+| GET /api/v1/auth/members | Owner only. Lists account names, versions, grants and suspension state |
+| POST /api/v1/auth/members | Owner only and exact origin. Creates a member with a passphrase or changes the grants, passphrase or suspension state of an existing account with its observed version. Revokes that member's active sessions |
+| POST /api/v1/auth/members/remove | Owner only and exact origin. Removes one member by account and version, and revokes its sessions |
+| POST /api/v1/auth/members/sign-out | Owner only and exact origin. Revokes all sessions for the named member |
+| POST /api/v1/auth/owner | Owner and exact origin. Verifies the current passphrase with the root service, updates the canonical Owner login and optional new passphrase, and revokes authenticated sessions and privileged unlocks |
 | Monitoring, journal and Swagger | Require the operator cookie. Protected responses use `Cache-Control: no-store` |
 | WSS /api/v1/ws | Requires the configured origin and session at upgrade. Ends delivery and closes with 4001 when the session is revoked or expires |
+
+Members can read protected monitoring. Additional grants are `files`,
+`file-writes`, `file-permissions`, `nginx`, `audit` and `service-control`.
+The two file mutation grants require `files`. The unprivileged service profile
+determines which Linux actions can be performed.
 
 ### NX13 test service and audit
 
@@ -294,8 +304,22 @@ These GET routes require a protected Linux operator session.
 | Route | Behavior |
 |---|---|
 | GET /api/v1/files/locations | Lists block devices from `lsblk` joined to mount points from `/proc/self/mountinfo`. Each device reports its path, type, byte size, filesystem, mount path and nullable browse target. `devices: null` signals unavailable inventory |
-| GET /api/v1/files?location=&path=&cursor= | Lists up to 200 entries per page from a bounded scan of up to 5,000 entries. The location defaults to `workspace`. Use `system` for `/` or an opaque disk target from the inventory. The relative path is omitted at the location root. Entries include opaque version, UTC timestamp, byte size or null for folders, owner label, numeric group ID, Linux permission bits and optional `blocked: true` for an inaccessible folder. An invalidated cursor returns 409. The response exposes `next` and `truncated` |
-| GET /api/v1/files/preview?location=&path= | Returns versioned UTF-8 text for eligible TXT, Markdown and CSV files up to 64 KiB. For system files this is limited to publicly readable documentation under `/usr/share/doc`. Eligible disk text must also be publicly readable. Denied, missing, changing, oversized and unsupported entries have separate outcomes |
+| GET /api/v1/files?location=&path=&cursor= | Lists up to 200 entries per page from a bounded scan of up to 5,000 entries. The location defaults to `workspace`. Use `home` for the API service account's home directory, `system` for `/`, or an opaque disk target from the inventory. The relative path is omitted at the location root. Entries include opaque version, UTC timestamp, byte size or null for folders, owner label, numeric group ID, Linux permission bits and optional `blocked: true` for an inaccessible folder. An invalidated cursor returns 409. The response exposes `next` and `truncated` |
+| GET /api/v1/files/preview?location=&path= | Returns versioned UTF-8 source for eligible TXT, Markdown, CSV, JSON, HTML and HTM files up to 64 KiB. System preview for members covers publicly readable documentation under `/usr/share/doc` and `/var/www/html` when granted `website-read`. The Owner can also preview eligible files in visible Debian paths. An editable system file includes `editable: true`. Eligible Home and disk files have the Linux read bit for other users. Denied, missing, changing, oversized and unsupported entries have separate outcomes |
+| POST /api/v1/files/system-access | Owner and exact origin. Receives the Owner passphrase for independent verification by the root service and returns `expiresAt`. The process holds the grant in the authenticated session for up to five minutes. It routes system listing, preview and save through the root service while active |
+| POST /api/v1/files/system-text | Exact origin and Owner or member with existing write authority and matching directory rules when configured. Requires `id`, relative `path`, observed `version`, UTF-8 `content` and `confirmed: true`. System-wide privileged editing requires an active Owner unlock. The service uses the Debian root filesystem and supported local mounts with protected paths excluded. Saves a backup and records the result in File activity |
+| POST /api/v1/files/system-delete-preview | Unlocked Owner. Returns the relative path, recursive entry count, size and observed manifest. The same manifest is required when the delete is confirmed |
+| POST /api/v1/files/system-operations | Unlocked Owner and exact origin. Audits confirmed creation, move, rename, permissions, ownership, trash, restore and permanent deletion. Purge requires the text `DELETE`. Moves and restoration preserve the source filesystem |
+| GET /api/v1/files/system-trash and /api/v1/files/system-download | Unlocked Owner. Returns the Debian Recycle Bin index or a versioned stream for an existing regular file |
+
+Member records may contain directory rules. A null rule set retains the
+existing feature grants. An empty set blocks file paths. Each rule limits
+paths and actions for Workspace, Home or Debian. Existing Linux permissions
+and feature grants also apply. Mutations with a source and destination check
+both paths. Directory listings only expose permitted entries or their parents.
+Recursive Workspace operations require recursive rules at every affected scope.
+| GET /api/v1/files/media?location=&path= | Returns JPEG, PNG, GIF or WebP for Preview, or PDF for Edit PDF, up to 16 MiB under the same location and file access rules. The file header must match its extension. The response is binary with its declared media type, attachment disposition and `nosniff` |
+| GET/HEAD /api/v1/files/pdf?location=&path= | Streams a verified PDF inline without a preview size cap, with single byte ranges, content length and file version as an ETag. Protected session and location rules apply. Home also accepts PDFs owned by and readable by the service account |
 | GET /api/v1/nginx/site | Returns the one approved enabled site's declared names, listeners, TLS flags, include presence and file modification time. Returns `site: null` when the source is unsupported or unavailable. The systemd unit is read separately through /services/nginx.service |
 
 Workspace operations deny relative traversal, hidden names, symbolic links,
@@ -304,7 +328,12 @@ are limited to separately mounted filesystem roots under `/media` or `/mnt`.
 The opened mount identity is checked again on every read. System browsing
 excludes private and virtual locations including `/home`, `/root`, `/run`,
 `/tmp`, `/sys`, `/proc`, `/dev` and private subdirectories of `/var`.
-File mutations and downloads accept only the private workspace. Nginx metadata is a
+The separate `home` location exposes ordinary directories and file
+metadata within the service account's home directory. Hidden paths and
+`nodexora/protected` and `nodexora/data` are excluded from navigation.
+File mutations and downloads use the private workspace, with Home exceptions
+for versioned replacement of eligible PDFs and permission changes on owned
+entries. Nginx metadata is a
 projection of the approved file on disk. It excludes raw source, certificate
 paths and keys, included contents, upstreams and logs.
 
@@ -322,6 +351,21 @@ in the private workspace recovery area, beyond normal listing and downloads.
   ID and, optionally, a new workspace-relative destination.
 - `POST /api/v1/files/upload?id=&path=` accepts a raw octet stream and stages it
   before publication. `GET /api/v1/files/download?path=` serves a safe attachment.
+- `POST /api/v1/files/save-pdf?id=&path=&version=&location=` accepts
+  `application/pdf` and replaces one existing PDF in `workspace` or `home`.
+  It requires the exact operator origin and the observed file version. A Home
+  PDF must satisfy the read policy, be owned, readable and writable by the service
+  account, and lie outside the `nodexora` tree. It preserves permission bits
+  and group, backs up the original in the private Workspace recovery area,
+  and publishes the staged file on the same filesystem. The body is limited
+  by the configured transfer cap and 16 MiB. The result uses the existing
+  audited operation contract, including conflict and unknown outcomes.
+- `POST /api/v1/files/permissions` accepts `id`, `location`, `path`, `version`
+  and integer `mode` from 0 to 511. The Owner or a member with
+  `files` and `file-permissions` can set the nine Unix permission bits on
+  one owned file or directory in Workspace or Home. No recursive changes,
+  ownership changes or arbitrary root actions are exposed. The operation
+  rechecks the pinned entry and verifies the applied mode.
 - `GET/POST /api/v1/files/settings` reads or changes server-side transfer and
   recovery limits in MiB. Defaults are 1 and 8 MiB. Allowed ranges are
   1–64 and 8–512 MiB respectively. Existing recovery data is preserved.

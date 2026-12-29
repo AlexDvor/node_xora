@@ -1,0 +1,21 @@
+[Unit]
+Description=NodeXora privileged Debian text editor
+
+[Service]
+Type=exec
+User=root
+Group=dvor
+ExecStart=/usr/bin/python3 -I -B /usr/local/libexec/nodexora-root-files.py
+RuntimeDirectory=nodexora-root-files
+RuntimeDirectoryMode=0750
+StateDirectory=nodexora-root-files
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,6 @@
 <aside>
   <nav #menu id="primary" aria-label="Main">
-    @for (group of navigation; track group.label) {
+    @for (group of navigation(); track group.label) {
       <small>{{ group.label }}</small>
       @for (page of group.pages; track page.path) {
         <a

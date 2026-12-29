@@ -1,7 +1,8 @@
 import { buildApp } from './app.js';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { systemOwnerAccount } from './infrastructure/linux/root-website-editor.js';
 import { TestUnitExecutor } from './infrastructure/linux/test-unit.executor.js';
 import { LinuxWorkspaceFiles } from './infrastructure/linux/workspace-files.provider.js';
 import { LinuxFileLocations } from './infrastructure/linux/file-locations.provider.js';
@@ -29,10 +30,27 @@ const app = await buildApp({
     config.provider === 'linux' && !config.access
       ? join(homedir(), 'nodexora', 'data', 'metrics.sqlite')
       : undefined,
-  access: config.access,
+  access: config.access
+    ? {
+        ...config.access,
+        ownerAccount:
+          protectedLinux && existsSync('/etc/nodexora/root-owner-enabled')
+            ? systemOwnerAccount
+            : undefined,
+      }
+    : undefined,
   serviceAdmin: auditFile ? { file: auditFile, executor: new TestUnitExecutor() } : undefined,
   workspace,
-  fileLocations: protectedLinux ? new LinuxFileLocations() : undefined,
+  fileLocations: protectedLinux
+    ? new LinuxFileLocations(homedir(), [
+        config.access.accountFile,
+        config.access.keyFile,
+        config.access.certFile,
+        join(dirname(config.access.accountFile), 'members.sqlite'),
+        join(dirname(config.access.accountFile), 'workspace-audit.sqlite'),
+        ...(auditFile ? [auditFile] : []),
+      ])
+    : undefined,
   workspaceWrite:
     workspace && config.access
       ? {

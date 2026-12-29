@@ -51,7 +51,8 @@ export const routes: Routes = [
   {
     path: 'files',
     canMatch: [() => environment.protectedAccess],
-    canDeactivate: [(page: Files) => page.canLeave()],
+    canDeactivate: [(page: Files) => page.confirmNavigation()],
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
     loadComponent: () => import('./features/files/files').then((m) => m.Files),
   },
   {

@@ -10,6 +10,7 @@ import { isRunning, validUnit } from '../../../../core/api/activity-api';
 import { UnitDetail } from '../../components/unit-detail/unit-detail';
 import { TestService } from '../../components/test-service/test-service';
 import { environment } from '../../../../../environments/environment';
+import { AccessSession } from '../../../../core/access/access-session';
 
 function key(unit: Unit) {
   return unit.scope + ':' + unit.name;
@@ -55,7 +56,10 @@ export class Services {
     initialValue: this.params,
   });
   readonly localMock = environment.localRestartDemo;
-  readonly protectedControl = environment.protectedAccess;
+  private readonly access = inject(AccessSession);
+  protectedControl() {
+    return environment.protectedAccess && this.access.allows('service-control');
+  }
   readonly restartDemo = computed(
     () => this.localMock && this.currentParams().get('demo') === 'restart',
   );
